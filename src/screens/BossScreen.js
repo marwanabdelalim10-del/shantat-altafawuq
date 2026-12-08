@@ -7,7 +7,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
-import { getBossExamFor } from '../data/curriculum';
+import { QuestionSkeleton } from '../components/Skeleton';
+import { AR_STRINGS } from '../i18n/strings.ar';
+import { getBossExamFor, ensureSubjectBankLoaded, isSubjectBankReady } from '../data/curriculum';
 import { fetchFriendsAndLeaders } from '../services/appBackend';
 
 export default function BossScreen({
@@ -36,9 +38,24 @@ export default function BossScreen({
     return () => { active = false; };
   }, [user?.grade]);
 
+  const [bankReady, setBankReady] = useState(() => isSubjectBankReady(user.grade, subject));
+
+  useEffect(() => {
+    let active = true;
+    if (!isSubjectBankReady(user.grade, subject)) {
+      setBankReady(false);
+      ensureSubjectBankLoaded(user.system, user.grade, subject).then(() => {
+        if (active) setBankReady(true);
+      });
+    } else {
+      setBankReady(true);
+    }
+    return () => { active = false; };
+  }, [user.system, user.grade, subject]);
+
   const exam = useMemo(
-    () => getBossExamFor(user.system, user.grade, subject),
-    [user.system, user.grade, subject, examSeed]
+    () => (bankReady ? getBossExamFor(user.system, user.grade, subject) : { badge: '', title: '', desc: '', questions: [] }),
+    [bankReady, user.system, user.grade, subject, examSeed]
   );
   const bq = exam.questions[qIdx] || exam.questions[0];
   const hpPercent = Math.round((bossHp / 1000) * 100);
@@ -81,6 +98,15 @@ export default function BossScreen({
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {!bankReady ? (
+          <View style={{ gap: 12, paddingVertical: 12 }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, textAlign: 'center' }}>
+              {AR_STRINGS.loading.loadingBank}
+            </Text>
+            <QuestionSkeleton theme={theme} />
+          </View>
+        ) : (
+        <>
         {/* Main Boss Card */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.liveRow}>
@@ -296,6 +322,8 @@ export default function BossScreen({
               </View>
             ) : null}
           </View>
+        )}
+        </>
         )}
       </ScrollView>
 

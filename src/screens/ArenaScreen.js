@@ -9,7 +9,15 @@ import {
   Alert,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
-import { CATEGORY_AVATARS, getTracksForGrade, getQuestionsFor } from '../data/curriculum';
+import { QuestionSkeleton } from '../components/Skeleton';
+import { AR_STRINGS } from '../i18n/strings.ar';
+import {
+  CATEGORY_AVATARS,
+  getTracksForGrade,
+  getQuestionsFor,
+  ensureSubjectBankLoaded,
+  isSubjectBankReady,
+} from '../data/curriculum';
 import { syncRoomState } from '../services/appBackend';
 
 const ARABIC_LETTERS = ['أ', 'ب', 'ج', 'د'];
@@ -34,16 +42,33 @@ export default function ArenaScreen({
   onWin,
   onExit,
 }) {
+  const [bankReady, setBankReady] = useState(() => isSubjectBankReady(user.grade, subject));
+
+  useEffect(() => {
+    let active = true;
+    if (!isSubjectBankReady(user.grade, subject)) {
+      setBankReady(false);
+      ensureSubjectBankLoaded(user.system, user.grade, subject).then(() => {
+        if (active) setBankReady(true);
+      });
+    } else {
+      setBankReady(true);
+    }
+    return () => { active = false; };
+  }, [user.system, user.grade, subject]);
+
   const questions = useMemo(
     () =>
-      getQuestionsFor(user.system, user.grade, subject, {
-        unitFilter: stageFilter?.unitFilter || null,
-        lessonFilter: stageFilter?.lessonFilter || null,
-        difficultyFilter: stageFilter?.difficultyFilter || null,
-        count: stageFilter?.isUnitExam ? 10 : isBlitz ? 5 : stageFilter?.lessonFilter ? 6 : 10,
-        seed: activeRoom?.seed || null,
-      }),
-    [user.system, user.grade, subject, isBlitz, stageFilter, activeRoom?.seed]
+      bankReady
+        ? getQuestionsFor(user.system, user.grade, subject, {
+            unitFilter: stageFilter?.unitFilter || null,
+            lessonFilter: stageFilter?.lessonFilter || null,
+            difficultyFilter: stageFilter?.difficultyFilter || null,
+            count: stageFilter?.isUnitExam ? 10 : isBlitz ? 5 : stageFilter?.lessonFilter ? 6 : 10,
+            seed: activeRoom?.seed || null,
+          })
+        : [],
+    [bankReady, user.system, user.grade, subject, isBlitz, stageFilter, activeRoom?.seed]
   );
   const tracksList = getTracksForGrade(user.system, user.grade);
   const track = tracksList.find((t) => t.id === user.track) || tracksList[0];
@@ -285,6 +310,17 @@ export default function ArenaScreen({
     showNotice('تم تجميد الوقت لمدة 30 ثانية! ركّز يا بطل.');
     setTimeout(() => setFrozen(false), 30000);
   };
+
+  if (!bankReady) {
+    return (
+      <View style={[styles.wrap, { backgroundColor: theme.bg, justifyContent: 'center', padding: 20, gap: 14 }]}>
+        <Text style={{ fontSize: 15, fontWeight: '800', color: theme.text, textAlign: 'center' }}>
+          {AR_STRINGS.loading.loadingBank}
+        </Text>
+        <QuestionSkeleton theme={theme} />
+      </View>
+    );
+  }
 
   if (!q) {
     return (

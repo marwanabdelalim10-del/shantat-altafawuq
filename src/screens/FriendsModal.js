@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import { ListSkeleton } from '../components/Skeleton';
 import { addRealFriend, fetchFriendsAndLeaders } from '../services/appBackend';
 
 const GRADE_LABELS = {
@@ -155,7 +156,7 @@ export default function FriendsModal({
             </View>
 
             {loading ? (
-              <ActivityIndicator color={theme.primary} style={{ marginVertical: 20 }} />
+              <ListSkeleton theme={theme} rows={3} />
             ) : friends.length === 0 ? (
               <View style={{ paddingVertical: 20, alignItems: 'center', gap: 6 }}>
                 <AppIcon name="compass" size={28} color={theme.muted} />

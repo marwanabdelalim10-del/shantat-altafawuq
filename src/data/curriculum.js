@@ -1,11 +1,60 @@
-import prep1ArabicBank from './questionBank/prep1_arabic.json';
-import verifiedSecondaryBanks from './questionBank/verified_secondary.json';
-import { FULL_TEXTBOOK_BANKS } from './questionBank';
+import {
+  FULL_TEXTBOOK_BANKS,
+  loadTextbookBank,
+  isTextbookBankLoaded,
+} from './questionBank';
 
-export const OFFICIAL_BANKS = {
-  '1prep_arabic': prep1ArabicBank,
-};
-export const VERIFIED_SECONDARY_BANKS = verifiedSecondaryBanks;
+export const OFFICIAL_BANKS = {};
+export const VERIFIED_SECONDARY_BANKS = {};
+
+let verifiedSecondaryLoaded = false;
+let verifiedSecondaryPromise = null;
+let prep1ArabicPromise = null;
+
+export function isSubjectBankReady(grade, subject) {
+  const key = `${grade}_${subject}`;
+  const isSec = String(grade || '').endsWith('sec') || String(grade || '').endsWith('bac');
+  if (key === '1prep_arabic' && !OFFICIAL_BANKS['1prep_arabic']) return false;
+  if (isSec && !verifiedSecondaryLoaded) return false;
+  return isTextbookBankLoaded(grade, subject);
+}
+
+export async function ensureSubjectBankLoaded(system, grade, subject) {
+  const tasks = [loadTextbookBank(grade, subject)];
+  const key = `${grade}_${subject}`;
+
+  if (key === '1prep_arabic' && !OFFICIAL_BANKS['1prep_arabic']) {
+    if (!prep1ArabicPromise) {
+      prep1ArabicPromise = import('./questionBank/prep1_arabic.json')
+        .then((mod) => {
+          OFFICIAL_BANKS['1prep_arabic'] = mod?.default || mod;
+        })
+        .catch(() => {});
+    }
+    tasks.push(prep1ArabicPromise);
+  }
+
+  const isSec = String(grade || '').endsWith('sec') || String(grade || '').endsWith('bac');
+  if (isSec && !verifiedSecondaryLoaded) {
+    if (!verifiedSecondaryPromise) {
+      verifiedSecondaryPromise = import('./questionBank/verified_secondary.json')
+        .then((mod) => {
+          const data = mod?.default || mod;
+          if (data && typeof data === 'object') {
+            Object.assign(VERIFIED_SECONDARY_BANKS, data);
+          }
+          verifiedSecondaryLoaded = true;
+        })
+        .catch(() => {
+          verifiedSecondaryLoaded = true;
+        });
+    }
+    tasks.push(verifiedSecondaryPromise);
+  }
+
+  await Promise.all(tasks);
+  return true;
+}
 
 export const GOVERNORATES = [
   'القاهرة',

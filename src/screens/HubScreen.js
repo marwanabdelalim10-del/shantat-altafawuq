@@ -15,6 +15,7 @@ import {
   GOV_LEAGUE,
   getTracksForGrade,
   getWorldMapFor,
+  ensureSubjectBankLoaded,
 } from '../data/curriculum';
 import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 
@@ -61,8 +62,17 @@ export default function HubScreen({
   const [missionTab, setMissionTab] = useState('daily'); // 'daily' | 'weekly'
   const [realLeaders, setRealLeaders] = useState([]);
   const [friendsCount, setFriendsCount] = useState(0);
+  const [, setBankTick] = useState(0);
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
+
+  useEffect(() => {
+    let active = true;
+    ensureSubjectBankLoaded(user.system, user.grade, selectedSubject).then(() => {
+      if (active) setBankTick((t) => t + 1);
+    });
+    return () => { active = false; };
+  }, [user.system, user.grade, selectedSubject]);
 
   useEffect(() => {
     if (user && !user.isGuest) {

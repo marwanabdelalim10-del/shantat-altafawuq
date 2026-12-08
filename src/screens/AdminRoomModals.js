@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import { ListSkeleton } from '../components/Skeleton';
 import {
   fetchOwnerAnalytics,
   syncRoomState,
@@ -333,8 +334,8 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
         </View>
 
         {loading && !stats ? (
-          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <ActivityIndicator size="large" color={theme.primary} />
+          <View style={{ flex: 1, padding: 16 }}>
+            <ListSkeleton theme={theme} rows={5} />
           </View>
         ) : (
           <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
