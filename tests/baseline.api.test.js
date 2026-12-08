@@ -1,8 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// Inject test-only owner email via env (never hardcoded in production code)
+// Inject test-only env vars (never hardcoded in production code)
 process.env.OWNER_EMAILS = 'owner-test@example.com';
+process.env.SESSION_SECRET = 'test-session-secret-at-least-32-chars-long-001';
+process.env.OWNER_VERIFY_CODE = 'verify-owner-code-2026';
 
 const handler = require('../api/sync.js');
 
@@ -23,31 +25,35 @@ function mockRes() {
   return res;
 }
 
-test('health endpoint returns ok', async () => {
+function makeReq(body, { token, ip = '10.0.0.1' } = {}) {
+  const headers = { 'x-forwarded-for': ip };
+  if (token) headers.authorization = `Bearer ${token}`;
+  return { method: 'POST', headers, body };
+}
+
+test('health endpoint returns ok and reports sessionSecretConfigured', async () => {
   const res = mockRes();
-  await handler({ method: 'POST', headers: {}, body: { action: 'health' } }, res);
+  await handler(makeReq({ action: 'health' }), res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.ok, true);
+  assert.equal(res.body.sessionSecretConfigured, true);
 });
 
 test('register sanitizes isAdmin/xp and strips passwordHash', async () => {
+  handler.__resetMemoryForTests();
   const res = mockRes();
   await handler(
-    {
-      method: 'POST',
-      headers: {},
-      body: {
-        action: 'register',
-        password: 'pass1234',
-        user: {
-          name: 'طالب اختبار',
-          identifier: '01099887766',
-          isAdmin: true,
-          xp: 999999,
-          grade: '3sec',
-        },
+    makeReq({
+      action: 'register',
+      password: 'Str0ng!Pass99',
+      user: {
+        name: 'طالب اختبار',
+        identifier: '01099887766',
+        isAdmin: true,
+        xp: 999999,
+        grade: '3sec',
       },
-    },
+    }),
     res
   );
   assert.equal(res.statusCode, 200);
@@ -60,37 +66,28 @@ test('register sanitizes isAdmin/xp and strips passwordHash', async () => {
 
 test('analytics blocks unauthenticated and non-owner tokens with 403', async () => {
   const unauthRes = mockRes();
-  await handler({ method: 'POST', headers: {}, body: { action: 'analytics' } }, unauthRes);
+  await handler(makeReq({ action: 'analytics' }), unauthRes);
   assert.equal(unauthRes.statusCode, 403);
   assert.equal(unauthRes.body.ok, false);
 
   const loginRes = mockRes();
   await handler(
-    { method: 'POST', headers: {}, body: { action: 'login', identifier: '01099887766', password: 'pass1234' } },
+    makeReq({ action: 'login', identifier: '01099887766', password: 'Str0ng!Pass99' }, { ip: '10.0.0.2' }),
     loginRes
   );
   const studentRes = mockRes();
-  await handler(
-    {
-      method: 'POST',
-      headers: { authorization: `Bearer ${loginRes.body.token}` },
-      body: { action: 'analytics' },
-    },
-    studentRes
-  );
+  await handler(makeReq({ action: 'analytics' }, { token: loginRes.body.token }), studentRes);
   assert.equal(studentRes.statusCode, 403);
   assert.equal(studentRes.body.ok, false);
 });
 
-test('owner email from OWNER_EMAILS env gets admin access to analytics', async () => {
+test('owner email gets admin access ONLY after verification', async () => {
   const regRes = mockRes();
   await handler(
-    {
-      method: 'POST',
-      headers: {},
-      body: {
+    makeReq(
+      {
         action: 'register',
-        password: 'owner-pass-1',
+        password: 'Owner!Strong99',
         user: {
           name: 'مالك اختبار',
           identifier: 'owner-test@example.com',
@@ -98,20 +95,24 @@ test('owner email from OWNER_EMAILS env gets admin access to analytics', async (
           grade: '3sec',
         },
       },
-    },
+      { ip: '10.0.0.3' }
+    ),
     regRes
   );
-  assert.equal(regRes.body.user.isAdmin, true);
+  assert.equal(regRes.body.user.isAdmin, false);
+  assert.equal(regRes.body.user.emailVerified, false);
+
+  const verifyRes = mockRes();
+  await handler(
+    makeReq({ action: 'verify_owner', code: 'verify-owner-code-2026' }, { token: regRes.body.token, ip: '10.0.0.3' }),
+    verifyRes
+  );
+  assert.equal(verifyRes.statusCode, 200);
+  assert.equal(verifyRes.body.user.isAdmin, true);
+  assert.equal(verifyRes.body.user.emailVerified, true);
 
   const statsRes = mockRes();
-  await handler(
-    {
-      method: 'POST',
-      headers: { authorization: `Bearer ${regRes.body.token}` },
-      body: { action: 'analytics' },
-    },
-    statsRes
-  );
+  await handler(makeReq({ action: 'analytics' }, { token: verifyRes.body.token }), statsRes);
   assert.equal(statsRes.statusCode, 200);
   assert.equal(statsRes.body.ok, true);
   assert.ok(statsRes.body.stats.registeredCount >= 2);
@@ -120,16 +121,12 @@ test('owner email from OWNER_EMAILS env gets admin access to analytics', async (
 test('get_friends leaderboard never leaks identifier (PII)', async () => {
   const loginRes = mockRes();
   await handler(
-    { method: 'POST', headers: {}, body: { action: 'login', identifier: '01099887766', password: 'pass1234' } },
+    makeReq({ action: 'login', identifier: '01099887766', password: 'Str0ng!Pass99' }, { ip: '10.0.0.4' }),
     loginRes
   );
   const res = mockRes();
   await handler(
-    {
-      method: 'POST',
-      headers: { authorization: `Bearer ${loginRes.body.token}` },
-      body: { action: 'get_friends', grade: '3sec' },
-    },
+    makeReq({ action: 'get_friends', grade: '3sec' }, { token: loginRes.body.token }),
     res
   );
   assert.equal(res.statusCode, 200);
@@ -144,38 +141,30 @@ test('get_friends leaderboard never leaks identifier (PII)', async () => {
 test('private room create and join enforces grade isolation', async () => {
   const createRes = mockRes();
   await handler(
-    {
-      method: 'POST',
-      headers: {},
-      body: {
-        action: 'create_room',
-        room: {
-          code: 'EG-1234',
-          hostId: 'h1',
-          hostName: 'أحمد',
-          grade: '3sec',
-          subject: 'physics',
-          subjName: 'الفيزياء',
-          players: [{ id: 'h1', name: 'أحمد', isHost: true }],
-        },
+    makeReq({
+      action: 'create_room',
+      room: {
+        code: 'EG-1234',
+        hostId: 'h1',
+        hostName: 'أحمد',
+        grade: '3sec',
+        subject: 'physics',
+        subjName: 'الفيزياء',
+        players: [{ id: 'h1', name: 'أحمد', isHost: true }],
       },
-    },
+    }),
     createRes
   );
   assert.equal(createRes.body.ok, true);
 
   const wrongGradeRes = mockRes();
   await handler(
-    {
-      method: 'POST',
-      headers: {},
-      body: {
-        action: 'join_room',
-        code: 'EG-1234',
-        userGrade: '1prep',
-        player: { id: 'p2', name: 'طالب إعدادي' },
-      },
-    },
+    makeReq({
+      action: 'join_room',
+      code: 'EG-1234',
+      userGrade: '1prep',
+      player: { id: 'p2', name: 'طالب إعدادي' },
+    }),
     wrongGradeRes
   );
   assert.ok(wrongGradeRes.body.roomError);
