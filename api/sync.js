@@ -6,7 +6,18 @@
 
 const crypto = require('crypto');
 
-const OWNER_EMAILS = ['marwanabdelalim10@gmail.com', 'admin@shantat.app'];
+function getOwnerEmails() {
+  return String(process.env.OWNER_EMAILS || '')
+    .split(',')
+    .map((e) => normalizeIdentifier(e))
+    .filter(Boolean);
+}
+
+function isOwnerEmail(identifier) {
+  const cleanId = normalizeIdentifier(identifier);
+  if (!cleanId) return false;
+  return getOwnerEmails().includes(cleanId);
+}
 
 const mem = globalThis.__SHANTAT_MEM_V3__ || {
   users: {},       // identifier -> userObj
@@ -77,7 +88,7 @@ function verifyPassword(storedHash, plainPassword, legacyClientHash) {
 
 function issueToken(identifier) {
   const payload = Buffer.from(
-    JSON.stringify({ id: identifier, adm: OWNER_EMAILS.includes(identifier), iat: Date.now() }),
+    JSON.stringify({ id: identifier, adm: isOwnerEmail(identifier), iat: Date.now() }),
     'utf8'
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
@@ -109,7 +120,7 @@ function sanitizeUserForClient(u) {
   const safe = { ...u };
   delete safe.passwordHash;
   delete safe.password;
-  safe.isAdmin = OWNER_EMAILS.includes(normalizeIdentifier(u.identifier));
+  safe.isAdmin = isOwnerEmail(u.identifier);
   return safe;
 }
 
@@ -366,7 +377,7 @@ module.exports = async function handler(req, res) {
         xp: cleanRole === 'student' ? 100 : 0,
         friends: [],
         isGuest: false,
-        isAdmin: OWNER_EMAILS.includes(cleanId),
+        isAdmin: isOwnerEmail(cleanId),
         createdAt: new Date().toISOString(),
         lastSeenAt: new Date().toISOString(),
       };
@@ -433,7 +444,7 @@ module.exports = async function handler(req, res) {
 
     if (action === 'analytics') {
       // Strictly owner-only via verified HMAC token
-      if (!session || !OWNER_EMAILS.includes(session.id)) {
+      if (!session || !isOwnerEmail(session.id)) {
         return res.status(403).json({ ok: false, error: 'غير مصرح لك بالوصول لبيانات لوحة الإدارة.' });
       }
       const stats = await getAnalytics();

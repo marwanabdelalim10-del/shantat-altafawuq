@@ -26,6 +26,7 @@ import {
   AdminAnalyticsModal,
 } from './src/screens/AdminRoomModals';
 import {
+  APK_INSTALL_URL,
   loadSavedSession,
   saveSession,
   updateCloudProfile,
@@ -35,8 +36,6 @@ import {
   shareAppWithFriends,
   syncUserXp,
 } from './src/services/appBackend';
-
-const APK_INSTALL_URL = 'https://expo.dev/accounts/marwanabdelalim/projects/khaznat-altafawuq-app';
 
 export default function App() {
   const [user, setUser] = useState(null);

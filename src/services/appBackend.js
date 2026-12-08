@@ -1,15 +1,17 @@
 import { Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Cloud API endpoint (auto-detects current web origin or configured Vercel production URL)
+// Cloud API endpoint (auto-detects current web origin or configured EXPO_PUBLIC_API_URL)
 export const PUBLIC_APP_URL =
   Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
     ? window.location.origin
-    : 'https://shantat-altafawuq.vercel.app';
+    : process.env.EXPO_PUBLIC_API_URL || 'https://shantat-altafawuq.vercel.app';
+
+export const APK_INSTALL_URL =
+  process.env.EXPO_PUBLIC_APK_URL ||
+  'https://expo.dev/accounts/marwanabdelalim/projects/khaznat-altafawuq-app';
 
 const API_URL = `${PUBLIC_APP_URL}/api/sync`;
-
-export const OWNER_EMAILS = ['marwanabdelalim10@gmail.com', 'admin@shantat.app'];
 
 const STORAGE_KEYS = {
   SESSION: '@shantat_session_v2',
@@ -66,8 +68,7 @@ export function normalizeRoomCode(raw = '') {
 
 export function isOwnerUser(user) {
   if (!user || user.isGuest) return false;
-  const id = normalizeIdentifier(user.identifier || user.email || '');
-  return OWNER_EMAILS.includes(id) || Boolean(user.isAdmin);
+  return Boolean(user.isAdmin);
 }
 
 async function getDeviceId() {
@@ -218,7 +219,7 @@ export async function registerAccount({
     avatarType: role === 'teacher' ? 'teacher' : avatarType || 'science',
     xp: role === 'student' ? 100 : 0,
     isGuest: false,
-    isAdmin: OWNER_EMAILS.includes(cleanId),
+    isAdmin: false,
     createdAt: new Date().toISOString(),
     lastSeenAt: new Date().toISOString(),
   };
@@ -264,12 +265,12 @@ export async function loginAccount({ identifier, password }) {
   const cloudRes = await callCloudApi('login', { identifier: cleanId, password: cleanPass, passwordHash: passHash });
   if (cloudRes && cloudRes.user) {
     if (cloudRes.token) await saveAuthToken(cloudRes.token);
-    const safeUser = { ...cloudRes.user, isGuest: false, isAdmin: OWNER_EMAILS.includes(cleanId) };
+    const safeUser = { ...cloudRes.user, isGuest: false, isAdmin: Boolean(cloudRes.user.isAdmin) };
     delete safeUser.passwordHash;
     await saveSession(safeUser);
     return { ok: true, user: safeUser };
   }
-  if (cloudRes && cloudRes.authError && !OWNER_EMAILS.includes(cleanId)) {
+  if (cloudRes && cloudRes.authError) {
     return { ok: false, error: cloudRes.authError };
   }
 
@@ -277,20 +278,6 @@ export async function loginAccount({ identifier, password }) {
   const db = await readLocalDb();
   const found = db.users.find((u) => u.identifier === cleanId);
   if (!found) {
-    // Convenience bootstrap for owner account if logging in for the very first time
-    if (OWNER_EMAILS.includes(cleanId) && cleanPass.length >= 4) {
-      return registerAccount({
-        name: 'مروان عبد العليم (الإدارة)',
-        identifier: cleanId,
-        password: cleanPass,
-        role: 'teacher',
-        system: 'thanawiya',
-        grade: '3sec',
-        track: 'sci_bio',
-        gov: 'القاهرة',
-        avatarType: 'teacher',
-      });
-    }
     return { ok: false, error: 'لم يتم العثور على حساب بهذا الرقم أو البريد. أنشئ حساباً جديداً في ثوانٍ!' };
   }
   if (found.passwordHash && found.passwordHash !== passHash) {
@@ -300,7 +287,7 @@ export async function loginAccount({ identifier, password }) {
   found.lastSeenAt = new Date().toISOString();
   await writeLocalDb(db);
 
-  const safeUser = { ...found, isGuest: false, isAdmin: OWNER_EMAILS.includes(cleanId) };
+  const safeUser = { ...found, isGuest: false, isAdmin: Boolean(found.isAdmin) };
   delete safeUser.passwordHash;
   await saveSession(safeUser);
   return { ok: true, user: safeUser };
