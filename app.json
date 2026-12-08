@@ -18,10 +18,6 @@
         "backgroundImage": "./assets/android-icon-background.png"
       }
     },
-    "androidNavigationBar": {
-      "backgroundColor": "#ffffff",
-      "barStyle": "dark-content"
-    },
     "web": {
       "favicon": "./assets/favicon.png"
     },
