@@ -1,10 +1,83 @@
-// High-scalability & Hardened Vercel Serverless API for Shantat Al-Tafawuq
-// - Per-key atomic Upstash/Vercel KV REST operations with graceful in-memory fallback
-// - Server-side scrypt password hashing + timing-safe comparison (auto-upgrades legacy hashes)
-// - HMAC-SHA256 signed session tokens protecting admin analytics, XP updates, profile updates, and friends
-// - Zero PII leakage in public leaderboards & strict server-side input sanitization
+// High-scalability & Hardened Vercel Serverless API for Shantat Al-Tafawuq (Phase 1 Security Hardened)
+// - Fail-closed if SESSION_SECRET is missing or < 16 chars (zero fallback secret)
+// - Admin rights ONLY for accounts matching OWNER_EMAILS env AND verified (emailVerified === true)
+// - Rate limiting on login/register/verify_owner (5 attempts / 15 min per identifier AND per IP) via Redis (or memory fallback)
+// - Uniform login error ("بيانات الدخول غير صحيحة.") + timing equalization to prevent account enumeration
+// - Password policy on register: minimum 8 chars + common-password blocklist (existing users still log in + lazy scrypt upgrade)
+// - Teacher role starts unverified (teacherVerified: false, verificationLevel: 0, canPublishPublic: false)
 
 const crypto = require('crypto');
+
+const RATE_LIMIT_MAX = 5;
+const RATE_LIMIT_WINDOW_SEC = 15 * 60; // 15 minutes
+const UNIFORM_LOGIN_ERROR = 'بيانات الدخول غير صحيحة.';
+const DUMMY_SCRYPT_SALT = '00112233445566778899aabbccddeeff';
+
+const COMMON_PASSWORDS = new Set([
+  '12345678',
+  '123456789',
+  '1234567890',
+  '87654321',
+  '987654321',
+  '00000000',
+  '11111111',
+  '22222222',
+  '33333333',
+  '44444444',
+  '55555555',
+  '66666666',
+  '77777777',
+  '88888888',
+  '99999999',
+  '123123123',
+  '12341234',
+  '11223344',
+  'password',
+  'password1',
+  'password123',
+  'passw0rd',
+  'qwerty12',
+  'qwerty123',
+  'qwertyui',
+  'asdfghjk',
+  'zxcvbnm1',
+  'iloveyou',
+  'welcome1',
+  'admin123',
+  'admin1234',
+  'abcdef12',
+  'abcdefgh',
+  'a1b2c3d4',
+  '01000000',
+  '01111111',
+  '01222222',
+  '01555555',
+  'shantat1',
+  'shantat123',
+  'shantat2026',
+  'altafawuq',
+  'egypt123',
+  'cairo123',
+  'student1',
+  'teacher1',
+]);
+
+function normalizeDigits(str = '') {
+  return String(str)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+function normalizeIdentifier(raw = '') {
+  return normalizeDigits(raw).trim().toLowerCase().slice(0, 120);
+}
+
+function normalizeRoomCode(raw = '') {
+  return normalizeDigits(raw)
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 12);
+}
 
 function getOwnerEmails() {
   return String(process.env.OWNER_EMAILS || '')
@@ -19,38 +92,68 @@ function isOwnerEmail(identifier) {
   return getOwnerEmails().includes(cleanId);
 }
 
-const mem = globalThis.__SHANTAT_MEM_V3__ || {
-  users: {},       // identifier -> userObj
-  usersOrder: [],  // recent identifiers
-  visitors: {},    // deviceId -> { ts, grade }
-  presence: {},    // key -> { ts, name, grade, isGuest }
-  rooms: {},       // code -> roomObj
-};
+function isVerifiedAdmin(user) {
+  if (!user || !user.identifier) return false;
+  return Boolean(user.emailVerified === true && isOwnerEmail(user.identifier));
+}
+
+function getSessionSecret() {
+  const secret = String(process.env.SESSION_SECRET || '').trim();
+  if (secret.length < 16) return null;
+  return secret;
+}
+
+function getKvConfig() {
+  return {
+    url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || null,
+    token: process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || null,
+  };
+}
+
+function getClientIp(req) {
+  const xff = req?.headers?.['x-forwarded-for'] || req?.headers?.['X-Forwarded-For'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim().slice(0, 64);
+  }
+  const realIp = req?.headers?.['x-real-ip'] || req?.headers?.['X-Real-Ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    return realIp.trim().slice(0, 64);
+  }
+  return String(req?.socket?.remoteAddress || 'unknown').slice(0, 64);
+}
+
+function validateNewPassword(password, identifier) {
+  const clean = String(password || '');
+  if (clean.length < 8) {
+    return 'كلمة المرور يجب ألا تقل عن 8 أحرف أو أرقام.';
+  }
+  const lower = clean.toLowerCase();
+  if (COMMON_PASSWORDS.has(lower)) {
+    return 'كلمة المرور هذه شائعة وسهلة التخمين؛ اختر كلمة مرور أقوى.';
+  }
+  if (/^(.)\1+$/.test(clean)) {
+    return 'لا يمكن أن تتكون كلمة المرور من نفس الحرف أو الرقم مكرراً.';
+  }
+  if (identifier && lower === normalizeIdentifier(identifier)) {
+    return 'لا يمكن استخدام البريد الإلكتروني أو رقم الموبايل ككلمة مرور.';
+  }
+  return null;
+}
+
+function createFreshMem() {
+  return {
+    users: {},      // identifier -> userObj
+    usersOrder: [], // recent identifiers
+    visitors: {},   // deviceId -> { ts, grade }
+    presence: {},   // key -> { ts, name, grade, isGuest }
+    rooms: {},      // code -> roomObj
+    rateLimits: {}, // key -> { count, resetAt }
+  };
+}
+
+const mem = globalThis.__SHANTAT_MEM_V3__ || createFreshMem();
+if (!mem.rateLimits) mem.rateLimits = {};
 globalThis.__SHANTAT_MEM_V3__ = mem;
-
-const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  (KV_TOKEN ? `shantat_${KV_TOKEN.slice(0, 24)}` : 'shantat-altafawuq-hmac-secret-2026-v3');
-
-function normalizeDigits(str = '') {
-  return String(str)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
-}
-
-function normalizeIdentifier(raw = '') {
-  return normalizeDigits(raw).trim().toLowerCase().slice(0, 120);
-}
-
-function normalizeRoomCode(raw = '') {
-  const cleaned = normalizeDigits(raw)
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '')
-    .slice(0, 12);
-  return cleaned;
-}
 
 function hashPasswordScrypt(plain) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -86,21 +189,22 @@ function verifyPassword(storedHash, plainPassword, legacyClientHash) {
   return false;
 }
 
-function issueToken(identifier) {
+function issueToken(user, secret) {
+  const id = normalizeIdentifier(user.identifier);
   const payload = Buffer.from(
-    JSON.stringify({ id: identifier, adm: isOwnerEmail(identifier), iat: Date.now() }),
+    JSON.stringify({ id, adm: isVerifiedAdmin(user), iat: Date.now() }),
     'utf8'
   ).toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-function verifyToken(token) {
-  if (!token || typeof token !== 'string') return null;
+function verifyToken(token, secret) {
+  if (!token || !secret || typeof token !== 'string') return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expectedSig);
@@ -120,17 +224,24 @@ function sanitizeUserForClient(u) {
   const safe = { ...u };
   delete safe.passwordHash;
   delete safe.password;
-  safe.isAdmin = isOwnerEmail(u.identifier);
+  safe.emailVerified = Boolean(u.emailVerified === true);
+  safe.isAdmin = isVerifiedAdmin(u);
+  if (u.role === 'teacher') {
+    safe.teacherVerified = Boolean(u.teacherVerified === true);
+    safe.verificationLevel = Number(u.verificationLevel || 0);
+    safe.canPublishPublic = Boolean(u.canPublishPublic === true && u.teacherVerified === true);
+  }
   return safe;
 }
 
 async function redisCmd(args) {
-  if (!KV_URL || !KV_TOKEN) return null;
+  const { url, token } = getKvConfig();
+  if (!url || !token) return null;
   try {
-    const res = await fetch(KV_URL, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${KV_TOKEN}`,
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(args),
@@ -143,10 +254,58 @@ async function redisCmd(args) {
   }
 }
 
+async function incrementRateBucket(key) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
+    const count = Number(await redisCmd(['INCR', key])) || 1;
+    if (count === 1) {
+      await redisCmd(['EXPIRE', key, String(RATE_LIMIT_WINDOW_SEC)]);
+    }
+    const ttl = Number(await redisCmd(['TTL', key])) || RATE_LIMIT_WINDOW_SEC;
+    return { count, retryAfterSec: Math.max(1, ttl) };
+  }
+  const now = Date.now();
+  const entry = mem.rateLimits[key];
+  if (!entry || now >= entry.resetAt) {
+    mem.rateLimits[key] = { count: 1, resetAt: now + RATE_LIMIT_WINDOW_SEC * 1000 };
+    return { count: 1, retryAfterSec: RATE_LIMIT_WINDOW_SEC };
+  }
+  entry.count += 1;
+  return { count: entry.count, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+}
+
+async function checkRateLimit(action, identifier, ip) {
+  const keys = [];
+  if (ip) keys.push(`shantat:rl:${action}:ip:${ip}`);
+  if (identifier) keys.push(`shantat:rl:${action}:id:${normalizeIdentifier(identifier)}`);
+
+  let blocked = false;
+  let retryAfterSec = RATE_LIMIT_WINDOW_SEC;
+  for (const key of keys) {
+    const { count, retryAfterSec: ttl } = await incrementRateBucket(key);
+    if (count > RATE_LIMIT_MAX) {
+      blocked = true;
+      retryAfterSec = Math.max(1, ttl);
+    }
+  }
+  return { allowed: !blocked, retryAfterSec };
+}
+
+async function clearIdentifierRateLimit(action, identifier) {
+  if (!identifier) return;
+  const key = `shantat:rl:${action}:id:${normalizeIdentifier(identifier)}`;
+  delete mem.rateLimits[key];
+  const { url, token } = getKvConfig();
+  if (url && token) {
+    await redisCmd(['DEL', key]);
+  }
+}
+
 async function getUser(identifier) {
   const cleanId = normalizeIdentifier(identifier);
   if (!cleanId) return null;
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     const raw = await redisCmd(['HGET', 'shantat:users', cleanId]);
     if (raw) {
       try { return JSON.parse(raw); } catch { return null; }
@@ -163,7 +322,8 @@ async function saveUser(user) {
   if (!mem.usersOrder.includes(cleanId)) {
     mem.usersOrder.unshift(cleanId);
   }
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     await redisCmd(['HSET', 'shantat:users', cleanId, JSON.stringify(user)]);
     await redisCmd(['LPUSH', 'shantat:recent_users', cleanId]);
     await redisCmd(['LTRIM', 'shantat:recent_users', '0', '49']);
@@ -173,7 +333,8 @@ async function saveUser(user) {
 async function getRoom(code) {
   const cleanCode = normalizeRoomCode(code);
   if (!cleanCode) return null;
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     const raw = await redisCmd(['GET', `shantat:room:${cleanCode}`]);
     if (raw) {
       try { return JSON.parse(raw); } catch { return null; }
@@ -187,7 +348,8 @@ async function saveRoom(room) {
   const cleanCode = normalizeRoomCode(room.code);
   room.code = cleanCode;
   mem.rooms[cleanCode] = room;
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     await redisCmd(['SET', `shantat:room:${cleanCode}`, JSON.stringify(room), 'EX', '7200']);
     await redisCmd(['SADD', 'shantat:active_rooms', cleanCode]);
   }
@@ -196,7 +358,8 @@ async function saveRoom(room) {
 async function recordPresence(key, info) {
   const now = Date.now();
   mem.presence[key] = { ...info, ts: now };
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     await redisCmd(['ZADD', 'shantat:presence', String(now), key]);
     await redisCmd(['ZREMRANGEBYSCORE', 'shantat:presence', '0', String(now - 15 * 60 * 1000)]);
   }
@@ -204,7 +367,8 @@ async function recordPresence(key, info) {
 
 async function isKeyOnline(key) {
   const now = Date.now();
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     const score = await redisCmd(['ZSCORE', 'shantat:presence', key]);
     if (score !== null && score !== undefined) {
       return now - Number(score) < 15 * 60 * 1000;
@@ -220,7 +384,8 @@ async function recordVisitor(deviceId, grade) {
   const cleanDev = String(deviceId || '').slice(0, 80);
   if (!cleanDev) return;
   mem.visitors[cleanDev] = { ts: now, grade };
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     await redisCmd(['SADD', 'shantat:visitors', cleanDev]);
   }
   await recordPresence(cleanDev, { name: 'زائر', grade, isGuest: true });
@@ -228,7 +393,8 @@ async function recordVisitor(deviceId, grade) {
 
 async function getAnalytics() {
   const now = Date.now();
-  if (KV_URL && KV_TOKEN) {
+  const { url, token } = getKvConfig();
+  if (url && token) {
     const allUsersMap = (await redisCmd(['HGETALL', 'shantat:users'])) || [];
     const usersList = [];
     for (let i = 0; i < allUsersMap.length; i += 2) {
@@ -326,7 +492,18 @@ async function getAnalytics() {
   };
 }
 
-module.exports = async function handler(req, res) {
+const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
+  'register',
+  'login',
+  'verify_owner',
+  'analytics',
+  'update_xp',
+  'update_profile',
+  'add_friend',
+  'get_friends',
+]);
+
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -337,31 +514,61 @@ module.exports = async function handler(req, res) {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const action = body.action || req.query?.action;
-    const authHeader = req.headers?.authorization || '';
-    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : body.token || null;
-    const session = verifyToken(bearerToken);
+    const { url: kvUrl } = getKvConfig();
+    const sessionSecret = getSessionSecret();
 
     if (action === 'health') {
-      return res.status(200).json({ ok: true, db: KV_URL ? 'upstash-redis' : 'memory' });
+      return res.status(200).json({
+        ok: true,
+        db: kvUrl ? 'upstash-redis' : 'memory',
+        sessionSecretConfigured: Boolean(sessionSecret),
+      });
     }
+
+    // Fail closed if SESSION_SECRET is missing on any auth/token action
+    if (AUTH_REQUIRED_SECRET_ACTIONS.has(action) && !sessionSecret) {
+      return res.status(503).json({
+        ok: false,
+        error: 'الخدمة غير مهيأة أمنياً حالياً.',
+      });
+    }
+
+    const authHeader = req.headers?.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : body.token || null;
+    const session = sessionSecret ? verifyToken(bearerToken, sessionSecret) : null;
+    const clientIp = getClientIp(req);
 
     if (action === 'register') {
       const rawUser = body.user;
       if (!rawUser || !rawUser.identifier) return res.status(400).json({ ok: false });
       const cleanId = normalizeIdentifier(rawUser.identifier);
+
+      const rl = await checkRateLimit('register', cleanId, clientIp);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({
+          ok: false,
+          rateLimited: true,
+          error: 'تم تجاوز عدد المحاولات المسموح به. حاول مرة أخرى بعد 15 دقيقة.',
+        });
+      }
+
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId);
       const isPhone = /^01[0125]\d{8}$/.test(cleanId);
       if (!isEmail && !isPhone) {
         return res.status(200).json({ ok: false, error: 'بيانات البريد أو رقم الموبايل غير صالحة.' });
       }
+
+      const secretPass = body.password || rawUser.passwordHash || '';
+      const passErr = validateNewPassword(secretPass, cleanId);
+      if (passErr) {
+        return res.status(200).json({ ok: false, error: passErr });
+      }
+
       const existing = await getUser(cleanId);
       if (existing) return res.status(200).json({ ok: true, duplicate: true });
 
       const cleanRole = rawUser.role === 'teacher' ? 'teacher' : 'student';
-      const secretPass = body.password || rawUser.passwordHash || '';
-      if (String(secretPass).length < 4) {
-        return res.status(200).json({ ok: false, error: 'كلمة المرور يجب ألا تقل عن 4 أحرف.' });
-      }
 
       const safeRecord = {
         id: `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
@@ -377,35 +584,88 @@ module.exports = async function handler(req, res) {
         xp: cleanRole === 'student' ? 100 : 0,
         friends: [],
         isGuest: false,
-        isAdmin: isOwnerEmail(cleanId),
+        // Never grant admin rights on unverified registration
+        emailVerified: false,
+        isAdmin: false,
+        // Teacher role always starts unverified with zero public publishing rights
+        ...(cleanRole === 'teacher'
+          ? { teacherVerified: false, verificationLevel: 0, canPublishPublic: false }
+          : {}),
         createdAt: new Date().toISOString(),
         lastSeenAt: new Date().toISOString(),
       };
 
       await saveUser(safeRecord);
       await recordPresence(cleanId, { name: safeRecord.name, grade: safeRecord.grade, isGuest: false });
-      const token = issueToken(cleanId);
+      const token = issueToken(safeRecord, sessionSecret);
       return res.status(200).json({ ok: true, user: sanitizeUserForClient(safeRecord), token });
     }
 
     if (action === 'login') {
       const cleanId = normalizeIdentifier(body.identifier);
+      const rl = await checkRateLimit('login', cleanId, clientIp);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({
+          ok: false,
+          rateLimited: true,
+          error: 'تم تجاوز عدد المحاولات المسموح به. حاول مرة أخرى بعد 15 دقيقة.',
+        });
+      }
+
       const found = await getUser(cleanId);
       if (!found) {
-        return res.status(200).json({ ok: true, authError: 'لم يتم العثور على هذا الحساب. أنشئ حساباً جديداً أولاً.' });
+        // Timing equalization to prevent user-existence timing oracle
+        crypto.scryptSync(String(body.password || 'dummy'), DUMMY_SCRYPT_SALT, 32);
+        return res.status(200).json({ ok: true, authError: UNIFORM_LOGIN_ERROR });
       }
       const valid = verifyPassword(found.passwordHash, body.password, body.passwordHash);
       if (!valid) {
-        return res.status(200).json({ ok: true, authError: 'كلمة المرور غير صحيحة.' });
+        return res.status(200).json({ ok: true, authError: UNIFORM_LOGIN_ERROR });
       }
-      // Auto-upgrade legacy password hashes to scrypt on login
+
+      // Lazy scrypt upgrade for existing legacy accounts (supports older <8-char passwords)
       if (found.passwordHash && !found.passwordHash.startsWith('scrypt$') && body.password) {
         found.passwordHash = hashPasswordScrypt(body.password);
       }
       found.lastSeenAt = new Date().toISOString();
       await saveUser(found);
+      await clearIdentifierRateLimit('login', cleanId);
       await recordPresence(found.identifier, { name: found.name, grade: found.grade, isGuest: false });
-      const token = issueToken(found.identifier);
+      const token = issueToken(found, sessionSecret);
+      return res.status(200).json({ ok: true, user: sanitizeUserForClient(found), token });
+    }
+
+    if (action === 'verify_owner') {
+      if (!session || !session.id) {
+        return res.status(401).json({ ok: false, error: 'يلزم تسجيل الدخول أولاً.' });
+      }
+      const rl = await checkRateLimit('verify_owner', session.id, clientIp);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec));
+        return res.status(429).json({
+          ok: false,
+          rateLimited: true,
+          error: 'تم تجاوز عدد المحاولات المسموح به. حاول مرة أخرى بعد 15 دقيقة.',
+        });
+      }
+      const expectedCode = String(process.env.OWNER_VERIFY_CODE || '').trim();
+      const providedCode = String(body.code || '').trim();
+      if (!expectedCode || expectedCode.length < 8 || !isOwnerEmail(session.id)) {
+        return res.status(403).json({ ok: false, error: 'تعذر التحقق من صلاحية الإدارة.' });
+      }
+      const a = Buffer.from(providedCode, 'utf8');
+      const b = Buffer.from(expectedCode, 'utf8');
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return res.status(403).json({ ok: false, error: 'رمز التحقق غير صحيح.' });
+      }
+      const found = await getUser(session.id);
+      if (!found) return res.status(404).json({ ok: false });
+      found.emailVerified = true;
+      found.isAdmin = true;
+      found.lastSeenAt = new Date().toISOString();
+      await saveUser(found);
+      const token = issueToken(found, sessionSecret);
       return res.status(200).json({ ok: true, user: sanitizeUserForClient(found), token });
     }
 
@@ -443,8 +703,11 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === 'analytics') {
-      // Strictly owner-only via verified HMAC token
-      if (!session || !isOwnerEmail(session.id)) {
+      if (!session || !session.id) {
+        return res.status(403).json({ ok: false, error: 'غير مصرح لك بالوصول لبيانات لوحة الإدارة.' });
+      }
+      const requester = await getUser(session.id);
+      if (!isVerifiedAdmin(requester)) {
         return res.status(403).json({ ok: false, error: 'غير مصرح لك بالوصول لبيانات لوحة الإدارة.' });
       }
       const stats = await getAnalytics();
@@ -574,9 +837,10 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Real leaderboard for the student's grade (ZERO fake names, ZERO PII email/phone leakage!)
+      // Real leaderboard for the student's grade (ZERO fake names, ZERO PII email/phone leakage)
       let allUsers = Object.values(mem.users);
-      if (KV_URL && KV_TOKEN) {
+      const { url, token } = getKvConfig();
+      if (url && token) {
         const rawMap = (await redisCmd(['HGETALL', 'shantat:users'])) || [];
         allUsers = [];
         for (let i = 0; i < rawMap.length; i += 2) {
@@ -605,7 +869,6 @@ module.exports = async function handler(req, res) {
       const u = await getUser(session.id);
       if (u && typeof body.xp === 'number' && Number.isFinite(body.xp) && body.xp >= 0) {
         const currentXp = Number(u.xp) || 0;
-        // Prevent spoofed giant XP jumps (allow up to +2500 per sync batch)
         const clampedXp = Math.min(Math.max(currentXp, Math.round(body.xp)), currentXp + 2500);
         u.xp = clampedXp;
         u.lastSeenAt = new Date().toISOString();
@@ -634,7 +897,27 @@ module.exports = async function handler(req, res) {
     }
 
     return res.status(200).json({ ok: true });
-  } catch (err) {
+  } catch {
     return res.status(200).json({ ok: false, error: 'حدث خطأ غير متوقع في الخادم.' });
   }
+}
+
+handler.__resetMemoryForTests = function __resetMemoryForTests() {
+  mem.users = {};
+  mem.usersOrder = [];
+  mem.visitors = {};
+  mem.presence = {};
+  mem.rooms = {};
+  mem.rateLimits = {};
 };
+
+handler.__seedLegacyUserForTests = function __seedLegacyUserForTests(userObj) {
+  const cleanId = normalizeIdentifier(userObj.identifier);
+  mem.users[cleanId] = { ...userObj, identifier: cleanId };
+};
+
+handler.__getRawUserForTests = function __getRawUserForTests(identifier) {
+  return mem.users[normalizeIdentifier(identifier)] || null;
+};
+
+module.exports = handler;
