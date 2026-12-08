@@ -134,7 +134,7 @@ export default function HubScreen({
       rewardXp: 150,
       rewardCoins: 40,
       icon: 'compass',
-      onGo: () => setBottomTab('challenges'),
+      onGo: () => setBottomTab('learn'),
     },
     {
       id: 'daily_unit1',
@@ -145,7 +145,7 @@ export default function HubScreen({
       rewardXp: 250,
       rewardCoins: 60,
       icon: 'award',
-      onGo: () => setBottomTab('challenges'),
+      onGo: () => setBottomTab('learn'),
     },
   ];
 
@@ -170,7 +170,7 @@ export default function HubScreen({
       rewardXp: 500,
       rewardCoins: 120,
       icon: 'compass',
-      onGo: () => setBottomTab('challenges'),
+      onGo: () => setBottomTab('learn'),
     },
     {
       id: 'weekly_u2',
@@ -181,7 +181,7 @@ export default function HubScreen({
       rewardXp: 700,
       rewardCoins: 150,
       icon: 'trophy',
-      onGo: () => setBottomTab('challenges'),
+      onGo: () => setBottomTab('learn'),
     },
   ];
 
@@ -357,7 +357,7 @@ export default function HubScreen({
                   </View>
                   <Text style={[styles.heroTitle, { color: theme.text }]}>كمّل من حيث وقفت يا بطل!</Text>
                   <Text style={[styles.heroSub, { color: theme.muted }]}>
-                    مادتك الحالية: {activeSubjName} — أكمل الدرس التالي على خريطة العالم واقرب من هدفك.
+                    مادتك الحالية: {currentSubjName} — أكمل الدرس التالي على خريطة العالم واقرب من هدفك.
                   </Text>
                 </View>
               </View>
@@ -383,7 +383,7 @@ export default function HubScreen({
               >
                 <AppIcon name="arrowLeft" size={18} color="#FFFFFF" />
                 <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900' }}>
-                  كمّل من حيث وقفت ({activeSubjName})
+                  كمّل من حيث وقفت ({currentSubjName})
                 </Text>
               </TouchableOpacity>
 

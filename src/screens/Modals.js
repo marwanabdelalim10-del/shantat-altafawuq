@@ -20,6 +20,7 @@ import {
   SYSTEM_CONFIG,
   CATEGORY_AVATARS,
   GOVERNORATES,
+  SHOP_ITEMS,
   getTracksForGrade,
 } from '../data/curriculum';
 
