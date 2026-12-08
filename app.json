@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "khaznat-altafawuq-app",
+    "name": "شنطة التفوق",
     "slug": "khaznat-altafawuq-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,15 +10,26 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.shantataltafawuq.app",
+      "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/android-icon-background.png"
       }
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#ffffff",
+      "barStyle": "dark-content"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0a6642c5-8027-4eec-9376-0d1565b6d77b"
+      }
+    },
+    "owner": "marwanabdelalim"
   }
 }
