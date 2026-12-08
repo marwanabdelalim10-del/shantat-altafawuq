@@ -123,38 +123,18 @@ export default function LandingScreen({
             {
               backgroundColor: theme.card,
               borderColor: theme.border,
-              flexDirection: isWide ? 'row' : 'column-reverse',
+              flexDirection: isWide ? 'row' : 'column',
               padding: isWide ? 36 : 22,
             },
           ]}
         >
-          {/* Visual App Badge / Preview Column */}
-          <View style={[styles.heroVisual, { backgroundColor: '#0F172A' }]}>
-            <Image
-              source={require('../../assets/icon.png')}
-              style={styles.heroIconLarge}
-              resizeMode="contain"
-            />
-            <Text style={styles.heroVisualTitle}>تطبيق شنطة التفوق للأندرويد</Text>
-            <Text style={styles.heroVisualSub}>
-              حمّل التطبيق على تليفونك أو ابدأ المذاكرة مباشرة من المتصفح بنفس الحساب
-            </Text>
-            <TouchableOpacity
-              style={[styles.downloadApkBtn, { backgroundColor: theme.primaryBright }]}
-              onPress={handleDownloadApk}
-            >
-              <AppIcon name="rocket" size={17} color="#fff" />
-              <Text style={styles.downloadApkText}>تحميل تطبيق الأندرويد (APK)</Text>
-            </TouchableOpacity>
-          </View>
-
           {/* Hero Copy & Primary CTAs */}
-          <View style={styles.heroTextCol}>
+          <View style={[styles.heroTextCol, !isWide && { width: '100%' }]}>
             <View style={[styles.heroBadge, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}>
+              <AppIcon name="award" size={15} color={theme.primary} />
               <Text style={[styles.heroBadgeText, { color: theme.primary }]}>
                 الإعدادي والثانوية العامة • 2026–2027
               </Text>
-              <AppIcon name="award" size={15} color={theme.primary} />
             </View>
 
             <Text style={[styles.heroTitle, { color: theme.text, fontSize: isWide ? 36 : 26, lineHeight: isWide ? 50 : 38 }]}>
@@ -165,7 +145,7 @@ export default function LandingScreen({
               {AR_STRINGS.landing.heroDesc}
             </Text>
 
-            <View style={[styles.ctaRow, { flexDirection: isTablet ? 'row-reverse' : 'column' }]}>
+            <View style={[styles.ctaRow, { flexDirection: isTablet ? 'row' : 'column' }]}>
               <TouchableOpacity
                 style={[styles.heroPrimaryBtn, { backgroundColor: theme.brand }]}
                 onPress={onGoSignup}
@@ -184,13 +164,33 @@ export default function LandingScreen({
             </View>
 
             <TouchableOpacity
-              style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}
+              style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}
               onPress={onEnterGuest}
             >
+              <AppIcon name="compass" size={15} color={theme.primary} />
               <Text style={{ fontSize: 13, fontWeight: '800', color: theme.muted }}>
                 أو تصفّح المنصة الآن كزائر بدون حساب
               </Text>
-              <AppIcon name="compass" size={15} color={theme.primary} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Visual App Badge / Preview Column */}
+          <View style={[styles.heroVisual, { backgroundColor: '#0F172A', width: isWide ? 340 : '100%' }]}>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.heroIconLarge}
+              resizeMode="contain"
+            />
+            <Text style={styles.heroVisualTitle}>تطبيق شنطة التفوق للأندرويد</Text>
+            <Text style={styles.heroVisualSub}>
+              حمّل التطبيق على تليفونك أو ابدأ المذاكرة مباشرة من المتصفح بنفس الحساب
+            </Text>
+            <TouchableOpacity
+              style={[styles.downloadApkBtn, { backgroundColor: theme.primaryBright }]}
+              onPress={handleDownloadApk}
+            >
+              <AppIcon name="rocket" size={17} color="#fff" />
+              <Text style={styles.downloadApkText}>تحميل تطبيق الأندرويد (APK)</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 18,
   },
-  heroTextCol: { flex: 1.35, alignItems: 'flex-end', gap: 12, width: '100%' },
+  heroTextCol: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 12 },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -365,8 +365,7 @@ const styles = StyleSheet.create({
   heroSecondaryText: { fontSize: 14, fontWeight: '800' },
 
   heroVisual: {
-    flex: 0.9,
-    width: '100%',
+    flexShrink: 0,
     borderRadius: 20,
     padding: 24,
     alignItems: 'center',

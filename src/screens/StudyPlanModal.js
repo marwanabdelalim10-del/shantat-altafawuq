@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   headerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 16, fontWeight: '900' },
   headerSub: { fontSize: 12, fontWeight: '700' },
-  scroll: { padding: 14, gap: 12, paddingBottom: 24 },
+  scroll: { width: '100%', maxWidth: 780, alignSelf: 'center', padding: 14, gap: 12, paddingBottom: 24 },
   card: { borderRadius: 18, borderWidth: 1, padding: 14 },
   secTitle: { fontSize: 14, fontWeight: '900', textAlign: 'right', marginBottom: 10 },
   chipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },

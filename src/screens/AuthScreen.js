@@ -574,6 +574,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
+    textAlign: 'right',
+    writingDirection: 'rtl',
   },
   primaryBtn: {
     flexDirection: 'row',

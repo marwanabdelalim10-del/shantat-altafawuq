@@ -831,7 +831,7 @@ export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDele
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.72)', justifyContent: 'center', padding: 16 },
-  modalCard: { borderRadius: 22, padding: 20, borderWidth: 1 },
+  modalCard: { width: '100%', maxWidth: 480, alignSelf: 'center', borderRadius: 22, padding: 20, borderWidth: 1 },
   modalHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',

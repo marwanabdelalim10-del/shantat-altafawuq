@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   headerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   tabsRow: { flexDirection: 'row', padding: 10, gap: 8, borderBottomWidth: 1 },
   tabPill: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: 'center' },
-  scroll: { padding: 14, gap: 12, paddingBottom: 30 },
+  scroll: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 14, gap: 12, paddingBottom: 30 },
   card: { borderRadius: 18, borderWidth: 1, padding: 14 },
   secTitle: { fontSize: 15, fontWeight: '900', textAlign: 'right', marginBottom: 8 },
   lbl: { fontSize: 12, fontWeight: '800', textAlign: 'right', marginTop: 10, marginBottom: 6 },

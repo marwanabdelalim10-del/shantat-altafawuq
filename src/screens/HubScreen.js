@@ -289,8 +289,8 @@ export default function HubScreen({
                     style={[styles.headerActionBtn, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
                     onPress={onOpenTeacher}
                   >
-                    <Text style={[styles.pillBtnText, { color: '#78350f' }]}>لوحة المعلم</Text>
-                    <AppIcon name="teacher" size={14} color="#78350f" />
+                    <Text style={[styles.pillBtnText, { color: theme.amber }]}>لوحة المعلم</Text>
+                    <AppIcon name="teacher" size={14} color={theme.amber} />
                   </TouchableOpacity>
                 )}
                 {isOwnerUser(user) && (
@@ -720,7 +720,10 @@ export default function HubScreen({
                 <View
                   style={[
                     styles.trackFill,
-                    { width: `${Math.max(6, worldMap.progressPercent)}%`, backgroundColor: theme.primaryBright },
+                    {
+                      width: worldMap.progressPercent > 0 ? `${Math.max(4, worldMap.progressPercent)}%` : '0%',
+                      backgroundColor: theme.primaryBright,
+                    },
                   ]}
                 />
               </View>
@@ -1063,172 +1066,175 @@ export default function HubScreen({
           </View>
         )}
 
-        {(bottomTab === 'me' || bottomTab === 'ranks') && (
-          <>
-            {/* Account & Wheel Controls */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>حسابي وإعداداتي</Text>
-              <View style={{ gap: 8 }}>
-                {isOwnerUser(user) && (
-                  <TouchableOpacity
-                    style={[
-                      styles.actionRow,
-                      { backgroundColor: '#0F172A', borderWidth: 1, borderColor: theme.primaryBright },
-                    ]}
-                    onPress={onOpenAdmin}
-                  >
-                    <Text style={{ fontWeight: '900', color: '#ffffff' }}>
-                      لوحة إحصائيات الإدارة (عدد المستخدمين والزوار)
-                    </Text>
-                    <AppIcon name="barChart" size={18} color="#f97316" />
-                  </TouchableOpacity>
-                )}
-                {(user.role === 'teacher' || isOwnerUser(user)) && (
-                  <TouchableOpacity
-                    style={[styles.actionRow, { backgroundColor: theme.amberSoft }]}
-                    onPress={onOpenTeacher}
-                  >
-                    <Text style={{ fontWeight: '900', color: '#78350f' }}>
-                      لوحة المعلم (الواجبات والغرف وتقارير الطلاب)
-                    </Text>
-                    <AppIcon name="teacher" size={18} color="#78350f" />
-                  </TouchableOpacity>
-                )}
+        {bottomTab === 'me' && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>حسابي وإعداداتي</Text>
+            <View style={{ gap: 10 }}>
+              {isOwnerUser(user) && (
                 <TouchableOpacity
-                  style={[styles.actionRow, { backgroundColor: theme.primarySoft }]}
-                  onPress={onShareApp}
+                  style={[
+                    styles.actionRow,
+                    { backgroundColor: '#0F172A', borderWidth: 1, borderColor: theme.primaryBright },
+                  ]}
+                  onPress={onOpenAdmin}
                 >
-                  <Text style={{ fontWeight: '900', color: theme.primary }}>مشاركة رابط التطبيق مع أصدقائك</Text>
-                  <AppIcon name="share" size={18} color={theme.primary} />
-                </TouchableOpacity>
-                {!user.isGuest && (
-                  <TouchableOpacity
-                    style={[styles.actionRow, { backgroundColor: theme.amberSoft }]}
-                    onPress={onOpenWheel}
-                  >
-                    <Text style={{ fontWeight: '900', color: '#78350f' }}>عجلة التفوق اليومية ({spinsLeft} لفة متاحة)</Text>
-                    <AppIcon name="target" size={18} color="#78350f" />
-                  </TouchableOpacity>
-                )}
-                {!user.isGuest && (
-                  <TouchableOpacity
-                    style={[styles.actionRow, { backgroundColor: theme.cardSoft }]}
-                    onPress={onOpenProfile}
-                  >
-                    <Text style={{ fontWeight: '800', color: theme.text }}>تعديل البيانات (الصف، المسار، المحافظة)</Text>
-                    <AppIcon name="settings" size={18} color={theme.text} />
-                  </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  style={[styles.actionRow, { backgroundColor: user.isGuest ? theme.primaryBright : theme.roseSoft }]}
-                  onPress={onLogout}
-                >
-                  <Text style={{ fontWeight: '800', color: user.isGuest ? '#ffffff' : theme.rose }}>
-                    {user.isGuest ? 'تسجيل الدخول أو إنشاء حساب' : 'تسجيل الخروج'}
+                  <AppIcon name="barChart" size={18} color="#f97316" />
+                  <Text style={{ fontWeight: '900', color: '#ffffff' }}>
+                    لوحة إحصائيات الإدارة (عدد المستخدمين والزوار)
                   </Text>
-                  <AppIcon name={user.isGuest ? 'arrowLeft' : 'logout'} size={18} color={user.isGuest ? '#ffffff' : theme.rose} />
                 </TouchableOpacity>
-              </View>
+              )}
+              {(user.role === 'teacher' || isOwnerUser(user)) && (
+                <TouchableOpacity
+                  style={[styles.actionRow, { backgroundColor: theme.amberSoft, borderWidth: 1, borderColor: theme.amber }]}
+                  onPress={onOpenTeacher}
+                >
+                  <AppIcon name="teacher" size={18} color={theme.amber} />
+                  <Text style={{ fontWeight: '900', color: theme.amber }}>
+                    لوحة المعلم (الواجبات والغرف وتقارير الطلاب)
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[styles.actionRow, { backgroundColor: theme.primarySoft }]}
+                onPress={onShareApp}
+              >
+                <AppIcon name="share" size={18} color={theme.primary} />
+                <Text style={{ fontWeight: '900', color: theme.primary }}>مشاركة رابط التطبيق مع أصدقائك</Text>
+              </TouchableOpacity>
+              {!user.isGuest && (
+                <TouchableOpacity
+                  style={[styles.actionRow, { backgroundColor: theme.amberSoft }]}
+                  onPress={onOpenWheel}
+                >
+                  <AppIcon name="target" size={18} color={theme.amber} />
+                  <Text style={{ fontWeight: '900', color: theme.amber }}>عجلة التفوق اليومية ({spinsLeft} لفة متاحة)</Text>
+                </TouchableOpacity>
+              )}
+              {!user.isGuest && (
+                <TouchableOpacity
+                  style={[styles.actionRow, { backgroundColor: theme.cardSoft }]}
+                  onPress={onOpenProfile}
+                >
+                  <AppIcon name="settings" size={18} color={theme.text} />
+                  <Text style={{ fontWeight: '800', color: theme.text }}>تعديل البيانات وحذف الحساب</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[styles.actionRow, { backgroundColor: user.isGuest ? theme.brand || theme.primaryBright : theme.roseSoft }]}
+                onPress={onLogout}
+              >
+                <AppIcon name={user.isGuest ? 'arrowLeft' : 'logout'} size={18} color={user.isGuest ? '#ffffff' : theme.rose} />
+                <Text style={{ fontWeight: '800', color: user.isGuest ? '#ffffff' : theme.rose }}>
+                  {user.isGuest ? 'تسجيل الدخول أو إنشاء حساب' : 'تسجيل الخروج'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {bottomTab === 'ranks' && (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>لوحة الترتيب والمتصدرين</Text>
+            <View style={[styles.segTabs, { backgroundColor: theme.cardSoft }]}>
+              <TouchableOpacity
+                style={[styles.segBtn, leaderTab === 'leaders' && { backgroundColor: theme.brand || theme.primaryBright }]}
+                onPress={() => setLeaderTab('leaders')}
+              >
+                <Text style={[styles.segTxt, { color: leaderTab === 'leaders' ? '#fff' : theme.muted }]}>
+                  أوائل الصف
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.segBtn, leaderTab === 'govs' && { backgroundColor: theme.brand || theme.primaryBright }]}
+                onPress={() => setLeaderTab('govs')}
+              >
+                <Text style={[styles.segTxt, { color: leaderTab === 'govs' ? '#fff' : theme.muted }]}>
+                  دوري المحافظات
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* Leaderboard & Governorates League */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={[styles.segTabs, { backgroundColor: theme.cardSoft }]}>
-                <TouchableOpacity
-                  style={[styles.segBtn, leaderTab === 'govs' && { backgroundColor: theme.primaryBright }]}
-                  onPress={() => setLeaderTab('govs')}
+            <View style={{ gap: 8 }}>
+              {(leaderTab === 'leaders'
+                ? (realLeaders.length > 0
+                    ? realLeaders.map((u, idx) => {
+                        const isMeRow = Boolean(u.isMe || (u.identifier && u.identifier === user.identifier));
+                        return {
+                          id: idx + 1,
+                          name: isMeRow ? `${u.name} (أنت)` : u.name,
+                          pts: isMeRow ? Math.max(xp, u.xp || 0) : u.xp || 0,
+                          me: isMeRow,
+                        };
+                      })
+                    : [{ id: 1, name: `${user.name} (أنت)`, pts: xp, me: true }])
+                : govList.map((g, i) => ({
+                    id: i + 1,
+                    name: `${g.name}${g.name === user.gov ? ' (محافظتك)' : ''}`,
+                    pts: g.xp,
+                    me: g.name === user.gov,
+                  }))
+              ).map((row) => (
+                <View
+                  key={row.id}
+                  style={[
+                    styles.leaderRow,
+                    { backgroundColor: theme.cardSoft },
+                    row.me && { borderColor: theme.primaryBright, borderWidth: 1.5, backgroundColor: theme.primarySoft },
+                  ]}
                 >
-                  <Text style={[styles.segTxt, { color: leaderTab === 'govs' ? '#fff' : theme.muted }]}>
-                    دوري المحافظات
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.segBtn, leaderTab === 'leaders' && { backgroundColor: theme.primaryBright }]}
-                  onPress={() => setLeaderTab('leaders')}
-                >
-                  <Text style={[styles.segTxt, { color: leaderTab === 'leaders' ? '#fff' : theme.muted }]}>
-                    أوائل الصف
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={{ gap: 8 }}>
-                {(leaderTab === 'leaders'
-                  ? (realLeaders.length > 0
-                      ? realLeaders.map((u, idx) => {
-                          const isMeRow = Boolean(u.isMe || (u.identifier && u.identifier === user.identifier));
-                          return {
-                            id: idx + 1,
-                            name: isMeRow ? `${u.name} (أنت)` : u.name,
-                            pts: isMeRow ? Math.max(xp, u.xp || 0) : u.xp || 0,
-                            me: isMeRow,
-                          };
-                        })
-                      : [{ id: 1, name: `${user.name} (أنت)`, pts: xp, me: true }])
-                  : govList.map((g, i) => ({
-                      id: i + 1,
-                      name: `${g.name}${g.name === user.gov ? ' (محافظتك)' : ''}`,
-                      pts: g.xp,
-                      me: g.name === user.gov,
-                    }))
-                ).map((row) => (
-                  <View
-                    key={row.id}
-                    style={[
-                      styles.leaderRow,
-                      { backgroundColor: theme.cardSoft },
-                      row.me && { borderColor: theme.primaryBright, borderWidth: 1.5, backgroundColor: theme.primarySoft },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
-                      {row.pts.toLocaleString('en-US')} XP
-                    </Text>
-                    <Text style={{ flex: 1, textAlign: 'right', fontWeight: '800', color: theme.text, marginHorizontal: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <Text style={{ fontWeight: '900', color: theme.amber, minWidth: 28, textAlign: 'center' }}>#{row.id}</Text>
+                    <Text style={{ fontWeight: '800', color: theme.text, textAlign: 'right', flex: 1 }}>
                       {row.name}
                     </Text>
-                    <Text style={{ fontWeight: '900', color: theme.amber }}>#{row.id}</Text>
                   </View>
-                ))}
-              </View>
+                  <Text style={{ fontSize: 13, fontWeight: '900', color: theme.primary }}>
+                    {row.pts.toLocaleString('en-US')} XP
+                  </Text>
+                </View>
+              ))}
             </View>
-          </>
+          </View>
         )}
       </ScrollView>
 
       {/* 5-Tab Bottom Navigation Bar (Phase 4) */}
       <View style={[styles.bottomNav, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
-        {[
-          { key: 'me', label: 'أنا', icon: 'student' },
-          { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
-          { key: 'community', label: 'المجتمع', icon: 'share' },
-          { key: 'learn', label: 'تعلّم', icon: 'compass' },
-          { key: 'home', label: 'الرئيسية', icon: 'home' },
-        ].map((tab) => {
-          const active = bottomTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              style={styles.navItem}
-              onPress={() => setBottomTab(tab.key)}
-            >
-              <AppIcon
-                name={tab.icon}
-                size={18}
-                color={active ? theme.primary : theme.muted}
-              />
-              <Text
-                style={[
-                  styles.navLbl,
-                  { color: active ? theme.primary : theme.muted, fontWeight: active ? '900' : '700' },
-                ]}
+        <View style={styles.bottomNavInner}>
+          {[
+            { key: 'home', label: 'الرئيسية', icon: 'home' },
+            { key: 'learn', label: 'تعلّم', icon: 'compass' },
+            { key: 'community', label: 'المجتمع', icon: 'share' },
+            { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
+            { key: 'me', label: 'أنا', icon: 'student' },
+          ].map((tab) => {
+            const active = bottomTab === tab.key;
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={styles.navItem}
+                onPress={() => setBottomTab(tab.key)}
               >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+                <AppIcon
+                  name={tab.icon}
+                  size={18}
+                  color={active ? theme.primary : theme.muted}
+                />
+                <Text
+                  style={[
+                    styles.navLbl,
+                    { color: active ? theme.primary : theme.muted, fontWeight: active ? '900' : '700' },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </View>
   );
@@ -1361,24 +1367,32 @@ const styles = StyleSheet.create({
   },
   secondaryCtaText: { fontSize: 13, fontWeight: '900' },
   joinRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  codeInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 12 },
+  codeInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, textAlign: 'right', writingDirection: 'rtl' },
   joinBtn: { borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' },
   joinBtnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   trackBar: { height: 8, borderRadius: 999, overflow: 'hidden' },
   trackFill: { height: '100%', borderRadius: 999 },
   treasureNode: { flexDirection: 'row-reverse', alignItems: 'center', borderRadius: 16, padding: 12, borderWidth: 1 },
-  actionRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, borderRadius: 14, padding: 14 },
+  actionRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16 },
   segTabs: { flexDirection: 'row', borderRadius: 999, padding: 4, marginBottom: 10 },
   segBtn: { flex: 1, paddingVertical: 7, borderRadius: 999, alignItems: 'center' },
   segTxt: { fontSize: 12, fontWeight: '800' },
-  leaderRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
+  leaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
   bottomNav: {
-    flexDirection: 'row',
     borderTopWidth: 1,
-    paddingTop: 11,
-    paddingBottom: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
+    paddingHorizontal: 12,
+    alignItems: 'center',
   },
-  navItem: { flex: 1, alignItems: 'center' },
+  bottomNavInner: {
+    width: '100%',
+    maxWidth: 720,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  navItem: { flex: 1, alignItems: 'center', gap: 3 },
   navLbl: { fontSize: 12 },
   missionRow: { borderRadius: 14, borderWidth: 1, padding: 11, gap: 8 },
   missionTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

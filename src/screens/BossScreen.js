@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   coinText: { fontSize: 13, fontWeight: '900' },
-  scroll: { padding: 14, paddingBottom: 90, gap: 12 },
+  scroll: { width: '100%', maxWidth: 780, alignSelf: 'center', padding: 14, paddingBottom: 90, gap: 12 },
   card: {
     borderRadius: 20,
     padding: 16,
