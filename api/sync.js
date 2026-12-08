@@ -7,6 +7,7 @@
 // - Teacher role starts unverified (teacherVerified: false, verificationLevel: 0, canPublishPublic: false)
 
 const crypto = require('crypto');
+const { Buffer } = require('buffer');
 
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_SEC = 15 * 60; // 15 minutes
