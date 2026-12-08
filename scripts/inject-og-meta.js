@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const distHtmlPath = path.join(__dirname, '..', 'dist', 'index.html');
+const distHtmlPath = path.join(process.cwd(), 'dist', 'index.html');
 if (!fs.existsSync(distHtmlPath)) {
   console.error('dist/index.html not found. Run `npx expo export --platform web` first.');
   process.exit(1);
