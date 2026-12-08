@@ -619,7 +619,8 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
   );
 }
 
-export function ProfileModal({ theme, visible, user, onSave, onClose }) {
+export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDeleteAccount, onClose }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState(user.name);
   const [system, setSystem] = useState(user.system);
   const [grade, setGrade] = useState(user.grade);
@@ -766,11 +767,60 @@ export function ProfileModal({ theme, visible, user, onSave, onClose }) {
 
             <TouchableOpacity
               style={[styles.primaryBtn, { backgroundColor: theme.primaryBright, marginTop: 14 }]}
-              onPress={() => onSave({ ...user, name, system, grade, track, gov, avatarType })}
+              onPress={() => onSave({ ...user, name, nickname: name, system, grade, track, gov, avatarType })}
             >
               <AppIcon name="check" size={16} color="#fff" />
               <Text style={styles.primaryBtnText}>حفظ وتحديث البيانات</Text>
             </TouchableOpacity>
+
+            {!user.isGuest ? (
+              <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: theme.border, gap: 8 }}>
+                {onLogoutAll ? (
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, { backgroundColor: theme.cardSoft, borderWidth: 1, borderColor: theme.border }]}
+                    onPress={onLogoutAll}
+                  >
+                    <AppIcon name="logout" size={16} color={theme.text} />
+                    <Text style={[styles.primaryBtnText, { color: theme.text }]}>تسجيل الخروج من كل الأجهزة</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {onDeleteAccount ? (
+                  !confirmDelete ? (
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { backgroundColor: theme.errorSoft, borderWidth: 1, borderColor: theme.errorAccent }]}
+                      onPress={() => setConfirmDelete(true)}
+                    >
+                      <AppIcon name="xCircle" size={16} color={theme.rose} />
+                      <Text style={[styles.primaryBtnText, { color: theme.rose }]}>حذف الحساب نهائيًا</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <View style={{ backgroundColor: theme.errorSoft, borderColor: theme.errorAccent, borderWidth: 1, borderRadius: 14, padding: 12, gap: 8 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.rose, textAlign: 'right' }}>
+                        هل أنت متأكد؟ سيتم حذف حسابك وكل نقاطك وبياناتك نهائيًا بدون رجعة.
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.cardSoft }]}
+                          onPress={() => setConfirmDelete(false)}
+                        >
+                          <Text style={[styles.primaryBtnText, { color: theme.text }]}>إلغاء</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.error }]}
+                          onPress={() => {
+                            setConfirmDelete(false);
+                            onDeleteAccount();
+                          }}
+                        >
+                          <Text style={styles.primaryBtnText}>تأكيد الحذف</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )
+                ) : null}
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       </View>

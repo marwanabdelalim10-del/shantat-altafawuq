@@ -47,6 +47,8 @@ import {
   loadSavedSession,
   saveSession,
   updateCloudProfile,
+  logoutAllDevices,
+  deleteAccountPermanently,
   enterAsGuest,
   createPrivateRoom,
   joinPrivateRoom,
@@ -780,6 +782,24 @@ export default function App() {
             setSelectedSubject(uTr.subjects[0].id);
             setShowProfile(false);
             showToast('تم حفظ وتحديث بياناتك بنجاح!', 'ok');
+          }}
+          onLogoutAll={async () => {
+            await logoutAllDevices();
+            setShowProfile(false);
+            setUser(null);
+            setActiveRoom(null);
+            setLobbyRoom(null);
+            setScreen(Platform.OS === 'web' ? 'landing' : 'auth');
+            showToast('تم تسجيل الخروج من جميع أجهزتك بنجاح.', 'ok');
+          }}
+          onDeleteAccount={async () => {
+            await deleteAccountPermanently(user);
+            setShowProfile(false);
+            setUser(null);
+            setActiveRoom(null);
+            setLobbyRoom(null);
+            setScreen(Platform.OS === 'web' ? 'landing' : 'auth');
+            showToast('تم حذف حسابك وجميع بياناتك نهائيًا.', 'ok');
           }}
           onClose={() => setShowProfile(false)}
         />

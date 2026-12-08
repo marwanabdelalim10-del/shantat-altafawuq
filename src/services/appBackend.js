@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSecureItem, setSecureItem, deleteSecureItem } from './secureStorage';
 
 // Cloud API endpoint (auto-detects current web origin or configured EXPO_PUBLIC_API_URL)
 export const PUBLIC_APP_URL =
@@ -25,7 +26,7 @@ let cachedToken = null;
 async function getAuthToken() {
   if (cachedToken) return cachedToken;
   try {
-    cachedToken = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
+    cachedToken = await getSecureItem(STORAGE_KEYS.TOKEN);
   } catch {}
   return cachedToken;
 }
@@ -33,8 +34,8 @@ async function getAuthToken() {
 async function saveAuthToken(token) {
   cachedToken = token || null;
   try {
-    if (!token) await AsyncStorage.removeItem(STORAGE_KEYS.TOKEN);
-    else await AsyncStorage.setItem(STORAGE_KEYS.TOKEN, token);
+    if (!token) await deleteSecureItem(STORAGE_KEYS.TOKEN);
+    else await setSecureItem(STORAGE_KEYS.TOKEN, token);
   } catch {}
 }
 
@@ -164,6 +165,27 @@ export async function saveSession(user) {
 export async function updateCloudProfile(profile) {
   const res = await callCloudApi('update_profile', { profile });
   return res?.user || null;
+}
+
+export async function logoutAllDevices() {
+  await callCloudApi('logout_all', {});
+  await saveSession(null);
+  return true;
+}
+
+export async function deleteAccountPermanently(user) {
+  if (user && !user.isGuest) {
+    await callCloudApi('delete_account', {});
+    const db = await readLocalDb();
+    const cleanId = normalizeIdentifier(user.identifier || '');
+    db.users = db.users.filter((u) => u.identifier !== cleanId);
+    await writeLocalDb(db);
+    try {
+      await AsyncStorage.removeItem(`@shantat_user_state_v2_${user.identifier || user.id || 'guest'}`);
+    } catch {}
+  }
+  await saveSession(null);
+  return true;
 }
 
 export async function pingUserPresence(user) {

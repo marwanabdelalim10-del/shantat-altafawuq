@@ -192,8 +192,9 @@ function verifyPassword(storedHash, plainPassword, legacyClientHash) {
 
 function issueToken(user, secret) {
   const id = normalizeIdentifier(user.identifier);
+  const tv = Number(user.tokenVersion || 1);
   const payload = Buffer.from(
-    JSON.stringify({ id, adm: isVerifiedAdmin(user), iat: Date.now() }),
+    JSON.stringify({ id, adm: isVerifiedAdmin(user), tv, iat: Date.now() }),
     'utf8'
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
@@ -328,6 +329,19 @@ async function saveUser(user) {
     await redisCmd(['HSET', 'shantat:users', cleanId, JSON.stringify(user)]);
     await redisCmd(['LPUSH', 'shantat:recent_users', cleanId]);
     await redisCmd(['LTRIM', 'shantat:recent_users', '0', '49']);
+  }
+}
+
+async function deleteUserRecord(identifier) {
+  const cleanId = normalizeIdentifier(identifier);
+  if (!cleanId) return;
+  delete mem.users[cleanId];
+  delete mem.presence[cleanId];
+  mem.usersOrder = mem.usersOrder.filter((x) => x !== cleanId);
+  const { url, token } = getKvConfig();
+  if (url && token) {
+    await redisCmd(['HDEL', 'shantat:users', cleanId]);
+    await redisCmd(['ZREM', 'shantat:presence', cleanId]);
   }
 }
 
@@ -497,6 +511,8 @@ const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
   'register',
   'login',
   'verify_owner',
+  'logout_all',
+  'delete_account',
   'analytics',
   'update_xp',
   'update_profile',
@@ -571,9 +587,14 @@ async function handler(req, res) {
 
       const cleanRole = rawUser.role === 'teacher' ? 'teacher' : 'student';
 
+      const cleanFullName = String(rawUser.fullName || rawUser.name || 'بطل').trim().slice(0, 60);
+      const cleanNickname = String(rawUser.nickname || cleanFullName.split(' ')[0] || 'بطل').trim().slice(0, 32);
+
       const safeRecord = {
         id: `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
-        name: String(rawUser.name || 'بطل').trim().slice(0, 60),
+        name: cleanNickname,
+        fullName: cleanFullName,
+        nickname: cleanNickname,
         identifier: cleanId,
         passwordHash: hashPasswordScrypt(secretPass),
         role: cleanRole,
@@ -585,6 +606,7 @@ async function handler(req, res) {
         xp: cleanRole === 'student' ? 100 : 0,
         friends: [],
         isGuest: false,
+        tokenVersion: 1,
         // Never grant admin rights on unverified registration
         emailVerified: false,
         isAdmin: false,
@@ -670,14 +692,46 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, user: sanitizeUserForClient(found), token });
     }
 
+    if (action === 'logout_all') {
+      if (!session || !session.id) {
+        return res.status(401).json({ ok: false, error: 'يلزم تسجيل الدخول أولاً.' });
+      }
+      const found = await getUser(session.id);
+      if (!found || Number(found.tokenVersion || 1) !== Number(session.tv || 1)) {
+        return res.status(401).json({ ok: false, error: 'الجلسة غير صالحة.' });
+      }
+      found.tokenVersion = Number(found.tokenVersion || 1) + 1;
+      found.lastSeenAt = new Date().toISOString();
+      await saveUser(found);
+      return res.status(200).json({ ok: true, loggedOutAll: true });
+    }
+
+    if (action === 'delete_account') {
+      if (!session || !session.id) {
+        return res.status(401).json({ ok: false, error: 'يلزم تسجيل الدخول أولاً.' });
+      }
+      const found = await getUser(session.id);
+      if (!found || Number(found.tokenVersion || 1) !== Number(session.tv || 1)) {
+        return res.status(401).json({ ok: false, error: 'الجلسة غير صالحة.' });
+      }
+      await deleteUserRecord(session.id);
+      return res.status(200).json({ ok: true, deleted: true });
+    }
+
     if (action === 'update_profile') {
       if (!session || !session.id) {
         return res.status(401).json({ ok: false, error: 'يلزم تسجيل الدخول لتحديث الملف الشخصي.' });
       }
       const found = await getUser(session.id);
-      if (!found) return res.status(404).json({ ok: false });
+      if (!found || Number(found.tokenVersion || 1) !== Number(session.tv || 1)) {
+        return res.status(401).json({ ok: false, error: 'الجلسة غير صالحة.' });
+      }
       const patch = body.profile || {};
       if (patch.name && String(patch.name).trim().length >= 2) found.name = String(patch.name).trim().slice(0, 60);
+      if (patch.nickname && String(patch.nickname).trim().length >= 2) {
+        found.nickname = String(patch.nickname).trim().slice(0, 32);
+        found.name = found.nickname;
+      }
       if (patch.system) found.system = String(patch.system).slice(0, 24);
       if (patch.grade) found.grade = String(patch.grade).slice(0, 16);
       if (patch.track) found.track = String(patch.track).slice(0, 32);
@@ -853,9 +907,11 @@ async function handler(req, res) {
         .sort((a, b) => (b.xp || 0) - (a.xp || 0))
         .slice(0, 15)
         .map((u) => ({
-          id: u.id || `u_${u.name}`,
+          id: u.id || `u_${u.nickname || u.name}`,
           isMe: meId ? u.identifier === meId : false,
-          name: u.name,
+          // Public surface shows ONLY nickname + avatar + grade + optional gov (never private fullName/email/phone)
+          name: u.nickname || (u.name || 'بطل').split(' ')[0],
+          avatarType: u.avatarType || 'science',
           xp: u.xp || 0,
           gov: u.gov || 'مصر',
         }));
@@ -868,7 +924,10 @@ async function handler(req, res) {
         return res.status(401).json({ ok: false });
       }
       const u = await getUser(session.id);
-      if (u && typeof body.xp === 'number' && Number.isFinite(body.xp) && body.xp >= 0) {
+      if (!u || Number(u.tokenVersion || 1) !== Number(session.tv || 1)) {
+        return res.status(401).json({ ok: false });
+      }
+      if (typeof body.xp === 'number' && Number.isFinite(body.xp) && body.xp >= 0) {
         const currentXp = Number(u.xp) || 0;
         const clampedXp = Math.min(Math.max(currentXp, Math.round(body.xp)), currentXp + 2500);
         u.xp = clampedXp;
