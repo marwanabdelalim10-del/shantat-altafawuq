@@ -663,36 +663,7 @@ export default function ArenaScreen({
           </View>
         )}
 
-        {!roundResult && q.type === 'textbook' && (
-          <View style={{ gap: 10 }}>
-            <TextInput
-              style={{
-                backgroundColor: theme.card,
-                borderColor: theme.border,
-                borderWidth: 1,
-                borderRadius: 14,
-                padding: 14,
-                minHeight: 88,
-                color: theme.text,
-                fontSize: TYPE_SCALE.bodySm,
-                fontWeight: '600',
-                textAlign: 'right',
-                textAlignVertical: 'top',
-              }}
-              multiline
-              placeholder="اكتب إجابتك النموذجية هنا..."
-              placeholderTextColor={theme.muted}
-              value={textAnswer}
-              onChangeText={setTextAnswer}
-            />
-            <Button
-              theme={theme}
-              variant="secondary"
-              label="مش متأكد من الحل — أضفه لدفتر أخطائي للمراجعة"
-              onPress={() => evaluateRound(false)}
-            />
-          </View>
-        )}
+        {/* Free-text essay typing is intentionally disabled; all questions are interactive MCQ */}
 
         {/* Hint & Freeze Tools */}
         {!roundResult && (
@@ -769,7 +740,7 @@ export default function ArenaScreen({
               />
             </View>
 
-            {!roundResult.userCorrect && getCorrectAnswerLabel() ? (
+            {getCorrectAnswerLabel() ? (
               <View
                 style={[
                   styles.correctBox,
@@ -777,17 +748,15 @@ export default function ArenaScreen({
                 ]}
               >
                 <Text style={[styles.correctBoxText, { color: theme.emerald }]}>
-                  الإجابة الصحيحة: {getCorrectAnswerLabel()}
+                  الإجابة الصحيحة: {formatFormulaText(getCorrectAnswerLabel())}
                 </Text>
               </View>
             ) : null}
 
-            {q.hint ? (
-              <Text style={[styles.sheetExplain, { color: theme.text }]}>
-                {roundResult.userCorrect ? 'الشرح: ' : 'ليه الصح كده؟ '}
-                {formatFormulaText(q.hint)}
-              </Text>
-            ) : null}
+            <Text style={[styles.sheetExplain, { color: theme.text }]}>
+              {roundResult.userCorrect ? 'الشرح والتوضيح: ' : 'ليه الإجابة الصح كده؟ '}
+              {formatFormulaText(q.explanation || q.hint || 'الإجابة الصحيحة مبنية على القاعدة الأساسية للدرس.')}
+            </Text>
 
             <Button
               theme={theme}

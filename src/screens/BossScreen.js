@@ -292,25 +292,23 @@ export default function BossScreen({
                   {feedback.isCorrect ? 'عااااش يا بطل! إجابتك صح 100% (+60 XP)' : 'ولا يهمك يا بطل! اعرف الصح وثبّت المعلومة'}
                 </Text>
 
-                {!feedback.isCorrect ? (
-                  <Text style={{ fontSize: 12, fontWeight: '900', textAlign: 'right', color: '#065f46' }}>
-                    الإجابة الصحيحة هي: {bq.opts[bq.ans]}
-                  </Text>
-                ) : null}
+                <Text style={{ fontSize: 13, fontWeight: '900', textAlign: 'right', color: '#065f46' }}>
+                  الإجابة الصحيحة هي: {bq.opts[bq.ans]}
+                </Text>
 
-                {bq.hint ? (
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: '700',
-                      textAlign: 'right',
-                      lineHeight: 20,
-                      color: feedback.isCorrect ? '#047857' : '#9f1239',
-                    }}
-                  >
-                    {feedback.isCorrect ? `ليه إجابتك صح؟ ${bq.hint}` : `ليه خطأ والصح كده؟ ${bq.hint}`}
-                  </Text>
-                ) : null}
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '700',
+                    textAlign: 'right',
+                    lineHeight: 22,
+                    color: feedback.isCorrect ? '#047857' : '#9f1239',
+                  }}
+                >
+                  {feedback.isCorrect
+                    ? `الشرح والتوضيح: ${bq.hint || 'إجابة صحيحة وفق القاعدة الأساسية للدرس.'}`
+                    : `ليه خطأ والصح كده؟ ${bq.hint || 'راجع القاعدة الأساسية للدرس لتثبيت الإجابة الصحيحة.'}`}
+                </Text>
 
                 <TouchableOpacity
                   style={[styles.ctaBtn, { backgroundColor: theme.primaryBright, marginTop: 6 }]}
