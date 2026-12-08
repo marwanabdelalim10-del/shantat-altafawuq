@@ -10,6 +10,7 @@ import {
   Image,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import { AR_STRINGS } from '../i18n/strings.ar';
 
 const APK_DOWNLOAD_URL =
   'https://expo.dev/accounts/marwanabdelalim/projects/khaznat-altafawuq-app/builds/0a5beae5-bfa1-47bf-9320-96ba89016d41';
@@ -22,8 +23,8 @@ const FEATURES = [
   },
   {
     icon: 'checkCircle',
-    title: 'إجابات موثّقة 100% بالشرح الفوري',
-    desc: 'بعد كل سؤال يظهر لك سبب صحة الإجابة، وفي حالة الخطأ يوضح لك الإجابة الصحيحة وليه خطأ لتحفظ القاعدة بسهولة.',
+    title: AR_STRINGS.landing.verifiedFeatureTitle,
+    desc: AR_STRINGS.landing.verifiedFeatureDesc,
   },
   {
     icon: 'rocket',
@@ -50,7 +51,7 @@ const FEATURES = [
 const STATS = [
   { val: '14,768+', label: 'سؤال من كتب الوزارة' },
   { val: '40 كتابًا', label: 'إعدادي وثانوية عامة' },
-  { val: '100%', label: 'إجابات موثّقة بالشرح' },
+  { val: AR_STRINGS.landing.statVerifiedVal, label: AR_STRINGS.landing.statVerifiedLabel },
   { val: '4 طلاب', label: 'غرف تنافس خاصة لحظية' },
 ];
 
@@ -162,7 +163,7 @@ export default function LandingScreen({
             </Text>
 
             <Text style={[styles.heroDesc, { color: theme.muted }]}>
-              منصة «شنطة التفوق» تحوّل منهجك الدراسي الرسمي إلى غرف تحدّي جماعية، خريطة كنز متدرّجة الصعوبة، وامتحانات شاملة بإجابات موثّقة 100% وشرح فوري لكل سؤال حتى تثبت المعلومة بدون ملل.
+              {AR_STRINGS.landing.heroDesc}
             </Text>
 
             <View style={[styles.ctaRow, { flexDirection: isTablet ? 'row-reverse' : 'column' }]}>

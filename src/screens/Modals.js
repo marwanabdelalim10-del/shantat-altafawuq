@@ -14,6 +14,7 @@ import {
   Platform,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import { AR_STRINGS } from '../i18n/strings.ar';
 import {
   SYSTEM_CONFIG,
   CATEGORY_AVATARS,
@@ -29,9 +30,9 @@ export function VictoryModal({ theme, visible, winTime, earnedXp, standings = []
           <View style={[styles.centerBadge, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}>
             <AppIcon name="trophy" size={34} color={theme.primary} />
           </View>
-          <Text style={[styles.modalTitleCenter, { color: theme.text }]}>نتيجة السباق والهروب</Text>
+          <Text style={[styles.modalTitleCenter, { color: theme.text }]}>نتيجة التحدّي</Text>
           <Text style={[styles.mutedCenter, { color: theme.muted }]}>
-            أداؤكم كان أسرع من 84% من غرف صفك اليوم
+            {AR_STRINGS.victory.subtitle}
           </Text>
 
           <View style={styles.winStats}>
@@ -243,7 +244,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
   );
 }
 
-export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, totalQuestions, onClose }) {
+export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, totalQuestions, streakDays = 0, onClose }) {
   const [downloadStatus, setDownloadStatus] = useState('');
   const sys = SYSTEM_CONFIG[user.system] || SYSTEM_CONFIG.thanawiya;
   const gradeName = sys.grades.find((g) => g.id === user.grade)?.name || '';
@@ -320,12 +321,12 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
           ctx.fillText(st.lbl, st.x, 1135);
         });
 
-        // Achievement Badge
+        // Achievement Badge (real student stats only — zero hardcoded percentages)
         ctx.fillStyle = '#F97316';
-        ctx.fillRect(190, 1320, 700, 110);
+        ctx.fillRect(140, 1320, 800, 110);
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 42px Cairo, sans-serif';
-        ctx.fillText('أسرع من 84% من طلاب صفك', 540, 1390);
+        ctx.font = 'bold 38px Cairo, sans-serif';
+        ctx.fillText(AR_STRINGS.story.badgeWithStreak(streakDays, totalQuestions), 540, 1390);
 
         // Footer Link
         ctx.fillStyle = '#94A3B8';
@@ -399,7 +400,9 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
             </View>
 
             <View style={[styles.storyBadge, { backgroundColor: theme.primaryBright }]}>
-              <Text style={styles.storyBadgeText}>أسرع من 84% من طلاب صفك</Text>
+              <Text style={styles.storyBadgeText}>
+                {AR_STRINGS.story.badgeWithStreak(streakDays, totalQuestions)}
+              </Text>
             </View>
           </View>
 
