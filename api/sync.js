@@ -124,9 +124,11 @@ async function supabaseReq(pathAndQuery, { method = 'GET', body = null, prefer =
   try {
     const headers = {
       apikey: cfg.serviceKey,
-      Authorization: `Bearer ${cfg.serviceKey}`,
       'Content-Type': 'application/json',
     };
+    if (!cfg.serviceKey.startsWith('sb_secret_')) {
+      headers.Authorization = `Bearer ${cfg.serviceKey}`;
+    }
     if (prefer) headers.Prefer = prefer;
     const res = await fetch(`${cfg.url}/rest/v1/${pathAndQuery}`, {
       method,
