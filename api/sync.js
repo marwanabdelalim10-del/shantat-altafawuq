@@ -111,6 +111,93 @@ function getKvConfig() {
   };
 }
 
+function getSupabaseConfig() {
+  const url = String(process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const serviceKey = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !serviceKey) return null;
+  return { url, serviceKey };
+}
+
+async function supabaseReq(pathAndQuery, { method = 'GET', body = null, prefer = null } = {}) {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const headers = {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${cfg.serviceKey}`,
+      'Content-Type': 'application/json',
+    };
+    if (prefer) headers.Prefer = prefer;
+    const res = await fetch(`${cfg.url}/rest/v1/${pathAndQuery}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) return null;
+    if (res.status === 204) return [];
+    const text = await res.text();
+    return text ? JSON.parse(text) : [];
+  } catch {
+    return null;
+  }
+}
+
+function rowToUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    identifier: row.legacy_identifier,
+    passwordHash: row.password_hash,
+    fullName: row.full_name,
+    nickname: row.nickname,
+    name: row.nickname || row.full_name,
+    avatarType: row.avatar_type || 'science',
+    role: row.role || 'student',
+    system: row.system || 'thanawiya',
+    grade: row.grade || '3sec',
+    track: row.track || 'sci_bio',
+    gov: row.gov || 'القاهرة',
+    xp: Number(row.xp || 0),
+    coins: Number(row.coins || 0),
+    friends: Array.isArray(row.friends) ? row.friends : [],
+    streak: row.streak || null,
+    emailVerified: Boolean(row.email_verified),
+    teacherVerified: Boolean(row.teacher_verified),
+    verificationLevel: Number(row.verification_level || 0),
+    canPublishPublic: Boolean(row.can_publish_public),
+    tokenVersion: Number(row.token_version || 1),
+    isGuest: false,
+    isAdmin: Boolean(row.email_verified && isOwnerEmail(row.legacy_identifier)),
+    createdAt: row.created_at,
+    lastSeenAt: row.updated_at,
+  };
+}
+
+function userToRow(user) {
+  return {
+    legacy_identifier: normalizeIdentifier(user.identifier),
+    password_hash: user.passwordHash || null,
+    full_name: String(user.fullName || user.name || 'بطل').slice(0, 60),
+    nickname: String(user.nickname || user.name || 'بطل').slice(0, 32),
+    avatar_type: String(user.avatarType || 'science').slice(0, 24),
+    role: user.role === 'teacher' ? 'teacher' : 'student',
+    system: String(user.system || 'thanawiya').slice(0, 24),
+    grade: String(user.grade || '3sec').slice(0, 16),
+    track: String(user.track || 'sci_bio').slice(0, 32),
+    gov: String(user.gov || 'القاهرة').slice(0, 32),
+    xp: Math.max(0, Math.floor(Number(user.xp) || 0)),
+    coins: Math.max(0, Math.floor(Number(user.coins) || 0)),
+    friends: Array.isArray(user.friends) ? user.friends : [],
+    streak: user.streak || { currentStreak: 0, longestStreak: 0, lastActiveDate: null, freezes: 0, milestonesClaimed: [] },
+    email_verified: Boolean(user.emailVerified),
+    teacher_verified: Boolean(user.teacherVerified),
+    verification_level: Number(user.verificationLevel || 0),
+    can_publish_public: Boolean(user.canPublishPublic),
+    token_version: Number(user.tokenVersion || 1),
+    updated_at: new Date().toISOString(),
+  };
+}
+
 function getClientIp(req) {
   const xff = req?.headers?.['x-forwarded-for'] || req?.headers?.['X-Forwarded-For'];
   if (typeof xff === 'string' && xff.trim()) {
@@ -306,6 +393,11 @@ async function clearIdentifierRateLimit(action, identifier) {
 async function getUser(identifier) {
   const cleanId = normalizeIdentifier(identifier);
   if (!cleanId) return null;
+  if (getSupabaseConfig()) {
+    const rows = await supabaseReq(`profiles?legacy_identifier=eq.${encodeURIComponent(cleanId)}&limit=1`);
+    if (Array.isArray(rows) && rows.length > 0) return rowToUser(rows[0]);
+    return null;
+  }
   const { url, token } = getKvConfig();
   if (url && token) {
     const raw = await redisCmd(['HGET', 'shantat:users', cleanId]);
@@ -324,6 +416,14 @@ async function saveUser(user) {
   if (!mem.usersOrder.includes(cleanId)) {
     mem.usersOrder.unshift(cleanId);
   }
+  if (getSupabaseConfig()) {
+    await supabaseReq('profiles?on_conflict=legacy_identifier', {
+      method: 'POST',
+      body: userToRow(user),
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    });
+    return;
+  }
   const { url, token } = getKvConfig();
   if (url && token) {
     await redisCmd(['HSET', 'shantat:users', cleanId, JSON.stringify(user)]);
@@ -338,11 +438,38 @@ async function deleteUserRecord(identifier) {
   delete mem.users[cleanId];
   delete mem.presence[cleanId];
   mem.usersOrder = mem.usersOrder.filter((x) => x !== cleanId);
+  if (getSupabaseConfig()) {
+    await supabaseReq(`profiles?legacy_identifier=eq.${encodeURIComponent(cleanId)}`, {
+      method: 'DELETE',
+    });
+  }
   const { url, token } = getKvConfig();
   if (url && token) {
     await redisCmd(['HDEL', 'shantat:users', cleanId]);
     await redisCmd(['ZREM', 'shantat:presence', cleanId]);
   }
+}
+
+async function listAllUsers(gradeFilter = null) {
+  if (getSupabaseConfig()) {
+    const query = gradeFilter
+      ? `profiles?grade=eq.${encodeURIComponent(gradeFilter)}&order=xp.desc&limit=50`
+      : 'profiles?order=created_at.desc&limit=200';
+    const rows = await supabaseReq(query);
+    if (Array.isArray(rows)) return rows.map(rowToUser);
+    return [];
+  }
+  const { url, token } = getKvConfig();
+  if (url && token) {
+    const rawMap = (await redisCmd(['HGETALL', 'shantat:users'])) || [];
+    const list = [];
+    for (let i = 0; i < rawMap.length; i += 2) {
+      try { list.push(JSON.parse(rawMap[i + 1])); } catch {}
+    }
+    return gradeFilter ? list.filter((u) => u.grade === gradeFilter) : list;
+  }
+  const list = Object.values(mem.users);
+  return gradeFilter ? list.filter((u) => u.grade === gradeFilter) : list;
 }
 
 async function getRoom(code) {
@@ -408,43 +535,62 @@ async function recordVisitor(deviceId, grade) {
 
 async function getAnalytics() {
   const now = Date.now();
+  const hasSb = Boolean(getSupabaseConfig());
   const { url, token } = getKvConfig();
-  if (url && token) {
-    const allUsersMap = (await redisCmd(['HGETALL', 'shantat:users'])) || [];
-    const usersList = [];
-    for (let i = 0; i < allUsersMap.length; i += 2) {
-      try { usersList.push(JSON.parse(allUsersMap[i + 1])); } catch {}
-    }
+  if (hasSb || (url && token)) {
+    const usersList = await listAllUsers(null);
     const byGrade = {};
     usersList.forEach((u) => {
       byGrade[u.grade] = (byGrade[u.grade] || 0) + 1;
     });
     usersList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
-    const visitorsCount = Number((await redisCmd(['SCARD', 'shantat:visitors'])) || 0);
-    await redisCmd(['ZREMRANGEBYSCORE', 'shantat:presence', '0', String(now - 15 * 60 * 1000)]);
-    const onlineNowCount = Math.max(1, Number((await redisCmd(['ZCARD', 'shantat:presence'])) || 1));
-    const roomCodes = (await redisCmd(['SMEMBERS', 'shantat:active_rooms'])) || [];
+    const visitorsCount = url && token
+      ? Number((await redisCmd(['SCARD', 'shantat:visitors'])) || 0)
+      : Object.keys(mem.visitors).length;
+    let onlineNowCount = 1;
     const activeRoomsList = [];
-    for (const rc of roomCodes.slice(0, 50)) {
-      const rRaw = await redisCmd(['GET', `shantat:room:${rc}`]);
-      if (rRaw) {
-        try {
-          const rObj = JSON.parse(rRaw);
-          if (rObj.status !== 'closed') {
-            activeRoomsList.push({
-              code: rObj.code,
-              grade: rObj.grade,
-              subjName: rObj.subjName,
-              hostName: rObj.hostName,
-              playersCount: (rObj.players || []).length,
-              status: rObj.status,
-            });
-          }
-        } catch {}
-      } else {
-        await redisCmd(['SREM', 'shantat:active_rooms', rc]);
+    if (url && token) {
+      await redisCmd(['ZREMRANGEBYSCORE', 'shantat:presence', '0', String(now - 15 * 60 * 1000)]);
+      onlineNowCount = Math.max(1, Number((await redisCmd(['ZCARD', 'shantat:presence'])) || 1));
+      const roomCodes = (await redisCmd(['SMEMBERS', 'shantat:active_rooms'])) || [];
+      for (const rc of roomCodes.slice(0, 50)) {
+        const rRaw = await redisCmd(['GET', `shantat:room:${rc}`]);
+        if (rRaw) {
+          try {
+            const rObj = JSON.parse(rRaw);
+            if (rObj.status !== 'closed') {
+              activeRoomsList.push({
+                code: rObj.code,
+                grade: rObj.grade,
+                subjName: rObj.subjName,
+                hostName: rObj.hostName,
+                playersCount: (rObj.players || []).length,
+                status: rObj.status,
+              });
+            }
+          } catch {}
+        } else {
+          await redisCmd(['SREM', 'shantat:active_rooms', rc]);
+        }
       }
+    } else {
+      onlineNowCount = Math.max(
+        1,
+        Object.values(mem.presence).filter((p) => now - (p.ts || 0) < 15 * 60 * 1000).length
+      );
+      Object.values(mem.rooms)
+        .filter((r) => r && r.status !== 'closed' && now - new Date(r.createdAt || 0).getTime() < 2 * 3600 * 1000)
+        .forEach((r) =>
+          activeRoomsList.push({
+            code: r.code,
+            grade: r.grade,
+            subjName: r.subjName,
+            hostName: r.hostName,
+            playersCount: (r.players || []).length,
+            status: r.status,
+          })
+        );
     }
 
     return {
@@ -462,7 +608,7 @@ async function getAnalytics() {
         gov: u.gov,
         createdAt: u.createdAt,
       })),
-      source: 'upstash-redis',
+      source: hasSb ? 'supabase-postgres' : 'upstash-redis',
     };
   }
 
@@ -535,9 +681,11 @@ async function handler(req, res) {
     const sessionSecret = getSessionSecret();
 
     if (action === 'health') {
+      const hasSb = Boolean(getSupabaseConfig());
+      const dbMode = hasSb && kvUrl ? 'supabase+redis' : hasSb ? 'supabase-postgres' : kvUrl ? 'upstash-redis' : 'memory';
       return res.status(200).json({
         ok: true,
-        db: kvUrl ? 'upstash-redis' : 'memory',
+        db: dbMode,
         sessionSecretConfigured: Boolean(sessionSecret),
       });
     }
@@ -893,15 +1041,7 @@ async function handler(req, res) {
       }
 
       // Real leaderboard for the student's grade (ZERO fake names, ZERO PII email/phone leakage)
-      let allUsers = Object.values(mem.users);
-      const { url, token } = getKvConfig();
-      if (url && token) {
-        const rawMap = (await redisCmd(['HGETALL', 'shantat:users'])) || [];
-        allUsers = [];
-        for (let i = 0; i < rawMap.length; i += 2) {
-          try { allUsers.push(JSON.parse(rawMap[i + 1])); } catch {}
-        }
-      }
+      const allUsers = await listAllUsers(body.grade || null);
       const gradeLeaders = allUsers
         .filter((u) => !body.grade || u.grade === body.grade)
         .sort((a, b) => (b.xp || 0) - (a.xp || 0))

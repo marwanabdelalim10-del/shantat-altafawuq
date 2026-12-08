@@ -11,6 +11,7 @@ create table if not exists public.profiles (
   id uuid primary key default gen_random_uuid(),
   auth_user_id uuid unique,
   legacy_identifier text unique,
+  password_hash text,                   -- PRIVATE: server-side scrypt hash, never exposed in views
   full_name text not null,              -- PRIVATE: never exposed on public surfaces
   nickname text not null,               -- PUBLIC: shown on leaderboards, rooms, forum
   avatar_type text not null default 'science',
@@ -22,6 +23,7 @@ create table if not exists public.profiles (
   show_gov_publicly boolean not null default false,
   xp integer not null default 100 check (xp >= 0),
   coins integer not null default 0 check (coins >= 0),
+  friends jsonb not null default '[]'::jsonb,
   streak jsonb not null default '{"currentStreak":0,"longestStreak":0,"lastActiveDate":null,"freezes":0,"milestonesClaimed":[]}'::jsonb,
   email_verified boolean not null default false,
   teacher_verified boolean not null default false,
