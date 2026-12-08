@@ -35,7 +35,15 @@ const META_BLOCK = `
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${TITLE}" />
     <meta name="twitter:description" content="${DESCRIPTION}" />
-    <meta name="twitter:image" content="${OG_IMAGE}" />`;
+    <meta name="twitter:image" content="${OG_IMAGE}" />
+    <style>
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus {
+        -webkit-text-fill-color: inherit;
+        transition: background-color 9999s ease-in-out 0s;
+      }
+    </style>`;
 
 const SW_REGISTER_SCRIPT = `
     <script>

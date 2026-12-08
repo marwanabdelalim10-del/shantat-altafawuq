@@ -1256,7 +1256,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     marginTop: 10,
   },
-  container: { padding: 14, paddingBottom: 24, gap: 12 },
+  container: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 14, paddingBottom: 24, gap: 12 },
   card: {
     borderRadius: 20,
     padding: 16,
