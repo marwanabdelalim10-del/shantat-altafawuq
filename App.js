@@ -12,11 +12,21 @@ import ArenaScreen from './src/screens/ArenaScreen';
 import BossScreen from './src/screens/BossScreen';
 import {
   VictoryModal,
+  StreakModal,
   WheelModal,
   StoryModal,
   MistakesModal,
   ProfileModal,
 } from './src/screens/Modals';
+import { AR_STRINGS } from './src/i18n/strings.ar';
+import {
+  createDefaultStreakState,
+  normalizeStreakState,
+  getLocalDateStr,
+  reconcileStreakOnOpen,
+  recordStreakActivity,
+  buyStreakFreeze,
+} from './src/services/streak';
 import StudyPlanModal from './src/screens/StudyPlanModal';
 import TeacherDashboardModal from './src/screens/TeacherDashboardModal';
 import FriendsModal from './src/screens/FriendsModal';
@@ -75,6 +85,8 @@ export default function App() {
 
   const [xp, setXp] = useState(100);
   const [coins, setCoins] = useState(0);
+  const [streak, setStreak] = useState(createDefaultStreakState);
+  const [showStreak, setShowStreak] = useState(false);
   const [spinsLeft, setSpinsLeft] = useState(1);
   const [goldFrame, setGoldFrame] = useState(false);
   const [bonusHints, setBonusHints] = useState(0);
@@ -159,6 +171,12 @@ export default function App() {
           setStudyPlan(saved.studyPlan || null);
           setDailyStats(saved.dailyStats && saved.dailyStats.date === todayStr ? saved.dailyStats : defaultDaily());
           setWeeklyStats(saved.weeklyStats && saved.weeklyStats.week === weekKey ? saved.weeklyStats : defaultWeekly());
+          const baseStreak = normalizeStreakState(saved.streak || user.streak);
+          const reconciled = reconcileStreakOnOpen(baseStreak, getLocalDateStr());
+          setStreak(reconciled.state);
+          if (reconciled.freezeUsed) {
+            showToast(AR_STRINGS.streak.freezeSavedToast, 'ok');
+          }
         } else {
           setXp(user.isGuest ? 0 : (user.xp ?? 100));
           setCoins(0);
@@ -171,6 +189,9 @@ export default function App() {
           setStudyPlan(null);
           setDailyStats(defaultDaily());
           setWeeklyStats(defaultWeekly());
+          const baseStreak = normalizeStreakState(user.streak);
+          const reconciled = reconcileStreakOnOpen(baseStreak, getLocalDateStr());
+          setStreak(reconciled.state);
         }
       } catch {
         // fallback cleanly
@@ -187,6 +208,7 @@ export default function App() {
     const snapshot = {
       xp,
       coins,
+      streak,
       spinsLeft,
       goldFrame,
       seasonPercent,
@@ -202,6 +224,7 @@ export default function App() {
     userStorageKey,
     xp,
     coins,
+    streak,
     spinsLeft,
     goldFrame,
     seasonPercent,
@@ -213,13 +236,48 @@ export default function App() {
     studyPlan,
   ]);
 
-  const addXp = (delta) => {
+  const addXp = (delta, streakOverride) => {
     if (!delta || delta <= 0) return;
     setXp((x) => {
       const nextXp = x + delta;
-      syncUserXp(user, nextXp);
+      syncUserXp(user, nextXp, streakOverride || streak);
       return nextXp;
     });
+  };
+
+  const bumpDailyStreak = () => {
+    setStreak((prev) => {
+      const res = recordStreakActivity(prev, getLocalDateStr());
+      if (res.freezeUsed) {
+        showToast(AR_STRINGS.streak.freezeSavedToast, 'ok');
+      }
+      if (res.newlyUnlockedMilestones.length > 0) {
+        let bonusXp = 0;
+        let bonusCoins = 0;
+        for (const m of res.newlyUnlockedMilestones) {
+          bonusXp += m.rewardXp;
+          bonusCoins += m.rewardCoins;
+          showToast(AR_STRINGS.streak.milestoneUnlockedToast(m.badge, m.rewardXp, m.rewardCoins), 'ok');
+        }
+        if (bonusXp > 0) addXp(bonusXp, res.state);
+        if (bonusCoins > 0) setCoins((c) => c + bonusCoins);
+      } else if (res.incremented) {
+        syncUserXp(user, xp, res.state);
+      }
+      return res.state;
+    });
+  };
+
+  const handleBuyStreakFreeze = () => {
+    const res = buyStreakFreeze(streak, coins);
+    if (!res.ok) {
+      showToast(res.error, 'err');
+      return;
+    }
+    setStreak(res.state);
+    setCoins(res.coins);
+    syncUserXp(user, xp, res.state);
+    showToast('تم شراء بطاقة حماية الالتزام بنجاح! سلسلتك في أمان.', 'ok');
   };
 
   const persistDaily = (updater) => {
@@ -339,6 +397,7 @@ export default function App() {
     }));
     if (rewardXp > 0) addXp(rewardXp);
     if (rewardCoins > 0) setCoins((c) => c + rewardCoins);
+    bumpDailyStreak();
     persistDaily((prev) => ({ ...prev, questionsToday: (prev.questionsToday || 0) + 1 }));
     persistWeekly((prev) => ({ ...prev, questionsWeek: (prev.questionsWeek || 0) + 1 }));
   };
@@ -464,6 +523,7 @@ export default function App() {
           user={user}
           xp={xp}
           coins={coins}
+          streak={streak}
           spinsLeft={spinsLeft}
           mistakesCount={mistakes.length}
           selectedSubject={selectedSubject}
@@ -515,6 +575,10 @@ export default function App() {
             setShowMistakes(true);
           }}
           onOpenProfile={() => setShowProfile(true)}
+          onOpenStreak={() => {
+            if (!requireAuth()) return;
+            setShowStreak(true);
+          }}
           onNotify={showToast}
           onLogout={() => {
             saveSession(null);
@@ -594,9 +658,19 @@ export default function App() {
           covered={covered}
           totalSubjects={trackObj.subjects.length}
           totalQuestions={totalQuestions}
+          streakDays={streak.currentStreak}
           onClose={() => setShowStory(false)}
         />
       )}
+
+      <StreakModal
+        theme={theme}
+        visible={showStreak}
+        streak={streak}
+        coins={coins}
+        onBuyFreeze={handleBuyStreakFreeze}
+        onClose={() => setShowStreak(false)}
+      />
 
       {user && (
         <StudyPlanModal

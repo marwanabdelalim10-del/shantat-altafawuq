@@ -872,6 +872,20 @@ async function handler(req, res) {
         const currentXp = Number(u.xp) || 0;
         const clampedXp = Math.min(Math.max(currentXp, Math.round(body.xp)), currentXp + 2500);
         u.xp = clampedXp;
+        if (body.streak && typeof body.streak === 'object') {
+          u.streak = {
+            currentStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.currentStreak) || 0))),
+            longestStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.longestStreak) || 0))),
+            lastActiveDate:
+              typeof body.streak.lastActiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.streak.lastActiveDate)
+                ? body.streak.lastActiveDate
+                : null,
+            freezes: Math.max(0, Math.min(2, Math.floor(Number(body.streak.freezes) || 0))),
+            milestonesClaimed: Array.isArray(body.streak.milestonesClaimed)
+              ? body.streak.milestonesClaimed.map(Number).filter((n) => n === 7 || n === 30)
+              : [],
+          };
+        }
         u.lastSeenAt = new Date().toISOString();
         await saveUser(u);
       }

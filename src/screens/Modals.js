@@ -15,12 +15,112 @@ import {
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { AR_STRINGS } from '../i18n/strings.ar';
+import { STREAK_FREEZE_COST, STREAK_FREEZE_MAX, STREAK_MILESTONES } from '../services/streak';
 import {
   SYSTEM_CONFIG,
   CATEGORY_AVATARS,
   GOVERNORATES,
   getTracksForGrade,
 } from '../data/curriculum';
+
+export function StreakModal({ theme, visible, streak, coins, onBuyFreeze, onClose }) {
+  const current = streak?.currentStreak ?? 0;
+  const longest = streak?.longestStreak ?? 0;
+  const freezes = streak?.freezes ?? 0;
+  const claimed = Array.isArray(streak?.milestonesClaimed) ? streak.milestonesClaimed : [];
+  const canBuy = freezes < STREAK_FREEZE_MAX && coins >= STREAK_FREEZE_COST;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={[styles.modalHead, { borderBottomColor: theme.border }]}>
+            <TouchableOpacity onPress={onClose}>
+              <AppIcon name="x" size={20} color={theme.muted} />
+            </TouchableOpacity>
+            <View style={styles.inlineRow}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>{AR_STRINGS.streak.title}</Text>
+              <AppIcon name="flame" size={18} color={theme.primary} />
+            </View>
+          </View>
+
+          <View style={[styles.winStats, { marginBottom: 12 }]}>
+            <View style={[styles.winStatBox, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}>
+              <Text style={[styles.winStatLabel, { color: theme.primary }]}>السلسلة الحالية</Text>
+              <Text style={[styles.winStatVal, { color: theme.primary }]}>
+                {AR_STRINGS.streak.daysUnit(current)}
+              </Text>
+            </View>
+            <View style={[styles.winStatBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+              <Text style={[styles.winStatLabel, { color: theme.muted }]}>{AR_STRINGS.streak.longestLabel}</Text>
+              <Text style={[styles.winStatVal, { color: theme.text }]}>{longest}</Text>
+            </View>
+            <View style={[styles.winStatBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+              <Text style={[styles.winStatLabel, { color: theme.muted }]}>حماية الالتزام</Text>
+              <Text style={[styles.winStatVal, { color: theme.text }]}>
+                {freezes}/{STREAK_FREEZE_MAX}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right', marginBottom: 10, lineHeight: 19 }}>
+            {AR_STRINGS.streak.freezeHint}
+          </Text>
+
+          <View style={{ gap: 8, marginBottom: 14 }}>
+            <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+              {AR_STRINGS.streak.milestonesTitle}
+            </Text>
+            {STREAK_MILESTONES.map((m) => {
+              const done = claimed.includes(m.days) || current >= m.days;
+              const pct = Math.min(100, Math.round((current / m.days) * 100));
+              return (
+                <View
+                  key={m.days}
+                  style={{
+                    backgroundColor: done ? '#ecfdf5' : theme.cardSoft,
+                    borderColor: done ? '#10b981' : theme.border,
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    padding: 10,
+                    gap: 6,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '900', color: done ? '#059669' : theme.primary }}>
+                      {done ? 'مكتمل ✓' : `+${m.rewardXp} XP • +${m.rewardCoins} رصيد`}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
+                      {m.days === 7 ? AR_STRINGS.streak.milestone7Title : AR_STRINGS.streak.milestone30Title}
+                    </Text>
+                  </View>
+                  <View style={{ height: 6, borderRadius: 999, backgroundColor: theme.border, overflow: 'hidden' }}>
+                    <View style={{ height: '100%', width: `${pct}%`, backgroundColor: done ? '#10b981' : theme.primaryBright }} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.primaryBtn,
+              { backgroundColor: canBuy ? theme.primaryBright : theme.muted },
+            ]}
+            onPress={onBuyFreeze}
+          >
+            <AppIcon name="shield" size={16} color="#fff" />
+            <Text style={styles.primaryBtnText}>
+              {freezes >= STREAK_FREEZE_MAX
+                ? AR_STRINGS.streak.freezeMaxReached
+                : AR_STRINGS.streak.buyFreezeBtn(STREAK_FREEZE_COST)}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
 
 export function VictoryModal({ theme, visible, winTime, earnedXp, standings = [], onBack }) {
   return (

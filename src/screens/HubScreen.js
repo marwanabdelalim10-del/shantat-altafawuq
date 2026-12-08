@@ -24,6 +24,7 @@ export default function HubScreen({
   user,
   xp,
   coins,
+  streak,
   spinsLeft,
   mistakesCount,
   selectedSubject,
@@ -50,6 +51,7 @@ export default function HubScreen({
   onOpenBoss,
   onOpenMistakes,
   onOpenProfile,
+  onOpenStreak,
   onNotify,
   onLogout,
 }) {
@@ -293,13 +295,18 @@ export default function HubScreen({
 
               {/* 3 Soft Stat Pills */}
               <View style={styles.statPillsRow}>
-                <View style={[styles.statPill, { backgroundColor: theme.cardSoft }]}>
+                <TouchableOpacity
+                  style={[styles.statPill, { backgroundColor: theme.cardSoft }]}
+                  onPress={onOpenStreak}
+                >
                   <Text style={[styles.statPillLbl, { color: theme.muted }]}>أيام الالتزام</Text>
                   <View style={styles.inlineVal}>
                     <AppIcon name="flame" size={15} color={theme.primary} />
-                    <Text style={[styles.statPillVal, { color: theme.text }]}>5</Text>
+                    <Text style={[styles.statPillVal, { color: theme.text }]}>
+                      {streak?.currentStreak ?? 0}
+                    </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
                 <View style={[styles.statPill, { backgroundColor: theme.cardSoft }]}>
                   <Text style={[styles.statPillLbl, { color: theme.muted }]}>الرصيد</Text>
                   <View style={styles.inlineVal}>

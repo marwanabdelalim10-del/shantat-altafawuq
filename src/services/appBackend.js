@@ -591,12 +591,14 @@ export async function fetchFriendsAndLeaders({ myUser }) {
   return { friends, gradeLeaders };
 }
 
-export async function syncUserXp(myUser, xp) {
+export async function syncUserXp(myUser, xp, streak) {
   if (!myUser || myUser.isGuest || !myUser.identifier) return;
-  await callCloudApi('update_xp', {
+  const payload = {
     identifier: normalizeIdentifier(myUser.identifier),
     xp,
-  });
+  };
+  if (streak && typeof streak === 'object') payload.streak = streak;
+  await callCloudApi('update_xp', payload);
 }
 
 // ==================== SHARE APP & ROOMS ====================
