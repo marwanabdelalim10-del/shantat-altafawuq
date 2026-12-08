@@ -15,8 +15,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppIcon from '../components/AppIcon';
 import { SYSTEM_CONFIG, getTracksForGrade } from '../data/curriculum';
 import { PUBLIC_APP_URL } from '../services/appBackend';
+import { parseTeacherQuestionsCsv } from '../services/teacherStudio';
 
 const STORAGE_KEY = '@shantat_teacher_assignments_v1';
+const BANK_STORAGE_KEY = '@shantat_teacher_questions_v1';
 
 export default function TeacherDashboardModal({
   theme,
@@ -25,13 +27,16 @@ export default function TeacherDashboardModal({
   onCreateTeacherRoom,
   onClose,
 }) {
-  const [tab, setTab] = useState('assign'); // 'assign' | 'reports'
+  const [tab, setTab] = useState('assign'); // 'assign' | 'bank' | 'reports'
   const [sysKey, setSysKey] = useState('thanawiya');
   const [gradeId, setGradeId] = useState('3sec');
   const [subjId, setSubjId] = useState('physics');
   const [title, setTitle] = useState('');
   const [qCount, setQCount] = useState(10);
   const [assignments, setAssignments] = useState([]);
+  const [teacherQuestions, setTeacherQuestions] = useState([]);
+  const [csvText, setCsvText] = useState('');
+  const [csvReport, setCsvReport] = useState(null);
   const [notice, setNotice] = useState('');
 
   const activeSys = SYSTEM_CONFIG[sysKey] || SYSTEM_CONFIG.thanawiya;
@@ -47,7 +52,31 @@ export default function TeacherDashboardModal({
         if (raw) setAssignments(JSON.parse(raw));
       })
       .catch(() => {});
+    AsyncStorage.getItem(BANK_STORAGE_KEY)
+      .then((raw) => {
+        if (raw) setTeacherQuestions(JSON.parse(raw));
+      })
+      .catch(() => {});
   }, [visible]);
+
+  const handleImportCsv = () => {
+    const res = parseTeacherQuestionsCsv(
+      csvText,
+      { grade: gradeId, subject: subjId, visibility: 'private' },
+      {
+        id: user?.id || user?.identifier || 'teacher',
+        teacherVerified: Boolean(user?.teacherVerified),
+        canPublishPublic: Boolean(user?.canPublishPublic),
+      }
+    );
+    setCsvReport(res);
+    if (res.validQuestions.length > 0) {
+      const next = [...res.validQuestions, ...teacherQuestions];
+      setTeacherQuestions(next);
+      setCsvText('');
+      AsyncStorage.setItem(BANK_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+    }
+  };
 
   const handleCreateAssignment = async () => {
     const code = `TCH-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -114,7 +143,15 @@ export default function TeacherDashboardModal({
             onPress={() => setTab('reports')}
           >
             <Text style={{ fontSize: 12, fontWeight: '900', color: tab === 'reports' ? '#fff' : theme.muted }}>
-              تقارير ودرجات الطلاب ({assignments.length})
+              التقارير ({assignments.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tabPill, tab === 'bank' && { backgroundColor: theme.primaryBright }]}
+            onPress={() => setTab('bank')}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '900', color: tab === 'bank' ? '#fff' : theme.muted }}>
+              أسئلتي / CSV ({teacherQuestions.length})
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -122,13 +159,50 @@ export default function TeacherDashboardModal({
             onPress={() => setTab('assign')}
           >
             <Text style={{ fontSize: 12, fontWeight: '900', color: tab === 'assign' ? '#fff' : theme.muted }}>
-              إنشاء واجب / غرفة حية
+              واجب / غرفة
             </Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {tab === 'assign' ? (
+          {tab === 'bank' ? (
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+              <Text style={[styles.secTitle, { color: theme.text }]}>
+                استيراد أسئلتك الخاصة (CSV) — الشرح إجباري لكل سؤال
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right', lineHeight: 20 }}>
+                الصيغة في كل سطر: السؤال,خيار1,خيار2,خيار3,خيار4,رقم_الإجابة(0-3),الشرح,الوحدة,الدرس,المستوى
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text, minHeight: 110, textAlignVertical: 'top' }]}
+                multiline
+                placeholder="مثال: ما وحدة التيار؟,الأمبير,الفولت,الأوم,الوات,0,يقاس التيار بالأمبير.,الوحدة 1,الكهربية,سهل"
+                placeholderTextColor={theme.muted}
+                value={csvText}
+                onChangeText={setCsvText}
+                textAlign="right"
+              />
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: theme.brand }]}
+                onPress={handleImportCsv}
+              >
+                <AppIcon name="checkCircle" size={16} color="#fff" />
+                <Text style={styles.primaryBtnText}>فحص واستيراد الأسئلة</Text>
+              </TouchableOpacity>
+              {csvReport ? (
+                <View style={{ backgroundColor: theme.cardSoft, borderRadius: 12, padding: 10, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: theme.emerald, textAlign: 'right' }}>
+                    تم استيراد: {csvReport.summary.imported} سؤال • أخطاء: {csvReport.summary.failed}
+                  </Text>
+                  {csvReport.errors.slice(0, 5).map((e, i) => (
+                    <Text key={i} style={{ fontSize: 12, color: theme.rose, textAlign: 'right' }}>
+                      سطر {e.row}: {e.reason}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : tab === 'assign' ? (
             <>
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Text style={[styles.secTitle, { color: theme.text }]}>إنشاء واجب أو اختبار لطلابك</Text>
