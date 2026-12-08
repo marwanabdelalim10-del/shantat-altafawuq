@@ -11,9 +11,7 @@ import {
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { AR_STRINGS } from '../i18n/strings.ar';
-
-const APK_DOWNLOAD_URL =
-  'https://expo.dev/accounts/marwanabdelalim/projects/khaznat-altafawuq-app/builds/0a5beae5-bfa1-47bf-9320-96ba89016d41';
+import { APK_INSTALL_URL } from '../services/appBackend';
 
 const FEATURES = [
   {
@@ -60,6 +58,7 @@ export default function LandingScreen({
   onToggleTheme,
   onGoLogin,
   onGoSignup,
+  onGoSignupTeacher,
   onEnterGuest,
 }) {
   const { width } = useWindowDimensions();
@@ -67,7 +66,7 @@ export default function LandingScreen({
   const isTablet = width >= 600;
 
   const handleDownloadApk = () => {
-    Linking.openURL(APK_DOWNLOAD_URL).catch(() => {});
+    Linking.openURL(APK_INSTALL_URL).catch(() => {});
   };
 
   return (
@@ -168,21 +167,31 @@ export default function LandingScreen({
 
             <View style={[styles.ctaRow, { flexDirection: isTablet ? 'row-reverse' : 'column' }]}>
               <TouchableOpacity
-                style={[styles.heroPrimaryBtn, { backgroundColor: theme.primaryBright }]}
+                style={[styles.heroPrimaryBtn, { backgroundColor: theme.brand }]}
                 onPress={onGoSignup}
               >
-                <AppIcon name="arrowLeft" size={18} color="#fff" />
-                <Text style={styles.heroPrimaryText}>ادخل للموقع وسجّل حسابك مجانًا</Text>
+                <AppIcon name="student" size={18} color="#fff" />
+                <Text style={styles.heroPrimaryText}>أنا طالب — ابدأ المذاكرة</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.heroSecondaryBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                onPress={onEnterGuest}
+                style={[styles.heroSecondaryBtn, { backgroundColor: theme.infoSoft, borderColor: theme.infoAccent }]}
+                onPress={onGoSignupTeacher || onGoSignup}
               >
-                <AppIcon name="compass" size={17} color={theme.primary} />
-                <Text style={[styles.heroSecondaryText, { color: theme.text }]}>تصفّح الموقع كزائر</Text>
+                <AppIcon name="teacher" size={18} color={theme.blue} />
+                <Text style={[styles.heroSecondaryText, { color: theme.blue }]}>أنا مدرس — إدارة طلابي</Text>
               </TouchableOpacity>
             </View>
+
+            <TouchableOpacity
+              style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}
+              onPress={onEnterGuest}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: theme.muted }}>
+                أو تصفّح المنصة الآن كزائر بدون حساب
+              </Text>
+              <AppIcon name="compass" size={15} color={theme.primary} />
+            </TouchableOpacity>
           </View>
         </View>
 

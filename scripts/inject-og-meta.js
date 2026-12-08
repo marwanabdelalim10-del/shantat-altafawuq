@@ -16,6 +16,11 @@ const DESCRIPTION =
 const OG_IMAGE = `${SITE_URL}/og-cover.png`;
 
 const META_BLOCK = `
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="شنطة التفوق" />
     <meta name="description" content="${DESCRIPTION}" />
     <meta name="theme-color" content="#0F172A" />
     <meta property="og:type" content="website" />
@@ -32,10 +37,22 @@ const META_BLOCK = `
     <meta name="twitter:description" content="${DESCRIPTION}" />
     <meta name="twitter:image" content="${OG_IMAGE}" />`;
 
+const SW_REGISTER_SCRIPT = `
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
+    </script>`;
+
 let html = fs.readFileSync(distHtmlPath, 'utf8');
 html = html.replace(/<html\s+lang="[^"]*">/i, '<html lang="ar" dir="rtl">');
 if (!html.includes('property="og:title"')) {
   html = html.replace('</head>', `${META_BLOCK}\n  </head>`);
+}
+if (!html.includes("serviceWorker.register('/sw.js')")) {
+  html = html.replace('</body>', `${SW_REGISTER_SCRIPT}\n  </body>`);
 }
 fs.writeFileSync(distHtmlPath, html, 'utf8');
 console.log('Injected Arabic RTL + Open Graph & Twitter meta tags into dist/index.html');

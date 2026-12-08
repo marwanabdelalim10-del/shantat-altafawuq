@@ -65,6 +65,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState(Platform.OS === 'web' ? 'landing' : 'auth'); // 'landing' | 'auth' | 'hub' | 'arena' | 'boss'
   const [authInitialTab, setAuthInitialTab] = useState('login');
+  const [authInitialRole, setAuthInitialRole] = useState('student');
   const [themePref, setThemePref] = useState('system'); // 'system' | 'light' | 'dark'
   const [fxSettings, setFxSettings] = useState({ haptics: true, sound: true, confetti: true });
   const [isBlitz, setIsBlitz] = useState(false);
@@ -511,10 +512,17 @@ export default function App() {
           onToggleTheme={toggleThemeMode}
           onGoLogin={() => {
             setAuthInitialTab('login');
+            setAuthInitialRole('student');
             setScreen('auth');
           }}
           onGoSignup={() => {
             setAuthInitialTab('signup');
+            setAuthInitialRole('student');
+            setScreen('auth');
+          }}
+          onGoSignupTeacher={() => {
+            setAuthInitialTab('signup');
+            setAuthInitialRole('teacher');
             setScreen('auth');
           }}
           onEnterGuest={async () => {
@@ -530,6 +538,7 @@ export default function App() {
             theme={theme}
             onLogin={handleLogin}
             initialTab={authInitialTab}
+            initialRole={authInitialRole}
             onBack={Platform.OS === 'web' ? () => setScreen('landing') : undefined}
           />
         </View>
@@ -559,7 +568,7 @@ export default function App() {
           onSelectSubject={setSelectedSubject}
           onStartMatch={(filterObj) => {
             if (!requireAuth()) return;
-            setIsBlitz(false);
+            setIsBlitz(Boolean(filterObj?.isDailyChallenge));
             setActiveRoom(null);
             setArenaFilter(
               filterObj && (filterObj.unitFilter || filterObj.lessonFilter || filterObj.difficultyFilter || filterObj.nodeId)

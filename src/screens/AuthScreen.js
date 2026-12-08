@@ -12,9 +12,9 @@ import AppIcon from '../components/AppIcon';
 import { SYSTEM_CONFIG, CATEGORY_AVATARS, GOVERNORATES, getTracksForGrade } from '../data/curriculum';
 import { registerAccount, loginAccount, enterAsGuest } from '../services/appBackend';
 
-export default function AuthScreen({ theme, onLogin, initialTab = 'login', onBack }) {
+export default function AuthScreen({ theme, onLogin, initialTab = 'login', initialRole = 'student', onBack }) {
   const [tab, setTab] = useState(initialTab);
-  const [role, setRole] = useState('student');
+  const [role, setRole] = useState(initialRole);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
