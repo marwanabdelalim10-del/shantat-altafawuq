@@ -167,7 +167,7 @@ export default function BossScreen({
             {/* Real Grade Leaders Card (Zero Fake Names) */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={styles.leadersHead}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: theme.primary }}>أوائل صفك الحقيقيون</Text>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>أوائل صفك الحقيقيون</Text>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={[styles.leadersTitle, { color: theme.text }]}>أوائل الشامل الآن</Text>
                   <Text style={[styles.mutedSmall, { color: theme.muted }]}>ترتيب الطلاب المسجّلين في صفك</Text>
@@ -235,7 +235,7 @@ export default function BossScreen({
           /* Active Boss Question Panel */
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={[styles.liveBadge, { backgroundColor: theme.blueSoft, alignSelf: 'flex-end', marginBottom: 8 }]}>
-              <Text style={{ fontSize: 11, fontWeight: '800', color: theme.blue }}>{bq.tag}</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: theme.blue }}>{bq.tag}</Text>
             </View>
             <Text style={[styles.questionText, { color: theme.text }]}>{bq.q}</Text>
             <View style={{ gap: 8, marginTop: 12 }}>
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  topSub: { fontSize: 11, fontWeight: '700' },
+  topSub: { fontSize: 12, fontWeight: '700' },
   topTitle: { fontSize: 17, fontWeight: '900' },
   coinPill: {
     flexDirection: 'row',
@@ -382,8 +382,8 @@ const styles = StyleSheet.create({
   },
   liveRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   liveBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  liveText: { fontSize: 11, fontWeight: '800' },
-  mutedSmall: { fontSize: 11, fontWeight: '600' },
+  liveText: { fontSize: 12, fontWeight: '800' },
+  mutedSmall: { fontSize: 12, fontWeight: '600' },
   bossCircle: {
     width: 78,
     height: 78,
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 3,
   },
-  miniLbl: { fontSize: 11, fontWeight: '700' },
+  miniLbl: { fontSize: 12, fontWeight: '700' },
   miniVal: { fontSize: 15, fontWeight: '900' },
   leadersHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   leadersTitle: { fontSize: 15, fontWeight: '900' },

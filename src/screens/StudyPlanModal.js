@@ -167,7 +167,7 @@ export default function StudyPlanModal({
             <Text style={[styles.secTitle, { color: theme.text }]}>
               تحديد نقطة البداية الخاصة بك (لو بدأت متأخر أو عندك نظامك الخاص)
             </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted, textAlign: 'right', marginBottom: 8 }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right', marginBottom: 8 }}>
               اختر المادة ثم اضغط على الدرس الذي تريد أن تبدأ منه على خريطة العالم:
             </Text>
             <View style={[styles.chipsWrap, { marginBottom: 10 }]}>
@@ -188,7 +188,7 @@ export default function StudyPlanModal({
                       setStartLessonId(null);
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#fb923c' : theme.text }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#fb923c' : theme.text }}>
                       {s.name}
                     </Text>
                   </TouchableOpacity>
@@ -210,7 +210,7 @@ export default function StudyPlanModal({
                     ]}
                     onPress={() => setStartLessonId(ls.id)}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: isChosen ? theme.primary : theme.text }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: isChosen ? theme.primary : theme.text }}>
                       {idx + 1}. {ls.title}
                     </Text>
                   </TouchableOpacity>
@@ -272,7 +272,7 @@ export default function StudyPlanModal({
                         onStartLesson(ls);
                       }}
                     >
-                      <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>ابدأ</Text>
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>ابدأ</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}
@@ -281,7 +281,7 @@ export default function StudyPlanModal({
                       <Text style={{ fontSize: 13, fontWeight: '800', color: theme.text, textAlign: 'right' }}>
                         {ls.title}
                       </Text>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: theme.primary }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.primary }}>
                         {ls.subjectName} • {ls.unitTitle}
                       </Text>
                     </TouchableOpacity>
@@ -322,7 +322,7 @@ export default function StudyPlanModal({
                       <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>
                         {day.label} • {day.pair.join(' + ')}
                       </Text>
-                      <Text style={{ fontSize: 11, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
                         {day.focus}
                       </Text>
                     </View>
@@ -342,7 +342,7 @@ export default function StudyPlanModal({
                 ]}
                 onPress={() => setReminderEnabled((v) => !v)}
               >
-                <Text style={{ color: reminderEnabled ? '#fff' : theme.muted, fontSize: 11, fontWeight: '900' }}>
+                <Text style={{ color: reminderEnabled ? '#fff' : theme.muted, fontSize: 12, fontWeight: '900' }}>
                   {reminderEnabled ? 'مفعّل ✓' : 'متوقف'}
                 </Text>
               </TouchableOpacity>
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   closeBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 16, fontWeight: '900' },
-  headerSub: { fontSize: 11, fontWeight: '700' },
+  headerSub: { fontSize: 12, fontWeight: '700' },
   scroll: { padding: 14, gap: 12, paddingBottom: 24 },
   card: { borderRadius: 18, borderWidth: 1, padding: 14 },
   secTitle: { fontSize: 14, fontWeight: '900', textAlign: 'right', marginBottom: 10 },

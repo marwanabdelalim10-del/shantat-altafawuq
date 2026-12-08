@@ -1,8 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Platform } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import {
+  useFonts,
+  Cairo_500Medium,
+  Cairo_600SemiBold,
+  Cairo_700Bold,
+  Cairo_800ExtraBold,
+} from '@expo-google-fonts/cairo';
 import { COLORS, LIGHT_THEME, DARK_THEME } from './src/theme';
 import { getTracksForGrade } from './src/data/curriculum';
 import LandingScreen from './src/screens/LandingScreen';
@@ -48,13 +55,23 @@ import {
 } from './src/services/appBackend';
 
 export default function App() {
+  const systemScheme = useColorScheme();
+  const [fontsLoaded] = useFonts({
+    Cairo_500Medium,
+    Cairo_600SemiBold,
+    Cairo_700Bold,
+    Cairo_800ExtraBold,
+  });
   const [user, setUser] = useState(null);
   const [screen, setScreen] = useState(Platform.OS === 'web' ? 'landing' : 'auth'); // 'landing' | 'auth' | 'hub' | 'arena' | 'boss'
   const [authInitialTab, setAuthInitialTab] = useState('login');
-  const [themeMode, setThemeMode] = useState('light');
+  const [themePref, setThemePref] = useState('system'); // 'system' | 'light' | 'dark'
+  const [fxSettings, setFxSettings] = useState({ haptics: true, sound: true, confetti: true });
   const [isBlitz, setIsBlitz] = useState(false);
 
-  const theme = themeMode === 'light' ? LIGHT_THEME : DARK_THEME;
+  const effectiveMode = themePref === 'system' ? (systemScheme === 'dark' ? 'dark' : 'light') : themePref;
+  const theme = effectiveMode === 'light' ? LIGHT_THEME : DARK_THEME;
+  const toggleThemeMode = () => setThemePref(effectiveMode === 'light' ? 'dark' : 'light');
 
   useEffect(() => {
     loadSavedSession().then((saved) => {
@@ -64,24 +81,18 @@ export default function App() {
     });
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'شنطة التفوق';
-      if (!document.getElementById('cairo-font-link')) {
-        const link = document.createElement('link');
-        link.id = 'cairo-font-link';
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap';
-        document.head.appendChild(link);
-
+      if (!document.getElementById('cairo-font-style')) {
         const style = document.createElement('style');
         style.id = 'cairo-font-style';
         style.textContent = `
           body, input, textarea, button, [dir="auto"] {
-            font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+            font-family: 'Cairo_500Medium', 'Cairo', system-ui, -apple-system, sans-serif;
           }
         `;
         document.head.appendChild(style);
       }
     }
-  }, []);
+  }, [fontsLoaded]);
 
   const [xp, setXp] = useState(100);
   const [coins, setCoins] = useState(0);
@@ -169,6 +180,13 @@ export default function App() {
           setMistakes(Array.isArray(saved.mistakes) ? saved.mistakes : []);
           setCompletedNodes(Array.isArray(saved.completedNodes) ? saved.completedNodes : []);
           setStudyPlan(saved.studyPlan || null);
+          if (saved.fxSettings && typeof saved.fxSettings === 'object') {
+            setFxSettings({
+              haptics: saved.fxSettings.haptics !== false,
+              sound: saved.fxSettings.sound !== false,
+              confetti: saved.fxSettings.confetti !== false,
+            });
+          }
           setDailyStats(saved.dailyStats && saved.dailyStats.date === todayStr ? saved.dailyStats : defaultDaily());
           setWeeklyStats(saved.weeklyStats && saved.weeklyStats.week === weekKey ? saved.weeklyStats : defaultWeekly());
           const baseStreak = normalizeStreakState(saved.streak || user.streak);
@@ -218,6 +236,7 @@ export default function App() {
       dailyStats,
       weeklyStats,
       studyPlan,
+      fxSettings,
     };
     AsyncStorage.setItem(userStorageKey, JSON.stringify(snapshot)).catch(() => {});
   }, [
@@ -234,6 +253,7 @@ export default function App() {
     dailyStats,
     weeklyStats,
     studyPlan,
+    fxSettings,
   ]);
 
   const addXp = (delta, streakOverride) => {
@@ -488,7 +508,7 @@ export default function App() {
       {screen === 'landing' && (
         <LandingScreen
           theme={theme}
-          onToggleTheme={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+          onToggleTheme={toggleThemeMode}
           onGoLogin={() => {
             setAuthInitialTab('login');
             setScreen('auth');
@@ -519,7 +539,7 @@ export default function App() {
         <View style={styles.webAppContainer}>
           <HubScreen
           theme={theme}
-          onToggleTheme={() => setThemeMode((m) => (m === 'light' ? 'dark' : 'light'))}
+          onToggleTheme={toggleThemeMode}
           user={user}
           xp={xp}
           coins={coins}
@@ -617,6 +637,8 @@ export default function App() {
             activeRoom={activeRoom}
             bonusHints={bonusHints}
             bonusFreezes={bonusFreezes}
+            fxSettings={fxSettings}
+            onChangeFxSettings={setFxSettings}
             onSolvedQuestion={handleSolvedQuestion}
             onWrongQuestion={handleWrongQuestion}
             onWin={handleWin}

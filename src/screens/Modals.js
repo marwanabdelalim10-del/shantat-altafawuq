@@ -87,7 +87,7 @@ export function StreakModal({ theme, visible, streak, coins, onBuyFreeze, onClos
                   }}
                 >
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 11, fontWeight: '900', color: done ? '#059669' : theme.primary }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: done ? '#059669' : theme.primary }}>
                       {done ? 'مكتمل ✓' : `+${m.rewardXp} XP • +${m.rewardCoins} رصيد`}
                     </Text>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>
@@ -270,7 +270,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
             >
               <View style={{ alignItems: 'center', gap: 4 }}>
                 <AppIcon name="gift" size={38} color="#fb923c" />
-                <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>
+                <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>
                   {spinning ? 'حظ سعيد!' : wonReward ? wonReward.short : 'شنطة التفوق'}
                 </Text>
               </View>
@@ -293,7 +293,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
                     borderColor: isWinner ? '#10b981' : theme.border,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: isWinner ? '#059669' : theme.muted }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: isWinner ? '#059669' : theme.muted }}>
                     {r.short}
                   </Text>
                 </View>
@@ -603,9 +603,9 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
                 >
                   <View style={styles.mistakeTop}>
                     <TouchableOpacity onPress={() => onRemove(idx)}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: theme.primary }}>تمت المراجعة</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>تمت المراجعة</Text>
                     </TouchableOpacity>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: theme.blue }}>{m.subject}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: theme.blue }}>{m.subject}</Text>
                   </View>
                   <Text style={[styles.mistakeQ, { color: theme.text }]}>{m.question}</Text>
                   <Text style={[styles.mistakeExp, { color: theme.muted }]}>{m.explain}</Text>
@@ -716,7 +716,7 @@ export function ProfileModal({ theme, visible, user, onSave, onClose }) {
             <Text style={[styles.fieldLbl, { color: theme.text }]}>المسار / الشعبة</Text>
             {isNoSplit ? (
               <View style={{ backgroundColor: theme.primarySoft, borderRadius: 10, padding: 8 }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: theme.primary, textAlign: 'right' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary, textAlign: 'right' }}>
                   {availableTracks[0].name} (بدون تشعيب)
                 </Text>
               </View>
@@ -804,7 +804,7 @@ const styles = StyleSheet.create({
   },
   winStats: { flexDirection: 'row', gap: 8, marginVertical: 14 },
   winStatBox: { flex: 1, borderRadius: 14, padding: 10, alignItems: 'center', borderWidth: 1 },
-  winStatLabel: { fontSize: 10, fontWeight: '700' },
+  winStatLabel: { fontSize: 12, fontWeight: '700' },
   winStatVal: { fontSize: 15, fontWeight: '900', marginTop: 2 },
   primaryBtn: {
     flexDirection: 'row',
@@ -832,9 +832,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     marginBottom: 8,
   },
-  storyDeco: { color: 'rgba(16, 185, 129, 0.5)', fontSize: 11, fontWeight: '800', marginBottom: 8 },
+  storyDeco: { color: 'rgba(16, 185, 129, 0.5)', fontSize: 12, fontWeight: '800', marginBottom: 8 },
   storyTag: { backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, marginBottom: 10 },
-  storyTagText: { fontSize: 11, fontWeight: '800' },
+  storyTagText: { fontSize: 12, fontWeight: '800' },
   storyAvatar: {
     width: 70,
     height: 70,
@@ -850,7 +850,7 @@ const styles = StyleSheet.create({
   storyStats: { flexDirection: 'row', gap: 8, width: '100%', marginBottom: 12 },
   storyStat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 8, alignItems: 'center' },
   storyStatVal: { fontSize: 16, fontWeight: '900' },
-  storyStatLbl: { color: '#e2e8f0', fontSize: 10, fontWeight: '700' },
+  storyStatLbl: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
   storyBadge: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
   storyBadgeText: { color: '#052e16', fontSize: 12, fontWeight: '900' },
   shopItem: {
@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
   },
   shopIconBox: { width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   shopName: { fontSize: 14, fontWeight: '900' },
-  shopDesc: { fontSize: 11, textAlign: 'right' },
+  shopDesc: { fontSize: 12, textAlign: 'right' },
   buyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -880,5 +880,5 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  chipTxt: { fontSize: 11, fontWeight: '700' },
+  chipTxt: { fontSize: 12, fontWeight: '700' },
 });

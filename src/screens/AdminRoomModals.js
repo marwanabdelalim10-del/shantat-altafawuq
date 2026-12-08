@@ -183,7 +183,7 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
               </TouchableOpacity>
 
               <View style={styles.rowBetween}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#059669' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
                   {readyCount} / {playersList.length} مستعدين للدخول
                 </Text>
                 <Text style={[styles.sectionHead, { color: theme.text, width: 'auto', marginBottom: 0 }]}>
@@ -205,7 +205,7 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
                         },
                       ]}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '900', color: isReady ? '#059669' : theme.muted }}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: isReady ? '#059669' : theme.muted }}>
                         {isReady ? 'مستعد ✓' : 'ينتظر...'}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -302,7 +302,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
               <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff' }}>
                 لوحة تحكم الإدارة — شنطة التفوق
               </Text>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#fb923c' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c' }}>
                 متابعة حية للمستخدمين والغرف والمناهج ({stats?.source === 'upstash-redis' ? 'قاعدة بيانات سحابية' : 'خادم سحابي حي'})
               </Text>
             </View>
@@ -324,7 +324,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                   }}
                   onPress={() => setAdminTab(t.key)}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: active ? '#fff' : '#cbd5e1' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: active ? '#fff' : '#cbd5e1' }}>
                     {t.label}
                   </Text>
                 </TouchableOpacity>
@@ -415,12 +415,12 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                       key={i}
                       style={[styles.playerRow, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: theme.primary }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>
                         {GRADE_LABELS[u.grade] || u.grade} • {u.gov}
                       </Text>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>{u.name}</Text>
-                        <Text style={{ fontSize: 11, color: theme.muted }}>{u.identifier}</Text>
+                        <Text style={{ fontSize: 12, color: theme.muted }}>{u.identifier}</Text>
                       </View>
                     </View>
                   ))
@@ -443,14 +443,14 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                       key={rm.code || idx}
                       style={[styles.playerRow, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '900', color: '#059669' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: '#059669' }}>
                         {rm.playersCount}/4 طلاب • {rm.status === 'playing' ? 'يلعبون الآن' : 'في الانتظار'}
                       </Text>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>
                           {rm.code} • {rm.subjName}
                         </Text>
-                        <Text style={{ fontSize: 11, color: theme.muted }}>
+                        <Text style={{ fontSize: 12, color: theme.muted }}>
                           {GRADE_LABELS[rm.grade] || rm.grade} • المنشئ: {rm.hostName}
                         </Text>
                       </View>
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 12,
   },
-  codeLabel: { fontSize: 11, fontWeight: '800' },
+  codeLabel: { fontSize: 12, fontWeight: '800' },
   codeValue: { fontSize: 26, fontWeight: '900', letterSpacing: 2, marginVertical: 4 },
   codeMeta: { fontSize: 12, fontWeight: '700' },
   shareBtn: {
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
   kpiBox: { width: '48%', borderRadius: 14, padding: 12, alignItems: 'center' },
   kpiVal: { fontSize: 20, fontWeight: '900' },
-  kpiLbl: { fontSize: 11, fontWeight: '800', marginTop: 2, textAlign: 'center' },
+  kpiLbl: { fontSize: 12, fontWeight: '800', marginTop: 2, textAlign: 'center' },
   gradeSwitchGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' },
   gradeChip: {
     width: '48.5%',

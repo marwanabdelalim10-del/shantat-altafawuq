@@ -228,7 +228,7 @@ export default function HubScreen({
             </View>
             <View style={{ flex: 1, alignItems: 'flex-end', marginLeft: 10 }}>
               <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>وضع التصفح كزائر</Text>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.primary, textAlign: 'right' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.primary, textAlign: 'right' }}>
                 سجّل دخولك أو أنشئ حسابك لفتح الأسئلة والغرف الخاصة
               </Text>
             </View>
@@ -390,13 +390,13 @@ export default function HubScreen({
               onPress={onOpenStudyPlan}
             >
               <View style={[styles.missionBadge, { backgroundColor: theme.primaryBright }]}>
-                <Text style={{ fontSize: 10, fontWeight: '900', color: '#fff' }}>تعديل الجدول</Text>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#fff' }}>تعديل الجدول</Text>
               </View>
               <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
                 <Text style={{ fontSize: 13, fontWeight: '900', color: '#ffffff', textAlign: 'right' }}>
                   تذكيرك اليومي ({studyPlan?.reminderTime || '6:00 مساءً'})
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#fb923c', textAlign: 'right' }} numberOfLines={2}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c', textAlign: 'right' }} numberOfLines={2}>
                   {studyPlan?.selectedLessonNames?.length
                     ? `دروس اليوم: ${studyPlan.selectedLessonNames.slice(0, 2).join(' • ')}`
                     : 'اضغط لاختيار مواد ودروس النهاردة (يمكنك اختيار أكثر من مادة)'}
@@ -416,7 +416,7 @@ export default function HubScreen({
                     ]}
                     onPress={() => setMissionTab('weekly')}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '900', color: missionTab === 'weekly' ? '#fff' : theme.muted }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: missionTab === 'weekly' ? '#fff' : theme.muted }}>
                       الأسبوعية
                     </Text>
                   </TouchableOpacity>
@@ -427,7 +427,7 @@ export default function HubScreen({
                     ]}
                     onPress={() => setMissionTab('daily')}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '900', color: missionTab === 'daily' ? '#fff' : theme.muted }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: missionTab === 'daily' ? '#fff' : theme.muted }}>
                       اليومية
                     </Text>
                   </TouchableOpacity>
@@ -460,7 +460,7 @@ export default function HubScreen({
                       <View style={styles.missionTop}>
                         {isClaimed ? (
                           <View style={[styles.missionBadge, { backgroundColor: '#dcfce7' }]}>
-                            <Text style={{ fontSize: 10, fontWeight: '900', color: '#15803d' }}>تم الاستلام ✓</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#15803d' }}>تم الاستلام ✓</Text>
                           </View>
                         ) : isDone ? (
                           <TouchableOpacity
@@ -471,7 +471,7 @@ export default function HubScreen({
                                 : onClaimWeeklyMission && onClaimWeeklyMission(m)
                             }
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '900', color: '#fff' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#fff' }}>
                               استلم +{m.rewardXp} XP
                             </Text>
                           </TouchableOpacity>
@@ -480,21 +480,21 @@ export default function HubScreen({
                             style={[styles.missionBadge, { backgroundColor: theme.primarySoft }]}
                             onPress={m.onGo}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '900', color: theme.primary }}>ابدأ الآن</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>ابدأ الآن</Text>
                           </TouchableOpacity>
                         )}
                         <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 8 }}>
                           <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
                             {m.title}
                           </Text>
-                          <Text style={{ fontSize: 11, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+                          <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
                             {m.desc}
                           </Text>
                         </View>
                         <AppIcon name={m.icon} size={18} color={isClaimed ? '#059669' : theme.primary} />
                       </View>
                       <View style={styles.missionProgressRow}>
-                        <Text style={{ fontSize: 10, fontWeight: '900', color: theme.primary }}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
                           {m.current} / {m.target}
                         </Text>
                         <View style={[styles.trackBar, { flex: 1, backgroundColor: theme.border, height: 6 }]}>
@@ -651,7 +651,7 @@ export default function HubScreen({
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
                     خريطة العالم • {currentSubjName}
                   </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
                     كل درس ووحدة تكملها تقرّبك من الهدف النهائي ({worldMap.completedCount} من {worldMap.totalNodes} محطة)
                   </Text>
                 </View>
@@ -686,7 +686,7 @@ export default function HubScreen({
                       ]}
                       onPress={() => onSelectSubject(s.id)}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#fff' : theme.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#fff' : theme.text }}>
                         {s.name}
                       </Text>
                     </TouchableOpacity>
@@ -709,12 +709,12 @@ export default function HubScreen({
                   >
                     <View style={styles.continentHeader}>
                       <View style={[styles.continentBadge, { backgroundColor: region.accent }]}>
-                        <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>
+                        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>
                           {region.lessonsDone}/{region.lessonsTotal} دروس
                         </Text>
                       </View>
                       <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 8 }}>
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: region.accent }}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: region.accent }}>
                           القارة {region.regionNumber} • {region.regionName}
                         </Text>
                         <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
@@ -814,7 +814,7 @@ export default function HubScreen({
                               >
                                 <Text
                                   style={{
-                                    fontSize: 10,
+                                    fontSize: 12,
                                     fontWeight: '900',
                                     color:
                                       lesson.status === 'done'
@@ -1137,24 +1137,24 @@ const styles = StyleSheet.create({
   pillBtnText: { fontSize: 12, fontWeight: '800' },
   iconPill: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   headerBrand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  welcomeSub: { fontSize: 11, fontWeight: '600' },
+  welcomeSub: { fontSize: 12, fontWeight: '600' },
   appTitle: { fontSize: 18, fontWeight: '900' },
   greenCircle: { width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
   goldRing: { borderWidth: 2.5, borderColor: '#f59e0b' },
   statPillsRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   statPill: { flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' },
-  statPillLbl: { fontSize: 10, fontWeight: '700' },
+  statPillLbl: { fontSize: 12, fontWeight: '700' },
   inlineVal: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   statPillVal: { fontSize: 13, fontWeight: '900' },
   heroTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   rocketBox: { width: 46, height: 46, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   bluePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, marginBottom: 6 },
-  bluePillText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  bluePillText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   heroTitle: { fontSize: 19, fontWeight: '900', textAlign: 'right' },
   heroSub: { fontSize: 12, textAlign: 'right', marginTop: 2 },
   twoStatsRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   softBox: { flex: 1, borderRadius: 14, padding: 10, alignItems: 'flex-end' },
-  softLbl: { fontSize: 11, fontWeight: '700' },
+  softLbl: { fontSize: 12, fontWeight: '700' },
   softVal: { fontSize: 15, fontWeight: '900', marginTop: 2 },
   yellowBtn: {
     flexDirection: 'row',
@@ -1176,16 +1176,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tileTitle: { fontSize: 12, fontWeight: '900', marginTop: 8, textAlign: 'center' },
-  tileSub: { fontSize: 10, fontWeight: '700', marginTop: 2 },
+  tileSub: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sectionTitle: { fontSize: 16, fontWeight: '900', textAlign: 'right' },
   subjGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end' },
   subjCard: { width: '48%', borderRadius: 16, padding: 12, borderWidth: 1, alignItems: 'flex-end' },
   subjTop: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   startBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
-  startBadgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
+  startBadgeText: { color: '#fff', fontSize: 12, fontWeight: '900' },
   subjName: { fontSize: 14, fontWeight: '900' },
-  subjSub: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  subjSub: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   primaryCta: {
     flexDirection: 'row',
     justifyContent: 'center',

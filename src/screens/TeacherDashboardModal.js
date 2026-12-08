@@ -99,7 +99,7 @@ export default function TeacherDashboardModal({
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#fff' }}>لوحة المعلم — الواجبات والغرف والتقارير</Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#fb923c' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c' }}>
               أ. {user?.name || 'المعلم'} • إدارة طلابك بذكاء
             </Text>
           </View>
@@ -300,11 +300,11 @@ export default function TeacherDashboardModal({
                           style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}
                           onPress={() => handleShareCode(item)}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '900', color: theme.primary }}>مشاركة الكود</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>مشاركة الكود</Text>
                         </TouchableOpacity>
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>{item.title}</Text>
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
                             الكود: {item.code} • {item.subjName} • {avg !== null ? `متوسط الدرجات: ${avg}%` : 'في انتظار تسليم الطلاب'}
                           </Text>
                         </View>
@@ -328,7 +328,7 @@ export default function TeacherDashboardModal({
                               </Text>
                               <View style={{ alignItems: 'flex-end' }}>
                                 <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>{sub.student}</Text>
-                                <Text style={{ fontSize: 10, color: theme.muted }}>نقطة تحتاج مراجعة: {sub.weakLesson}</Text>
+                                <Text style={{ fontSize: 12, color: theme.muted }}>نقطة تحتاج مراجعة: {sub.weakLesson}</Text>
                               </View>
                             </View>
                           ))

@@ -181,17 +181,17 @@ export default function FriendsModal({
                         if (onChallengeFriend) onChallengeFriend(f);
                       }}
                     >
-                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>تحدَّ الآن</Text>
+                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>تحدَّ الآن</Text>
                     </TouchableOpacity>
 
                     <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={{ fontSize: 11, fontWeight: '900', color: f.online ? '#059669' : theme.muted }}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: f.online ? '#059669' : theme.muted }}>
                           {f.online ? '● متصل الآن' : 'غير متصل'}
                         </Text>
                         <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>{f.name}</Text>
                       </View>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: theme.muted }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
                         {GRADE_LABELS[f.grade] || f.grade} • {f.xp.toLocaleString('en-US')} XP • {f.gov}
                       </Text>
                     </View>
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   closeBtn: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 16, fontWeight: '900' },
-  headerSub: { fontSize: 11, fontWeight: '700' },
+  headerSub: { fontSize: 12, fontWeight: '700' },
   scroll: { padding: 14, gap: 12, paddingBottom: 28 },
   card: { borderRadius: 18, borderWidth: 1, padding: 14 },
   secTitle: { fontSize: 14, fontWeight: '900', textAlign: 'right', marginBottom: 10 },

@@ -526,5 +526,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  avatarLabel: { fontSize: 10, fontWeight: '800' },
+  avatarLabel: { fontSize: 12, fontWeight: '800' },
 });

@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandLogo: { width: 42, height: 42, borderRadius: 12 },
   brandTitle: { fontSize: 18, fontWeight: '900' },
-  brandSub: { fontSize: 11, fontWeight: '700' },
+  brandSub: { fontSize: 12, fontWeight: '700' },
   navActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   navPrimaryBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12 },
   navPrimaryText: { color: '#fff', fontSize: 13, fontWeight: '900' },
