@@ -110,7 +110,7 @@ async function writeLocalDb(db) {
   }
 }
 
-async function callCloudApi(action, payload = {}, timeoutMs = 4500) {
+async function callCloudApiRaw(action, payload = {}, timeoutMs = 10000) {
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -124,12 +124,21 @@ async function callCloudApi(action, payload = {}, timeoutMs = 4500) {
       signal: controller ? controller.signal : undefined,
     });
     if (timer) clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data && data.ok ? data : null;
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    return { status: res.status, ok: Boolean(res.ok && data && data.ok), data };
   } catch {
-    return null;
+    return { status: 0, ok: false, data: null, networkError: true };
   }
+}
+
+async function callCloudApi(action, payload = {}, timeoutMs = 8000) {
+  const res = await callCloudApiRaw(action, payload, timeoutMs);
+  return res.ok ? res.data : null;
 }
 
 // ==================== SESSION PERSISTENCE ====================
@@ -224,8 +233,8 @@ export async function registerAccount({
   if (!isEmail && !isPhone) {
     return { ok: false, error: 'يرجى إدخال رقم موبايل مصري صحيح (11 رقماً) أو بريد إلكتروني صحيح.' };
   }
-  if (cleanPass.length < 4) {
-    return { ok: false, error: 'كلمة المرور يجب ألا تقل عن 4 أحرف أو أرقام.' };
+  if (cleanPass.length < 8) {
+    return { ok: false, error: 'كلمة المرور يجب ألا تقل عن 8 أحرف أو أرقام.' };
   }
 
   const newUser = {
@@ -246,8 +255,12 @@ export async function registerAccount({
     lastSeenAt: new Date().toISOString(),
   };
 
-  // Try cloud registration first (server hashes password with scrypt + returns signed token)
-  const cloudRes = await callCloudApi('register', { user: newUser, password: cleanPass });
+  // Cloud registration first (never silently create ghost local-only accounts when server rejects!)
+  const rawCloud = await callCloudApiRaw('register', { user: newUser, password: cleanPass }, 12000);
+  if (!rawCloud.networkError && rawCloud.data && rawCloud.data.ok === false) {
+    return { ok: false, error: rawCloud.data.error || 'تعذر إنشاء الحساب، راجع البيانات وحاول مرة أخرى.' };
+  }
+  const cloudRes = rawCloud.ok ? rawCloud.data : null;
   if (cloudRes && cloudRes.duplicate) {
     return { ok: false, error: 'هذا البريد أو رقم الموبايل مسجّل بالفعل — استخدم تبويب تسجيل الدخول.' };
   }
@@ -343,14 +356,12 @@ export async function enterAsGuest({ system = 'thanawiya', grade = '3sec', track
 
 // ==================== OWNER ANALYTICS ====================
 export async function fetchOwnerAnalytics() {
-  const cloud = await callCloudApi('analytics', {});
-  const db = await readLocalDb();
-
-  if (cloud && cloud.stats) {
-    return cloud.stats;
+  const rawCloud = await callCloudApiRaw('analytics', {}, 12000);
+  if (rawCloud.ok && rawCloud.data?.stats) {
+    return rawCloud.data.stats;
   }
 
-  // Fallback / merged local analytics
+  const db = await readLocalDb();
   const byGrade = {};
   db.users.forEach((u) => {
     byGrade[u.grade] = (byGrade[u.grade] || 0) + 1;
@@ -365,6 +376,11 @@ export async function fetchOwnerAnalytics() {
       playersCount: (r.players || []).length,
       status: r.status,
     }));
+
+  const cloudError =
+    rawCloud.status === 401 || rawCloud.status === 403
+      ? 'انتهت صلاحية الجلسة أو لم يتم تحديث التوكن — سجّل الخروج ثم أعد تسجيل الدخول بحساب المدير لجلب كل حسابات Supabase الحية.'
+      : 'تعذر الاتصال بالسيرفر السحابي الآن — اضغط «تحديث» للمحاولة مرة أخرى.';
 
   return {
     registeredCount: db.users.length,
@@ -382,6 +398,7 @@ export async function fetchOwnerAnalytics() {
       createdAt: u.createdAt,
     })),
     source: 'local',
+    cloudError,
   };
 }
 

@@ -292,18 +292,43 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
           }}
         >
           <View style={styles.rowBetween}>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closePill, { backgroundColor: 'rgba(255,255,255,0.12)' }]}
-            >
-              <AppIcon name="close" size={16} color="#fff" />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                onPress={onClose}
+                style={[styles.closePill, { backgroundColor: 'rgba(255,255,255,0.12)' }]}
+              >
+                <AppIcon name="close" size={16} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={load}
+                disabled={loading}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: 'rgba(249,115,22,0.2)',
+                  borderWidth: 1,
+                  borderColor: '#f97316',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#fb923c' }}>
+                  {loading ? 'جاري التحديث...' : 'تحديث'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff' }}>
                 لوحة تحكم الإدارة — شنطة التفوق
               </Text>
               <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c' }}>
-                متابعة حية للمستخدمين والغرف والمناهج ({stats?.source === 'upstash-redis' ? 'قاعدة بيانات سحابية' : 'خادم سحابي حي'})
+                {stats?.source === 'supabase-postgres'
+                  ? 'متصل حيًا بـ Supabase Postgres'
+                  : stats?.source === 'upstash-redis'
+                    ? 'قاعدة بيانات سحابية'
+                    : 'وضع محلي مؤقت'}
               </Text>
             </View>
           </View>
@@ -338,7 +363,14 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
             <ListSkeleton theme={theme} rows={5} />
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={{ width: '100%', maxWidth: 820, alignSelf: 'center', padding: 14, gap: 12, paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+            {stats?.cloudError ? (
+              <View style={{ backgroundColor: theme.roseSoft, borderColor: theme.rose, borderWidth: 1, borderRadius: 14, padding: 12 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: theme.rose, textAlign: 'right', lineHeight: 20 }}>
+                  {stats.cloudError}
+                </Text>
+              </View>
+            ) : null}
             {adminTab === 'overview' && (
               <>
                 <View style={styles.kpiGrid}>

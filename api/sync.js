@@ -577,10 +577,11 @@ async function getAnalytics() {
         }
       }
     } else {
-      onlineNowCount = Math.max(
-        1,
-        Object.values(mem.presence).filter((p) => now - (p.ts || 0) < 15 * 60 * 1000).length
-      );
+      const activeFromDb = usersList.filter(
+        (u) => u.lastSeenAt && now - new Date(u.lastSeenAt).getTime() < 15 * 60 * 1000
+      ).length;
+      const activeFromMem = Object.values(mem.presence).filter((p) => now - (p.ts || 0) < 15 * 60 * 1000).length;
+      onlineNowCount = Math.max(1, activeFromDb, activeFromMem);
       Object.values(mem.rooms)
         .filter((r) => r && r.status !== 'closed' && now - new Date(r.createdAt || 0).getTime() < 2 * 3600 * 1000)
         .forEach((r) =>
@@ -595,6 +596,12 @@ async function getAnalytics() {
         );
     }
 
+    usersList.sort(
+      (a, b) =>
+        new Date(b.lastSeenAt || b.createdAt || 0).getTime() -
+        new Date(a.lastSeenAt || a.createdAt || 0).getTime()
+    );
+
     return {
       registeredCount: usersList.length,
       visitorsCount,
@@ -603,12 +610,16 @@ async function getAnalytics() {
       activeRoomsCount: activeRoomsList.length,
       activeRoomsList,
       byGrade,
-      recentUsers: usersList.slice(0, 20).map((u) => ({
-        name: u.name,
+      recentUsers: usersList.slice(0, 50).map((u) => ({
+        name: u.fullName || u.name,
+        nickname: u.nickname || u.name,
         identifier: u.identifier,
+        role: u.role || 'student',
         grade: u.grade,
         gov: u.gov,
+        xp: u.xp || 0,
         createdAt: u.createdAt,
+        lastSeenAt: u.lastSeenAt || u.createdAt,
       })),
       source: hasSb ? 'supabase-postgres' : 'upstash-redis',
     };
@@ -904,6 +915,13 @@ async function handler(req, res) {
         grade: String(body.grade || '3sec').slice(0, 16),
         isGuest: Boolean(body.isGuest),
       });
+      if (session?.id && getSupabaseConfig()) {
+        await supabaseReq(`profiles?legacy_identifier=eq.${encodeURIComponent(session.id)}`, {
+          method: 'PATCH',
+          body: { updated_at: new Date().toISOString() },
+          prefer: 'return=minimal',
+        });
+      }
       return res.status(200).json({ ok: true });
     }
 
