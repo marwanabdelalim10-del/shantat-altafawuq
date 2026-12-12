@@ -272,9 +272,23 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
     if (!visible) return undefined;
     load(false);
     const poll = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       load(true);
-    }, 5000);
-    return () => clearInterval(poll);
+    }, 60000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        load(true);
+      }
+    };
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      clearInterval(poll);
+      if (typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [visible]);
 
   const ADMIN_TABS = [
