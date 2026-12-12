@@ -211,8 +211,12 @@ export async function pingUserPresence(user) {
     isGuest: Boolean(user?.isGuest),
     identifier: user?.identifier || null,
     name: user?.name || 'زائر',
+    role: user?.role || 'student',
+    system: user?.system || 'thanawiya',
     grade: user?.grade || '3sec',
+    track: user?.track || 'sci_bio',
     gov: user?.gov || 'القاهرة',
+    xp: Number(user?.xp || 0),
   });
 }
 
@@ -262,12 +266,15 @@ export async function registerAccount({
     lastSeenAt: new Date().toISOString(),
   };
 
-  // Cloud registration first (never silently create ghost local-only accounts when server rejects!)
-  const rawCloud = await callCloudApiRaw('register', { user: newUser, password: cleanPass }, 12000);
-  if (!rawCloud.networkError && rawCloud.data && rawCloud.data.ok === false) {
-    return { ok: false, error: rawCloud.data.error || 'تعذر إنشاء الحساب، راجع البيانات وحاول مرة أخرى.' };
+  // Cloud registration is REQUIRED (never silently create ghost local-only accounts!)
+  const rawCloud = await callCloudApiRaw('register', { user: newUser, password: cleanPass }, 15000);
+  if (rawCloud.networkError) {
+    return { ok: false, error: 'تعذر الاتصال بالسيرفر لحفظ حسابك — تأكد من اتصال الإنترنت وحاول مرة أخرى.' };
   }
-  const cloudRes = rawCloud.ok ? rawCloud.data : null;
+  if (!rawCloud.ok || (rawCloud.data && rawCloud.data.ok === false)) {
+    return { ok: false, error: rawCloud.data?.error || 'تعذر إنشاء الحساب، راجع البيانات وحاول مرة أخرى.' };
+  }
+  const cloudRes = rawCloud.data;
   if (cloudRes && cloudRes.duplicate) {
     return { ok: false, error: 'هذا البريد أو رقم الموبايل مسجّل بالفعل — استخدم تبويب تسجيل الدخول.' };
   }

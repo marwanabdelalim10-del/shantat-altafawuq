@@ -941,18 +941,57 @@ async function handler(req, res) {
     }
 
     if (action === 'heartbeat') {
-      const key = session?.id || normalizeIdentifier(body.identifier || '') || String(body.deviceId || `hb_${Date.now()}`).slice(0, 80);
+      const cleanBodyId = normalizeIdentifier(body.identifier || '');
+      const key = session?.id || cleanBodyId || String(body.deviceId || `hb_${Date.now()}`).slice(0, 80);
+      const isGuest = Boolean(body.isGuest);
+      const cleanGrade = String(body.grade || '3sec').slice(0, 16);
       await recordPresence(key, {
         name: String(body.name || 'مستخدم').slice(0, 60),
-        grade: String(body.grade || '3sec').slice(0, 16),
-        isGuest: Boolean(body.isGuest),
+        grade: cleanGrade,
+        isGuest,
       });
-      if (session?.id && getSupabaseConfig()) {
-        await supabaseReq(`profiles?legacy_identifier=eq.${encodeURIComponent(session.id)}`, {
-          method: 'PATCH',
-          body: { updated_at: new Date().toISOString() },
-          prefer: 'return=minimal',
-        });
+
+      if (getSupabaseConfig()) {
+        if (isGuest) {
+          if (body.deviceId) {
+            await recordVisitor(body.deviceId, cleanGrade);
+          }
+        } else {
+          const targetId = session?.id || cleanBodyId;
+          const validTarget =
+            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetId) || /^01[0125]\d{8}$/.test(targetId);
+          if (validTarget) {
+            const existing = await getUser(targetId);
+            if (existing) {
+              await supabaseReq(`profiles?legacy_identifier=eq.${encodeURIComponent(targetId)}`, {
+                method: 'PATCH',
+                body: { updated_at: new Date().toISOString() },
+                prefer: 'return=minimal',
+              });
+            } else {
+              // Auto-migrate legacy local-only user into Supabase so they appear live in Admin Dashboard
+              const cleanFull = String(body.name || 'بطل').trim().slice(0, 60);
+              const firstNick = cleanFull.split(/\s+/)[0] || cleanFull;
+              await supabaseReq('profiles?on_conflict=legacy_identifier', {
+                method: 'POST',
+                body: {
+                  legacy_identifier: targetId,
+                  full_name: cleanFull,
+                  nickname: firstNick.slice(0, 32),
+                  role: body.role === 'teacher' ? 'teacher' : 'student',
+                  system: String(body.system || 'thanawiya').slice(0, 24),
+                  grade: cleanGrade,
+                  track: String(body.track || 'sci_bio').slice(0, 32),
+                  gov: String(body.gov || 'القاهرة').slice(0, 32),
+                  xp: Math.max(0, Math.min(100000, Math.floor(Number(body.xp) || 100))),
+                  migrated_from_legacy: true,
+                  updated_at: new Date().toISOString(),
+                },
+                prefer: 'resolution=merge-duplicates,return=minimal',
+              });
+            }
+          }
+        }
       }
       return res.status(200).json({ ok: true });
     }
