@@ -400,10 +400,10 @@ export default function HubScreen({
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
                   <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>
-                    تحدّي اليوم السريع (3 دقايق)
+                    تحدّي اليوم السريع (5 دقايق)
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-                    5 أسئلة سريعة تحفظ سلسلة التزامك وتكسبك +200 XP!
+                    10 أسئلة سريعة تحفظ سلسلة التزامك وتكسبك +200 XP!
                   </Text>
                 </View>
                 <AppIcon name="timer" size={22} color={theme.amber} />
@@ -665,7 +665,7 @@ export default function HubScreen({
                 onPress={onStartMatch}
               >
                 <AppIcon name="rocket" size={18} color="#fff" />
-                <Text style={styles.primaryCtaText}>تحدي أونلاين الآن (15 دقيقة)</Text>
+                <Text style={styles.primaryCtaText}>تحدي أونلاين الآن (20 سؤالاً • 20 دقيقة)</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

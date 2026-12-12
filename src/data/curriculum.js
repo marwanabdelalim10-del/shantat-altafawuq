@@ -6,16 +6,21 @@ import {
 
 export const OFFICIAL_BANKS = {};
 export const VERIFIED_SECONDARY_BANKS = {};
+export const VERIFIED_PREP_BANKS = {};
 
 let verifiedSecondaryLoaded = false;
 let verifiedSecondaryPromise = null;
+let verifiedPrepLoaded = false;
+let verifiedPrepPromise = null;
 let prep1ArabicPromise = null;
 
 export function isSubjectBankReady(grade, subject) {
   const key = `${grade}_${subject}`;
   const isSec = String(grade || '').endsWith('sec') || String(grade || '').endsWith('bac');
+  const isPrep = String(grade || '').endsWith('prep');
   if (key === '1prep_arabic' && !OFFICIAL_BANKS['1prep_arabic']) return false;
   if (isSec && !verifiedSecondaryLoaded) return false;
+  if (isPrep && !verifiedPrepLoaded) return false;
   return isTextbookBankLoaded(grade, subject);
 }
 
@@ -50,6 +55,24 @@ export async function ensureSubjectBankLoaded(system, grade, subject) {
         });
     }
     tasks.push(verifiedSecondaryPromise);
+  }
+
+  const isPrep = String(grade || '').endsWith('prep');
+  if (isPrep && !verifiedPrepLoaded) {
+    if (!verifiedPrepPromise) {
+      verifiedPrepPromise = import('./questionBank/verified_prep.json')
+        .then((mod) => {
+          const data = mod?.default || mod;
+          if (data && typeof data === 'object') {
+            Object.assign(VERIFIED_PREP_BANKS, data);
+          }
+          verifiedPrepLoaded = true;
+        })
+        .catch(() => {
+          verifiedPrepLoaded = true;
+        });
+    }
+    tasks.push(verifiedPrepPromise);
   }
 
   await Promise.all(tasks);
@@ -736,6 +759,20 @@ export function getQuestionsFor(system, grade, subject, options = {}) {
       });
     });
   }
+  if (Array.isArray(VERIFIED_PREP_BANKS[bankKey])) {
+    VERIFIED_PREP_BANKS[bankKey].forEach((q, idx) => {
+      verifiedPool.push({
+        ...q,
+        id: `${bankKey}_vp${idx + 1}`,
+        level: `${q.unit} • ${q.lesson}`,
+        unitTitle: q.unit,
+        lessonTitle: q.lesson,
+        context: `سؤال موثّق 100% وفق منهج وزارة التربية والتعليم المصري`,
+        qTypeLabel: 'اختيار من متعدد',
+        verified: true,
+      });
+    });
+  }
 
   // 2. STRICT MCQ-ONLY MODE: Include ONLY verified multiple-choice questions with options + correctIndex + explanation.
   // Free-text essay typing (`type: 'textbook'`) is intentionally disabled per product policy.
@@ -756,11 +793,19 @@ export function getQuestionsFor(system, grade, subject, options = {}) {
 
     if (unitFilter) {
       const byUnit = filtered.filter((q) => cleanHeaderLabel(q.unitTitle) === cleanHeaderLabel(unitFilter));
-      if (byUnit.length > 0) filtered = byUnit;
+      if (byUnit.length >= count) filtered = byUnit;
+      else if (byUnit.length > 0) {
+        const rest = filtered.filter((q) => cleanHeaderLabel(q.unitTitle) !== cleanHeaderLabel(unitFilter));
+        filtered = [...byUnit, ...rest];
+      }
     }
     if (lessonFilter) {
       const byLesson = filtered.filter((q) => cleanHeaderLabel(q.lessonTitle) === cleanHeaderLabel(lessonFilter));
-      if (byLesson.length > 0) filtered = byLesson;
+      if (byLesson.length >= count) filtered = byLesson;
+      else if (byLesson.length > 0) {
+        const rest = filtered.filter((q) => cleanHeaderLabel(q.lessonTitle) !== cleanHeaderLabel(lessonFilter));
+        filtered = [...byLesson, ...rest];
+      }
     }
     if (difficultyFilter) {
       const byDiff = filtered.filter((q) => q.difficulty === difficultyFilter);
@@ -858,6 +903,9 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
   if (Array.isArray(VERIFIED_SECONDARY_BANKS[bankKey])) {
     VERIFIED_SECONDARY_BANKS[bankKey].forEach((q) => addLesson(q.unit, q.lesson, 1));
   }
+  if (Array.isArray(VERIFIED_PREP_BANKS[bankKey])) {
+    VERIFIED_PREP_BANKS[bankKey].forEach((q) => addLesson(q.unit, q.lesson, 1));
+  }
   if (OFFICIAL_BANKS[bankKey]) {
     OFFICIAL_BANKS[bankKey].units.forEach((u) => {
       u.lessons.forEach((l) => addLesson(u.title, l.title, (l.questions || []).length));
@@ -939,7 +987,7 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
         title: `امتحان شامل على ${unitTitle.length > 26 ? `${unitTitle.slice(0, 26)}…` : unitTitle}`,
         unitTitle,
         lessonTitle: null,
-        questionCount: 10,
+        questionCount: 20,
         status: examDone ? 'done' : examUnlocked ? 'current' : 'locked',
         xp: '+300 XP',
         isUnitExam: true,
@@ -1060,16 +1108,31 @@ export function getBossExamFor(system, grade, subject) {
     });
   }
 
+  if (Array.isArray(VERIFIED_PREP_BANKS[bankKey])) {
+    VERIFIED_PREP_BANKS[bankKey].forEach((q) => {
+      verifiedBossList.push({
+        tag: `${q.difficulty || 'متوسط'} • ${q.lesson}`,
+        q: q.question,
+        context: `${q.unit} — سؤال موثّق 100% وفق منهج الوزارة`,
+        type: 'choice',
+        opts: q.options,
+        ans: q.correctIndex,
+        hint: q.hint,
+      });
+    });
+  }
+
   if (verifiedBossList.length > 0) {
+    const bossQs = shuffleArray(verifiedBossList).slice(0, 25);
     return {
       badge: `${subjObj.name} • ${gradeObj.name}`,
-      title: `الامتحان الشامل — ${subjObj.name}`,
-      desc: `أسئلة موثّقة 100% وفق منهج وزارة التربية والتعليم المصري لـ${gradeObj.name}.`,
-      questions: shuffleArray(verifiedBossList),
+      title: `الامتحان الشامل — ${subjObj.name} (${bossQs.length} سؤالاً)`,
+      desc: `أسئلة اختيار من متعدد موثّقة 100% بالشرح وفق منهج وزارة التربية والتعليم لـ${gradeObj.name}.`,
+      questions: bossQs,
     };
   }
 
-  const fallbackQs = getQuestionsFor(system, grade, subject, { count: 10 }).filter(
+  const fallbackQs = getQuestionsFor(system, grade, subject, { count: 25 }).filter(
     (q) => q.type === 'choice' && Array.isArray(q.options) && q.options.length >= 2 && typeof q.correctIndex === 'number'
   );
   if (fallbackQs.length > 0) {

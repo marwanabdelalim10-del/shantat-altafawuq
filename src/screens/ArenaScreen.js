@@ -89,7 +89,7 @@ export default function ArenaScreen({
             unitFilter: stageFilter?.unitFilter || null,
             lessonFilter: stageFilter?.lessonFilter || null,
             difficultyFilter: stageFilter?.difficultyFilter || null,
-            count: stageFilter?.isUnitExam ? 10 : isBlitz ? 5 : stageFilter?.lessonFilter ? 6 : 10,
+            count: stageFilter?.isUnitExam ? 20 : isBlitz ? 10 : stageFilter?.lessonFilter ? 12 : 20,
             seed: activeRoom?.seed || null,
           })
         : [],
@@ -104,7 +104,7 @@ export default function ArenaScreen({
 
   const [readyStarted, setReadyStarted] = useState(Boolean(activeRoom));
   const [lockIdx, setLockIdx] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(isBlitz ? 180 : 900);
+  const [timeLeft, setTimeLeft] = useState(isBlitz ? 300 : stageFilter?.lessonFilter ? 900 : 1200);
   const [frozen, setFrozen] = useState(false);
   const [hintsLeft, setHintsLeft] = useState(2 + bonusHints);
   const [freezesLeft, setFreezesLeft] = useState(1 + bonusFreezes);
@@ -384,7 +384,9 @@ export default function ArenaScreen({
               <Text style={{ fontSize: TYPE_SCALE.caption, fontWeight: '700', color: theme.muted }}>متنوعة بدون تكرار</Text>
             </View>
             <View style={{ flex: 1, backgroundColor: theme.cardSoft, borderRadius: 14, padding: 12, alignItems: 'center' }}>
-              <Text style={{ fontSize: TYPE_SCALE.body, fontWeight: '900', color: theme.primary }}>{isBlitz ? '3 د' : '15 د'}</Text>
+              <Text style={{ fontSize: TYPE_SCALE.body, fontWeight: '900', color: theme.primary }}>
+                {isBlitz ? '5 د' : stageFilter?.lessonFilter ? '15 د' : '20 د'}
+              </Text>
               <Text style={{ fontSize: TYPE_SCALE.caption, fontWeight: '700', color: theme.muted }}>وقت التحدّي</Text>
             </View>
           </View>

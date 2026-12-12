@@ -38,12 +38,12 @@ test('LandingScreen uses single APK_INSTALL_URL constant and offers Student + Te
   assert.ok(landing.includes('أنا مدرس'));
 });
 
-test('HubScreen exposes 5 bottom tabs, resume CTA, 3-minute daily challenge, and mascot slot', () => {
+test('HubScreen exposes 5 bottom tabs, resume CTA, 5-minute daily challenge, and mascot slot', () => {
   const hub = fs.readFileSync(path.join(root, 'src', 'screens', 'HubScreen.js'), 'utf8');
   for (const label of ['الرئيسية', 'تعلّم', 'المجتمع', 'الترتيب', 'أنا']) {
     assert.ok(hub.includes(label), `Missing bottom tab label: ${label}`);
   }
   assert.ok(hub.includes('كمّل من حيث وقفت'));
-  assert.ok(hub.includes('3 دقايق'));
+  assert.ok(hub.includes('5 دقايق'));
   assert.ok(hub.includes('MASCOT_PLACEHOLDER'));
 });
