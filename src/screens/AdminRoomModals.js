@@ -257,17 +257,24 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
 export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPreviewGrade, onClose }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState('');
   const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'users' | 'rooms' | 'grades'
 
-  const load = async () => {
-    setLoading(true);
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true);
     const data = await fetchOwnerAnalytics();
     setStats(data);
-    setLoading(false);
+    setLastUpdated(new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
-    if (visible) load();
+    if (!visible) return undefined;
+    load(false);
+    const poll = setInterval(() => {
+      load(true);
+    }, 5000);
+    return () => clearInterval(poll);
   }, [visible]);
 
   const ADMIN_TABS = [
@@ -300,7 +307,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                 <AppIcon name="close" size={16} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={load}
+                onPress={() => load(false)}
                 disabled={loading}
                 style={{
                   flexDirection: 'row',
@@ -323,9 +330,9 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
               <Text style={{ fontSize: 17, fontWeight: '900', color: '#ffffff' }}>
                 لوحة تحكم الإدارة — شنطة التفوق
               </Text>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#34d399' }}>
                 {stats?.source === 'supabase-postgres'
-                  ? 'متصل حيًا بـ Supabase Postgres'
+                  ? `بث مباشر 🟢 Supabase Postgres${lastUpdated ? ` • ${lastUpdated}` : ''}`
                   : stats?.source === 'upstash-redis'
                     ? 'قاعدة بيانات سحابية'
                     : 'وضع محلي مؤقت'}
@@ -444,14 +451,21 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                 ) : (
                   stats.recentUsers.map((u, i) => (
                     <View
-                      key={i}
-                      style={[styles.playerRow, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      key={u.identifier || i}
+                      style={[styles.playerRow, { backgroundColor: theme.cardSoft, borderColor: u.isOnline ? '#10b981' : theme.border }]}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>
-                        {GRADE_LABELS[u.grade] || u.grade} • {u.gov}
-                      </Text>
+                      <View style={{ alignItems: 'flex-start', gap: 3 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
+                          {GRADE_LABELS[u.grade] || u.grade} • {u.gov}
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: u.isOnline ? '#10b981' : theme.muted }}>
+                          {u.isOnline ? 'متصل الآن 🟢' : 'غير متصل'} • {u.xp || 0} XP
+                        </Text>
+                      </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>{u.name}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>
+                          {u.name} {u.role === 'teacher' ? '(معلم)' : ''}
+                        </Text>
                         <Text style={{ fontSize: 12, color: theme.muted }}>{u.identifier}</Text>
                       </View>
                     </View>

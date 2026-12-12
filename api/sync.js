@@ -70,7 +70,14 @@ function normalizeDigits(str = '') {
 }
 
 function normalizeIdentifier(raw = '') {
-  return normalizeDigits(raw).trim().toLowerCase().slice(0, 120);
+  let clean = normalizeDigits(raw).trim().toLowerCase();
+  if (!clean.includes('@')) {
+    clean = clean.replace(/[\s\-()]/g, '');
+    if (clean.startsWith('+20')) clean = `0${clean.slice(3)}`;
+    else if (clean.startsWith('0020')) clean = `0${clean.slice(4)}`;
+    else if (clean.startsWith('20') && clean.length === 12) clean = `0${clean.slice(2)}`;
+  }
+  return clean.slice(0, 120);
 }
 
 function normalizeRoomCode(raw = '') {
@@ -528,6 +535,17 @@ async function recordVisitor(deviceId, grade) {
   const cleanDev = String(deviceId || '').slice(0, 80);
   if (!cleanDev) return;
   mem.visitors[cleanDev] = { ts: now, grade };
+  if (getSupabaseConfig()) {
+    await supabaseReq('visitors?on_conflict=device_id', {
+      method: 'POST',
+      body: {
+        device_id: cleanDev,
+        grade: String(grade || '3sec').slice(0, 16),
+        last_seen_at: new Date(now).toISOString(),
+      },
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    });
+  }
   const { url, token } = getKvConfig();
   if (url && token) {
     await redisCmd(['SADD', 'shantat:visitors', cleanDev]);
@@ -547,9 +565,19 @@ async function getAnalytics() {
     });
     usersList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
-    const visitorsCount = url && token
-      ? Number((await redisCmd(['SCARD', 'shantat:visitors'])) || 0)
-      : Object.keys(mem.visitors).length;
+    let visitorsCount = Object.keys(mem.visitors).length;
+    let activeVisitorsFromDb = 0;
+    if (hasSb) {
+      const sbVisitors = await supabaseReq('visitors?select=device_id,last_seen_at&limit=500');
+      if (Array.isArray(sbVisitors)) {
+        visitorsCount = sbVisitors.length;
+        activeVisitorsFromDb = sbVisitors.filter(
+          (v) => v.last_seen_at && now - new Date(v.last_seen_at).getTime() < 15 * 60 * 1000
+        ).length;
+      }
+    } else if (url && token) {
+      visitorsCount = Number((await redisCmd(['SCARD', 'shantat:visitors'])) || 0);
+    }
     let onlineNowCount = 1;
     const activeRoomsList = [];
     if (url && token) {
@@ -581,7 +609,7 @@ async function getAnalytics() {
         (u) => u.lastSeenAt && now - new Date(u.lastSeenAt).getTime() < 15 * 60 * 1000
       ).length;
       const activeFromMem = Object.values(mem.presence).filter((p) => now - (p.ts || 0) < 15 * 60 * 1000).length;
-      onlineNowCount = Math.max(1, activeFromDb, activeFromMem);
+      onlineNowCount = Math.max(1, activeFromDb + activeVisitorsFromDb, activeFromMem);
       Object.values(mem.rooms)
         .filter((r) => r && r.status !== 'closed' && now - new Date(r.createdAt || 0).getTime() < 2 * 3600 * 1000)
         .forEach((r) =>
@@ -610,17 +638,21 @@ async function getAnalytics() {
       activeRoomsCount: activeRoomsList.length,
       activeRoomsList,
       byGrade,
-      recentUsers: usersList.slice(0, 50).map((u) => ({
-        name: u.fullName || u.name,
-        nickname: u.nickname || u.name,
-        identifier: u.identifier,
-        role: u.role || 'student',
-        grade: u.grade,
-        gov: u.gov,
-        xp: u.xp || 0,
-        createdAt: u.createdAt,
-        lastSeenAt: u.lastSeenAt || u.createdAt,
-      })),
+      recentUsers: usersList.slice(0, 50).map((u) => {
+        const lastTs = new Date(u.lastSeenAt || u.createdAt || 0).getTime();
+        return {
+          name: u.fullName || u.name,
+          nickname: u.nickname || u.name,
+          identifier: u.identifier,
+          role: u.role || 'student',
+          grade: u.grade,
+          gov: u.gov,
+          xp: u.xp || 0,
+          isOnline: now - lastTs < 10 * 60 * 1000,
+          createdAt: u.createdAt,
+          lastSeenAt: u.lastSeenAt || u.createdAt,
+        };
+      }),
       source: hasSb ? 'supabase-postgres' : 'upstash-redis',
     };
   }
