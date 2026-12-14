@@ -885,9 +885,9 @@ export default function HubScreen({
                                 name={
                                   lesson.status === 'done'
                                     ? 'checkCircle'
-                                    : lesson.status === 'current'
-                                    ? 'play'
-                                    : 'lock'
+                                    : lesson.status === 'locked'
+                                    ? 'lock'
+                                    : 'play'
                                 }
                                 size={20}
                                 color={
@@ -895,6 +895,8 @@ export default function HubScreen({
                                     ? '#059669'
                                     : lesson.status === 'current'
                                     ? region.accent
+                                    : lesson.status === 'unlocked'
+                                    ? theme.primary
                                     : theme.muted
                                 }
                               />
@@ -926,12 +928,18 @@ export default function HubScreen({
                                     color:
                                       lesson.status === 'done'
                                         ? '#15803d'
-                                        : lesson.status === 'current'
+                                        : lesson.status === 'current' || lesson.status === 'unlocked'
                                         ? theme.primary
                                         : theme.muted,
                                   }}
                                 >
-                                  {lesson.status === 'done' ? 'مكتمل' : lesson.status === 'current' ? 'ابدأ' : 'مقفول'}
+                                  {lesson.status === 'done'
+                                    ? 'مكتمل'
+                                    : lesson.status === 'current'
+                                    ? 'ابدأ الآن'
+                                    : lesson.status === 'unlocked'
+                                    ? 'مفتوح'
+                                    : 'مقفول'}
                                 </Text>
                               </View>
                             </TouchableOpacity>

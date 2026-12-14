@@ -935,19 +935,17 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
   let previousUnitCompleted = true;
 
   Array.from(unitsMap.entries())
-    .slice(0, 4)
+    .slice(0, 8)
     .forEach(([unitTitle, lessonsMap], uIdx) => {
       const themeMeta = WORLD_REGION_THEMES[uIdx % WORLD_REGION_THEMES.length];
-      const lessonsArr = Array.from(lessonsMap.entries()).slice(0, 4);
+      const lessonsArr = Array.from(lessonsMap.entries()).slice(0, 12);
 
       let unitLessonsDone = 0;
       const lessonNodes = lessonsArr.map(([lessonTitle, qCount], lIdx) => {
         const nodeId = `${bankKey}::u${uIdx}::l${lIdx}`;
         const isDone = doneSet.has(nodeId);
-        // First lesson of unlocked unit is unlocked, or previous lesson is done
-        const prevLessonId = lIdx > 0 ? `${bankKey}::u${uIdx}::l${lIdx - 1}` : null;
-        const isUnlocked =
-          previousUnitCompleted && (lIdx === 0 || doneSet.has(prevLessonId) || isDone);
+        // Term 1 Open Access: ALL lessons across all grades and subjects are unlocked!
+        const isFirstNext = !isDone && !nextTargetNode;
 
         totalNodes += 1;
         if (isDone) {
@@ -964,19 +962,17 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
           unitTitle,
           lessonTitle,
           questionCount: Math.max(qCount, 3),
-          status: isDone ? 'done' : isUnlocked ? 'current' : 'locked',
+          status: isDone ? 'done' : isFirstNext ? 'current' : 'unlocked',
           xp: '+120 XP',
         };
-        if (!isDone && isUnlocked && !nextTargetNode) {
+        if (isFirstNext) {
           nextTargetNode = node;
         }
         return node;
       });
 
       const examNodeId = `${bankKey}::u${uIdx}::exam`;
-      const allUnitLessonsDone = unitLessonsDone === lessonNodes.length && lessonNodes.length > 0;
       const examDone = doneSet.has(examNodeId);
-      const examUnlocked = allUnitLessonsDone || examDone;
 
       totalNodes += 1;
       if (examDone) completedCount += 1;
@@ -988,16 +984,16 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
         unitTitle,
         lessonTitle: null,
         questionCount: 20,
-        status: examDone ? 'done' : examUnlocked ? 'current' : 'locked',
+        status: examDone ? 'done' : 'unlocked',
         xp: '+300 XP',
         isUnitExam: true,
       };
 
-      if (!examDone && examUnlocked && !nextTargetNode) {
+      if (!examDone && !nextTargetNode) {
         nextTargetNode = unitExamNode;
       }
 
-      previousUnitCompleted = examDone || allUnitLessonsDone;
+      previousUnitCompleted = true;
 
       regions.push({
         id: `${bankKey}::region_${uIdx}`,

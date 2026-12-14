@@ -430,7 +430,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           {/* Lesson Picker Strip */}
           {lessonsList.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lessonStrip}>
-              {lessonsList.slice(0, 8).map((l) => {
+              {lessonsList.map((l) => {
                 const isCurr = (activeLesson?.id || activeLesson?.lessonTitle) === (l.id || l.lessonTitle);
                 return (
                   <TouchableOpacity
