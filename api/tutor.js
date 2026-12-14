@@ -153,17 +153,13 @@ async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, h
   }
   contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, 500) }] });
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-  let lastStatus = 'error';
+  const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+  const statuses = [];
 
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      const genConfig = { temperature: 0.4, maxOutputTokens: 450 };
-      if (model.startsWith('gemini-2.5')) {
-        genConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
+      const timer = setTimeout(() => controller.abort(), 14000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -172,26 +168,26 @@ async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, h
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
-            generationConfig: genConfig,
+            generationConfig: { temperature: 0.4, maxOutputTokens: 500 },
           }),
           signal: controller.signal,
         }
       );
       clearTimeout(timer);
       if (!res.ok) {
-        lastStatus = `${model}:${res.status}`;
+        statuses.push(`${model}:${res.status}`);
         continue;
       }
       const data = await res.json();
       const parts = data?.candidates?.[0]?.content?.parts || [];
       const text = parts.map((p) => p.text || '').join('').trim();
       if (text) return { text, model, status: 'ok' };
-      lastStatus = `${model}:empty`;
+      statuses.push(`${model}:empty`);
     } catch (e) {
-      lastStatus = `${model}:${e?.name || 'fetch_err'}`;
+      statuses.push(`${model}:${e?.name || 'fetch_err'}`);
     }
   }
-  return { text: null, status: lastStatus };
+  return { text: null, status: statuses.join(',') || 'error' };
 }
 
 async function handler(req, res) {

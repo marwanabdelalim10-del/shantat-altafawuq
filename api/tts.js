@@ -104,22 +104,14 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
   const prebuiltVoice = voice === 'salma' ? 'Aoede' : 'Puck';
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
+    const timer = setTimeout(() => controller.abort(), 25000);
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `تحدث بصوت معلم مصري بشري دافئ وواضح ومشجع: ${text}`,
-                },
-              ],
-            },
-          ],
+          contents: [{ parts: [{ text }] }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
