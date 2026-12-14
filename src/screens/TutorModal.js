@@ -671,6 +671,17 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                                   </TouchableOpacity>
                                 );
                               })}
+                              <TouchableOpacity
+                                onPress={() => {
+                                  setStepTab('chat');
+                                  setChatInput('إيه معنى الرمز أو المصطلح: ');
+                                }}
+                                style={[styles.glossaryChip, { borderColor: '#38BDF8', backgroundColor: 'rgba(14,116,144,0.45)' }]}
+                              >
+                                <Text style={[styles.glossaryChipText, { color: '#BAE6FD' }]}>
+                                  رمز أو كلمة أخرى؟ 🔍
+                                </Text>
+                              </TouchableOpacity>
                             </View>
                           </View>
                         )}
@@ -720,21 +731,20 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                           <View style={styles.keywordsBox}>
                             <Text style={styles.keywordsTitle}>🔑 مفاتيح أسئلة النظام الجديد:</Text>
                             {keywords.map((kw, ki) => (
-                              <Text key={ki} style={styles.keywordItem}>
-                                • لو شفت «{formatFormulaText(kw.clue)}» ← {formatFormulaText(kw.action)}
-                              </Text>
+                              <View key={ki}>
+                                {renderInteractiveLine(
+                                  `• لو شفت «${kw.clue}» ← ${kw.action}`,
+                                  styles.keywordItem
+                                )}
+                              </View>
                             ))}
                           </View>
                         )}
 
                         {currentSegment.trapWrong && currentSegment.trapRight && visiblePts.length >= pts.length && (
                           <View style={styles.trapBox}>
-                            <Text style={styles.trapWrongText}>
-                              ❌ فخ شائع: {formatFormulaText(currentSegment.trapWrong)}
-                            </Text>
-                            <Text style={styles.trapRightText}>
-                              ✅ الصح: {formatFormulaText(currentSegment.trapRight)}
-                            </Text>
+                            {renderInteractiveLine(`❌ فخ شائع: ${currentSegment.trapWrong}`, styles.trapWrongText)}
+                            {renderInteractiveLine(`✅ الصح: ${currentSegment.trapRight}`, styles.trapRightText)}
                           </View>
                         )}
                       </View>
