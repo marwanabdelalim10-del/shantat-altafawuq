@@ -47,6 +47,7 @@ export default function HubScreen({
   onOpenAdmin,
   onOpenTeacher,
   onOpenStudyPlan,
+  onOpenTutor,
   onOpenFriends,
   onOpenWheel,
   onOpenStory,
@@ -409,6 +410,30 @@ export default function HubScreen({
                 <AppIcon name="timer" size={22} color={theme.amber} />
               </TouchableOpacity>
 
+              {/* AI Weekly Tutor Pilot Banner (المعلم الذكي بالصوت والشخصية المتحركة) */}
+              {onOpenTutor ? (
+                <TouchableOpacity
+                  style={[
+                    styles.dailyChallengeRow,
+                    { backgroundColor: '#0F172A', borderColor: '#10B981', marginTop: 10 },
+                  ]}
+                  onPress={onOpenTutor}
+                >
+                  <View style={{ backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>جرّب الآن</Text>
+                  </View>
+                  <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '900', color: '#FFFFFF' }}>
+                      المعلّم الذكي (تجربة صوت + شخصية)
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#34D399' }}>
+                      يشرحلك درس الأسبوع بالصوت والسبورة ويناقشك ويحل معاك الأسئلة!
+                    </Text>
+                  </View>
+                  <AppIcon name="teacher" size={22} color="#34D399" />
+                </TouchableOpacity>
+              ) : null}
+
               <View style={styles.twoStatsRow}>
                 <View style={[styles.softBox, { backgroundColor: theme.cardSoft }]}>
                   <Text style={[styles.softLbl, { color: theme.muted }]}>مواد غطّيتها</Text>
@@ -655,6 +680,26 @@ export default function HubScreen({
 
         {bottomTab === 'learn' && (
           <>
+            {onOpenTutor ? (
+              <TouchableOpacity
+                style={[styles.card, { backgroundColor: '#0F172A', borderColor: '#10B981', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
+                onPress={onOpenTutor}
+              >
+                <View style={{ backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>ابدأ الحصة</Text>
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#FFFFFF' }}>
+                    حصة الأسبوع مع المعلّم الذكي ({currentSubjName})
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#34D399' }}>
+                    شرح صوتي + سبورة ذكية + مناقشة وحل أسئلة الدرس
+                  </Text>
+                </View>
+                <AppIcon name="teacher" size={24} color="#34D399" />
+              </TouchableOpacity>
+            ) : null}
+
             {/* Escape Room Launch Card */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 10 }]}>

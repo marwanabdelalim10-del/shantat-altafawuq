@@ -37,6 +37,7 @@ import {
 import StudyPlanModal from './src/screens/StudyPlanModal';
 import TeacherDashboardModal from './src/screens/TeacherDashboardModal';
 import FriendsModal from './src/screens/FriendsModal';
+import TutorModal from './src/screens/TutorModal';
 import {
   LoginRequiredModal,
   PrivateRoomLobbyModal,
@@ -137,6 +138,7 @@ export default function App() {
   const [studyPlanOnboarding, setStudyPlanOnboarding] = useState(false);
   const [showTeacher, setShowTeacher] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+  const [showTutor, setShowTutor] = useState(false);
   const [studyPlan, setStudyPlan] = useState(null);
   const [completedNodes, setCompletedNodes] = useState([]);
   const stateHydratedForRef = useRef(null);
@@ -588,6 +590,7 @@ export default function App() {
             setStudyPlanOnboarding(false);
             setShowStudyPlan(true);
           }}
+          onOpenTutor={() => setShowTutor(true)}
           onOpenFriends={() => {
             if (!requireAuth()) return;
             setShowFriends(true);
@@ -704,6 +707,16 @@ export default function App() {
         onBuyFreeze={handleBuyStreakFreeze}
         onClose={() => setShowStreak(false)}
       />
+
+      {user && (
+        <TutorModal
+          theme={theme}
+          visible={showTutor}
+          user={user}
+          selectedSubject={selectedSubject}
+          onClose={() => setShowTutor(false)}
+        />
+      )}
 
       {user && (
         <StudyPlanModal
