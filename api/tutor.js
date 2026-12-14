@@ -20,6 +20,28 @@ globalThis.__SHANTAT_LESSON_CACHE__ = LESSON_MEM_CACHE;
 const MAX_MEM_LESSONS = 100;
 const LESSON_SCHEMA_VERSION = 3;
 
+const DAILY_CHAT_LIMIT = 12;
+const DAILY_QUOTA_MAP = globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ || new Map();
+globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ = DAILY_QUOTA_MAP;
+
+function checkDailyChatQuota(actorKey) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
+  // Prune stale days if map grows large
+  if (DAILY_QUOTA_MAP.size > 2000) {
+    for (const k of DAILY_QUOTA_MAP.keys()) {
+      if (!k.startsWith(day)) DAILY_QUOTA_MAP.delete(k);
+    }
+  }
+  const used = DAILY_QUOTA_MAP.get(key) || 0;
+  if (used >= DAILY_CHAT_LIMIT) {
+    return { allowed: false, used, limit: DAILY_CHAT_LIMIT, remaining: 0 };
+  }
+  const next = used + 1;
+  DAILY_QUOTA_MAP.set(key, next);
+  return { allowed: true, used: next, limit: DAILY_CHAT_LIMIT, remaining: Math.max(0, DAILY_CHAT_LIMIT - next) };
+}
+
 const OFF_TOPIC_RE = /(?:كلمة مرور|باسورد|رقم تليفون|موبايل|واتساب|فيسبوك|اختراق|هكر|سياسة|عنف|انتحار|أغنية|فيلم)/i;
 
 // Purely pedagogical, subject-specific teaching playbooks (100% original curriculum methodology)
@@ -881,6 +903,21 @@ async function handler(req, res) {
       });
     }
 
+    const actorKey = String(body.userId || '').trim() || ip;
+    const dailyQuota = checkDailyChatQuota(actorKey);
+
+    if (!dailyQuota.allowed) {
+      const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts });
+      return res.status(200).json({
+        ok: true,
+        engine: 'daily-quota-pilot',
+        quotaExhausted: true,
+        dailyQuota,
+        reply: `استفدت بـ ${DAILY_CHAT_LIMIT} سؤالًا مباشرًا اليوم يا بطل 🌟 تتجدد حصتك تلقائيًا غدًا! وإليك مساعدة سريعة من مرجع الدرس: ${pilot.reply}`,
+        boardHighlight: pilot.boardHighlight,
+      });
+    }
+
     const aiRes = await callGeminiTutor({
       gradeName,
       subjectId,
@@ -895,6 +932,7 @@ async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         engine: aiRes.model || 'gemini-flash',
+        dailyQuota,
         reply: aiRes.text,
         boardHighlight: lessonTitle,
       });
@@ -904,6 +942,7 @@ async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       engine: 'curriculum-pilot',
+      dailyQuota,
       aiStatus: aiRes?.status || 'fallback',
       reply: pilot.reply,
       boardHighlight: pilot.boardHighlight,
@@ -919,3 +958,5 @@ module.exports.buildPilotUnitReview = buildPilotUnitReview;
 module.exports.buildPilotReply = buildPilotReply;
 module.exports.buildLessonKey = buildLessonKey;
 module.exports.getSubjectPlaybook = getSubjectPlaybook;
+module.exports.checkDailyChatQuota = checkDailyChatQuota;
+module.exports.DAILY_CHAT_LIMIT = DAILY_CHAT_LIMIT;

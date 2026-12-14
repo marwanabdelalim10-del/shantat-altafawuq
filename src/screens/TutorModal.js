@@ -65,6 +65,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [chatInput, setChatInput] = useState('');
   const [chatHistory, setChatHistory] = useState([]);
   const [sendingChat, setSendingChat] = useState(false);
+  const [dailyRemaining, setDailyRemaining] = useState(12);
 
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [practiceSelected, setPracticeSelected] = useState(null);
@@ -284,6 +285,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'chat',
+          userId: user?.id || user?.identifier || '',
           gradeId: gradeObj.id,
           subjectId: subjObj.id,
           gradeName: gradeObj.name,
@@ -296,6 +298,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         }),
       });
       const data = await res.json();
+      if (typeof data?.dailyQuota?.remaining === 'number') {
+        setDailyRemaining(data.dailyQuota.remaining);
+      }
       const reply = data?.reply || 'اسألني عن أي قانون أو فكرة في الدرس وهشرحهالك ببساطة!';
       setChatHistory((prev) => [...prev, { role: 'tutor', text: reply }]);
       setSendingChat(false);
@@ -838,7 +843,32 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           {/* TAB 2: LIVE DISCUSSION */}
           {stepTab === 'chat' && (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.secTitle, { color: theme.text }]}>اسأل معلمك الذكي في «{lessonTitle}»</Text>
+              <View style={styles.segHeader}>
+                <View
+                  style={[
+                    styles.canonicalBadge,
+                    {
+                      backgroundColor: dailyRemaining > 0 ? theme.primarySoft : theme.successSoft,
+                      borderColor: dailyRemaining > 0 ? theme.primaryBright : theme.emerald,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '900',
+                      color: dailyRemaining > 0 ? theme.primary : theme.emerald,
+                    }}
+                  >
+                    {dailyRemaining > 0
+                      ? `متبقّي اليوم: ${dailyRemaining}/12 سؤال`
+                      : 'تتجدد الحصة غدًا 🌟'}
+                  </Text>
+                </View>
+                <Text style={[styles.secTitle, { color: theme.text, flex: 1 }]}>
+                  اسأل معلمك الذكي في «{lessonTitle}»
+                </Text>
+              </View>
 
               <View style={styles.quickChips}>
                 {['لخّصلي الدرس ببساطة', 'إيه أهم نقطة في الامتحان؟', 'اديني مثال تطبيقي'].map((prompt) => (

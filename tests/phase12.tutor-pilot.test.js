@@ -8,6 +8,8 @@ const {
   buildPilotReply,
   buildLessonKey,
   getSubjectPlaybook,
+  checkDailyChatQuota,
+  DAILY_CHAT_LIMIT,
 } = tutorHandler;
 const { pcm16ToWav } = require('../api/tts');
 
@@ -91,6 +93,19 @@ test('Admin Content Studio endpoints fail-closed with 403 for unauthenticated re
   await tutorHandler({ method: 'POST', headers: {}, body: { mode: 'admin_list' } }, res);
   assert.equal(statusCode, 403);
   assert.equal(body?.ok, false);
+});
+
+test('Daily AI chat quota allows 12 questions per student per day then falls back gracefully', () => {
+  assert.equal(DAILY_CHAT_LIMIT, 12);
+  const testUser = `quota_test_${Date.now()}`;
+  for (let i = 1; i <= 12; i += 1) {
+    const q = checkDailyChatQuota(testUser);
+    assert.equal(q.allowed, true);
+    assert.equal(q.remaining, 12 - i);
+  }
+  const over = checkDailyChatQuota(testUser);
+  assert.equal(over.allowed, false);
+  assert.equal(over.remaining, 0);
 });
 
 test('Tutor pilot blocks off-topic questions and answers curriculum questions', () => {
