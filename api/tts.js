@@ -99,12 +99,12 @@ async function synthesizeAzureEgyptian(text, voice = 'shakir', rate = 1) {
 
 async function synthesizeGeminiAudio(text, voice = 'shakir') {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { result: null, status: 'no_key' };
 
   const prebuiltVoice = voice === 'salma' ? 'Aoede' : 'Puck';
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 11000);
+    const timer = setTimeout(() => controller.abort(), 16000);
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
@@ -115,7 +115,7 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
             {
               parts: [
                 {
-                  text: `اقرأ الشرح التالي بصوت معلم مصري بشري دافئ وواضح ومشجّع بدون أي مقدمات إضافية:\n${text}`,
+                  text: `تحدث بصوت معلم مصري بشري دافئ وواضح ومشجع: ${text}`,
                 },
               ],
             },
@@ -133,26 +133,33 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
       }
     );
     clearTimeout(timer);
-    if (!res.ok) return null;
+    if (!res.ok) return { result: null, status: `gemini_tts:${res.status}` };
     const data = await res.json();
-    const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-    if (!inline?.data) return null;
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const inline = parts.find((p) => p?.inlineData?.data)?.inlineData;
+    if (!inline?.data) return { result: null, status: 'gemini_tts:no_audio' };
 
     if (String(inline.mimeType || '').includes('L16') || String(inline.mimeType || '').includes('pcm')) {
       const wavBuf = pcm16ToWav(Buffer.from(inline.data, 'base64'), 24000, 1);
       return {
-        audioBase64: wavBuf.toString('base64'),
-        mimeType: 'audio/wav',
-        provider: 'gemini-tts',
+        result: {
+          audioBase64: wavBuf.toString('base64'),
+          mimeType: 'audio/wav',
+          provider: 'gemini-tts',
+        },
+        status: 'ok',
       };
     }
     return {
-      audioBase64: inline.data,
-      mimeType: inline.mimeType || 'audio/mpeg',
-      provider: 'gemini-tts',
+      result: {
+        audioBase64: inline.data,
+        mimeType: inline.mimeType || 'audio/mpeg',
+        provider: 'gemini-tts',
+      },
+      status: 'ok',
     };
-  } catch {
-    return null;
+  } catch (e) {
+    return { result: null, status: `gemini_tts:${e?.name || 'err'}` };
   }
 }
 
@@ -218,13 +225,19 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, cached: true, ...AUDIO_CACHE.get(cacheKey) });
     }
 
-    const result =
-      (await synthesizeAzureEgyptian(text, voice, rate)) ||
-      (await synthesizeGeminiAudio(text, voice)) ||
-      (await synthesizeElevenLabs(text));
+    let result = await synthesizeAzureEgyptian(text, voice, rate);
+    let diagStatus = 'none';
+    if (!result) {
+      const g = await synthesizeGeminiAudio(text, voice);
+      result = g.result;
+      diagStatus = g.status;
+    }
+    if (!result) {
+      result = await synthesizeElevenLabs(text);
+    }
 
     if (!result) {
-      return res.status(200).json({ ok: false, fallback: 'browser' });
+      return res.status(200).json({ ok: false, fallback: 'browser', ttsStatus: diagStatus });
     }
 
     if (AUDIO_CACHE.size >= MAX_CACHE_ENTRIES) {

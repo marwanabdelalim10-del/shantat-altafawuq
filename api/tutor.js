@@ -125,7 +125,7 @@ function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }
 
 async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, history = [], lessonFacts = [] }) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) return null;
+  if (!apiKey) return { text: null, status: 'no_key' };
 
   const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 5) : [])
     .map((f, i) => `${i + 1}) ${f.question} -> الصح: ${f.answer || ''} | الشرح: ${f.hint || ''}`)
@@ -153,30 +153,45 @@ async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, h
   }
   contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, 500) }] });
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 320 },
-        }),
-        signal: controller.signal,
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastStatus = 'error';
+
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const genConfig = { temperature: 0.4, maxOutputTokens: 450 };
+      if (model.startsWith('gemini-2.5')) {
+        genConfig.thinkingConfig = { thinkingBudget: 0 };
       }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return text ? String(text).trim() : null;
-  } catch {
-    return null;
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: genConfig,
+          }),
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) {
+        lastStatus = `${model}:${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const text = parts.map((p) => p.text || '').join('').trim();
+      if (text) return { text, model, status: 'ok' };
+      lastStatus = `${model}:empty`;
+    } catch (e) {
+      lastStatus = `${model}:${e?.name || 'fetch_err'}`;
+    }
   }
+  return { text: null, status: lastStatus };
 }
 
 async function handler(req, res) {
@@ -228,7 +243,7 @@ async function handler(req, res) {
       });
     }
 
-    const aiReply = await callGeminiTutor({
+    const aiRes = await callGeminiTutor({
       gradeName,
       subjectName,
       lessonTitle,
@@ -237,11 +252,11 @@ async function handler(req, res) {
       lessonFacts,
     });
 
-    if (aiReply) {
+    if (aiRes?.text) {
       return res.status(200).json({
         ok: true,
-        engine: 'gemini-flash',
-        reply: aiReply,
+        engine: aiRes.model || 'gemini-flash',
+        reply: aiRes.text,
         boardHighlight: lessonTitle,
       });
     }
@@ -250,6 +265,7 @@ async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       engine: 'curriculum-pilot',
+      aiStatus: aiRes?.status || 'fallback',
       reply: pilot.reply,
       boardHighlight: pilot.boardHighlight,
     });
