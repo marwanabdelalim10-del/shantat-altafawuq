@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, Animated, StyleSheet } from 'react-native';
+import { View, Text, Image, Animated, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
+import TutorMascot3D from './TutorMascot3D';
 
 const MASCOT_LANGUAGE = require('../../assets/mascot-language.jpg');
 const MASCOT_EXPLORER = require('../../assets/mascot-explorer.jpg');
@@ -171,41 +172,60 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
           ? { text: 'عاااش يا بطل! 🌟', color: '#F97316' }
           : { text: persona.title, color: persona.accent };
 
+  const isWeb = Platform.OS === 'web';
+
   return (
     <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
-      <Animated.View
-        style={[
-          styles.avatarFrame,
-          {
-            borderColor: ringColor,
-            shadowColor: ringColor,
-            transform: [
-              { translateY: floatAnim },
-              { scale: state === 'talking' ? talkScale : state === 'celebrating' ? 1.07 : 1 },
-              { rotate: state === 'talking' ? talkTilt : '0deg' },
-            ],
-          },
-        ]}
-      >
-        <Image source={persona.image} style={styles.mascotImg} resizeMode="cover" />
-
-        {/* Subject Accessory Floating Pill */}
-        <View style={[styles.subjectChip, { backgroundColor: '#0F172A', borderColor: persona.accent }]}>
-          <AppIcon name={persona.icon} size={13} color={persona.accent} />
+      {isWeb ? (
+        <View style={styles.stage3D}>
+          <TutorMascot3D state={state} subjectId={subjectId} size={156} />
+          {/* Reactive Status Bubble */}
+          {state === 'thinking' && (
+            <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#FEF3C7', borderColor: '#F59E0B', top: 4, right: 6 }]}>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: '#92400E' }}>•••</Text>
+            </Animated.View>
+          )}
+          {state === 'celebrating' && (
+            <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#ECFDF5', borderColor: '#10B981', top: 4, right: 6 }]}>
+              <AppIcon name="award" size={14} color="#059669" />
+            </Animated.View>
+          )}
         </View>
+      ) : (
+        <Animated.View
+          style={[
+            styles.avatarFrame,
+            {
+              borderColor: ringColor,
+              shadowColor: ringColor,
+              transform: [
+                { translateY: floatAnim },
+                { scale: state === 'talking' ? talkScale : state === 'celebrating' ? 1.07 : 1 },
+                { rotate: state === 'talking' ? talkTilt : '0deg' },
+              ],
+            },
+          ]}
+        >
+          <Image source={persona.image} style={styles.mascotImg} resizeMode="cover" />
 
-        {/* Reactive Status Bubble */}
-        {state === 'thinking' && (
-          <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-            <Text style={{ fontSize: 12, fontWeight: '900', color: '#92400E' }}>•••</Text>
-          </Animated.View>
-        )}
-        {state === 'celebrating' && (
-          <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#ECFDF5', borderColor: '#10B981' }]}>
-            <AppIcon name="award" size={14} color="#059669" />
-          </Animated.View>
-        )}
-      </Animated.View>
+          {/* Subject Accessory Floating Pill */}
+          <View style={[styles.subjectChip, { backgroundColor: '#0F172A', borderColor: persona.accent }]}>
+            <AppIcon name={persona.icon} size={13} color={persona.accent} />
+          </View>
+
+          {/* Reactive Status Bubble */}
+          {state === 'thinking' && (
+            <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: '#92400E' }}>•••</Text>
+            </Animated.View>
+          )}
+          {state === 'celebrating' && (
+            <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#ECFDF5', borderColor: '#10B981' }]}>
+              <AppIcon name="award" size={14} color="#059669" />
+            </Animated.View>
+          )}
+        </Animated.View>
+      )}
 
       {/* Live Audio Equalizer Bars when Talking */}
       {state === 'talking' ? (
@@ -230,12 +250,28 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
       <View style={[styles.pill, { backgroundColor: theme?.cardSoft || '#1E293B', borderColor: stateBadge.color }]}>
         <Text style={[styles.pillText, { color: stateBadge.color }]}>{stateBadge.text}</Text>
       </View>
+      {isWeb && (
+        <Text style={styles.hint3D}>حرّك الماوس أو اضغط عليه ليلوّح لك 👋</Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: 6 },
+  wrap: { alignItems: 'center', gap: 5 },
+  stage3D: {
+    width: 156,
+    height: 156,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  hint3D: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
   avatarFrame: {
     width: 112,
     height: 112,
