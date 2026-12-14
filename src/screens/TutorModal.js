@@ -57,6 +57,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
   const [revealedCount, setRevealedCount] = useState(1);
+  const [lessonStarted, setLessonStarted] = useState(false);
   const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro, setLoadingIntro] = useState(true);
   const [lessonCanonical, setLessonCanonical] = useState(false);
@@ -181,18 +182,16 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setLessonCanonical(Boolean(data?.canonical));
         setSegIdx(0);
         setRevealedCount(1);
+        setLessonStarted(false);
         setPracticeIdx(0);
         setPracticeSelected(null);
         setChatHistory([
           {
             role: 'tutor',
-            text: `أهلاً بك في حصة «${lessonTitle}»! اسمع الشرح على السبورة، ولو في أي جزئية مش واضحة اسألني هنا فورًا.`,
+            text: `أهلاً بك في حصة «${lessonTitle}»! اضغط «ابدأ الشرح الآن» لتشغيل الصوت والسبورة، ولو في أي جزئية مش واضحة اسألني هنا فورًا.`,
           },
         ]);
         setLoadingIntro(false);
-        if (segs[0]?.speechText && voiceEnabled) {
-          playVoice(segs[0].speechText);
-        }
       })
       .catch(() => {
         if (abortTimer) clearTimeout(abortTimer);
@@ -215,9 +214,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const currentSegment = segments[segIdx] || null;
   const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
 
-  // Step-by-step chalkboard line reveal synchronized gently with teacher speech
+  // Step-by-step chalkboard line reveal synchronized gently with teacher speech once started
   useEffect(() => {
-    if (!visible || stepTab !== 'explain' || totalBoardPoints <= 1) return undefined;
+    if (!visible || stepTab !== 'explain' || !lessonStarted || totalBoardPoints <= 1) return undefined;
     const id = setInterval(() => {
       setRevealedCount((c) => {
         if (c >= totalBoardPoints) {
@@ -228,11 +227,20 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       });
     }, 2200);
     return () => clearInterval(id);
-  }, [visible, stepTab, segIdx, totalBoardPoints]);
+  }, [visible, stepTab, lessonStarted, segIdx, totalBoardPoints]);
+
+  const handleStartLesson = () => {
+    setLessonStarted(true);
+    setRevealedCount(1);
+    if (currentSegment?.speechText && voiceEnabled) {
+      playVoice(currentSegment.speechText);
+    }
+  };
 
   const handleSelectSegment = (idx) => {
     setSegIdx(idx);
     setRevealedCount(1);
+    setLessonStarted(true);
     setActiveTerm(null);
     const seg = segments[idx];
     if (seg?.speechText) playVoice(seg.speechText);
@@ -453,6 +461,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       stopTutorSpeech();
                       setMascotState('idle');
                     } else if (stepTab === 'explain' && currentSegment?.speechText) {
+                      setLessonStarted(true);
                       playVoice(currentSegment.speechText);
                     } else if (chatHistory.length > 0) {
                       const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
@@ -587,6 +596,27 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       </View>
                     )}
                   </View>
+
+                  {/* Gentle Ready-to-Start Banner (no intrusive popup, guarantees mobile audio works!) */}
+                  {!lessonStarted && (
+                    <View style={[styles.startBanner, { backgroundColor: theme.successSoft, borderColor: theme.emerald }]}>
+                      <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: theme.emerald, textAlign: 'right' }}>
+                          الحصة جاهزة يا بطل! 🎙️
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text, textAlign: 'right' }}>
+                          اضغط «ابدأ الشرح الآن» لما تكون مستعد عشان يبدأ الصوت والسبورة معًا.
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.startBannerBtn, { backgroundColor: '#059669' }]}
+                        onPress={handleStartLesson}
+                      >
+                        <AppIcon name="zap" size={15} color="#FFFFFF" />
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>ابدأ الشرح الآن</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
 
                   {/* Interactive Step-by-Step Chalkboard */}
                   {(() => {
@@ -1038,6 +1068,23 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
   secTitle: { fontSize: 15, fontWeight: '900', textAlign: 'right' },
   segHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  startBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  startBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 11,
+  },
   stepperWrap: { gap: 8 },
   canonicalBadge: {
     paddingHorizontal: 10,
