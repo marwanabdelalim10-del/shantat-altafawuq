@@ -21,6 +21,7 @@ import {
   ensureSubjectBankLoaded,
 } from '../data/curriculum';
 import { formatFormulaText } from '../utils/formulaText';
+import { tokenizeGlossaryText, extractGlossaryForSegment } from '../data/glossaryTerms';
 
 const BLOCK_META = {
   hook: { label: 'خريطة الدرس', border: '#F59E0B', badgeBg: 'rgba(245,158,11,0.2)', badgeText: '#FDE68A' },
@@ -56,6 +57,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
   const [revealedCount, setRevealedCount] = useState(1);
+  const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro, setLoadingIntro] = useState(true);
   const [lessonCanonical, setLessonCanonical] = useState(false);
 
@@ -231,8 +233,30 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const handleSelectSegment = (idx) => {
     setSegIdx(idx);
     setRevealedCount(1);
+    setActiveTerm(null);
     const seg = segments[idx];
     if (seg?.speechText) playVoice(seg.speechText);
+  };
+
+  const renderInteractiveLine = (rawText, baseStyle) => {
+    const tokens = tokenizeGlossaryText(formatFormulaText(rawText));
+    return (
+      <Text style={baseStyle}>
+        {tokens.map((tok, ti) =>
+          tok.entry ? (
+            <Text
+              key={ti}
+              onPress={() => setActiveTerm(tok.entry)}
+              style={styles.glossaryInlineToken}
+            >
+              {tok.text}
+            </Text>
+          ) : (
+            <Text key={ti}>{tok.text}</Text>
+          )
+        )}
+      </Text>
+    );
   };
 
   const handleSendChat = async (overrideMsg = null) => {
@@ -572,6 +596,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     const visiblePts = pts.slice(0, Math.max(1, revealedCount));
                     const isExample = currentSegment.blockType === 'example';
                     const keywords = Array.isArray(currentSegment.examKeywords) ? currentSegment.examKeywords : [];
+                    const segGlossary = extractGlossaryForSegment(currentSegment);
                     return (
                       <View style={[styles.chalkboard, { borderColor: meta.border }]}>
                         <View style={styles.chalkHeaderRow}>
@@ -599,7 +624,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                                   isNewest && styles.chalkPointActive,
                                 ]}
                               >
-                                <Text style={styles.chalkPointText}>{formatFormulaText(pt)}</Text>
+                                {renderInteractiveLine(pt, styles.chalkPointText)}
                                 {isExample ? (
                                   <View style={styles.stepNumBadge}>
                                     <Text style={{ fontSize: 12, fontWeight: '900', color: '#064E3B' }}>{i + 1}</Text>
@@ -621,6 +646,74 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                               إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
                             </Text>
                           </TouchableOpacity>
+                        )}
+
+                        {segGlossary.length > 0 && (
+                          <View style={styles.glossaryStrip}>
+                            <Text style={styles.glossaryStripTitle}>
+                              💡 اضغط على أي رمز أو مصطلح لتوضيح معناه فورًا:
+                            </Text>
+                            <View style={styles.glossaryChipsWrap}>
+                              {segGlossary.map((g) => {
+                                const isSel = activeTerm?.key === g.key;
+                                return (
+                                  <TouchableOpacity
+                                    key={g.key}
+                                    onPress={() => setActiveTerm(isSel ? null : g)}
+                                    style={[
+                                      styles.glossaryChip,
+                                      isSel && styles.glossaryChipActive,
+                                    ]}
+                                  >
+                                    <Text style={[styles.glossaryChipText, isSel && { color: '#0F172A' }]}>
+                                      {g.key}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          </View>
+                        )}
+
+                        {activeTerm && (
+                          <View style={styles.glossaryPopover}>
+                            <View style={styles.glossaryPopHeader}>
+                              <TouchableOpacity
+                                onPress={() => setActiveTerm(null)}
+                                style={styles.glossaryCloseBtn}
+                              >
+                                <AppIcon name="close" size={14} color="#CBD5E1" />
+                              </TouchableOpacity>
+                              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                                <Text style={styles.glossaryPopTitle}>{activeTerm.title}</Text>
+                                {activeTerm.unit ? (
+                                  <Text style={styles.glossaryPopUnit}>{activeTerm.unit}</Text>
+                                ) : null}
+                              </View>
+                            </View>
+                            <Text style={styles.glossaryPopMeaning}>
+                              {formatFormulaText(activeTerm.meaning)}
+                            </Text>
+                            <View style={styles.glossaryPopActions}>
+                              <TouchableOpacity
+                                onPress={() => playVoice(`${activeTerm.title}. ${activeTerm.meaning}`)}
+                                style={styles.glossaryActionBtn}
+                              >
+                                <Text style={styles.glossaryActionText}>اسمع معناه 🔊</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={() => {
+                                  const termTitle = activeTerm.title;
+                                  setActiveTerm(null);
+                                  setStepTab('chat');
+                                  handleSendChat(`اشرحلي معنى «${termTitle}» بمثال بسيط`);
+                                }}
+                                style={[styles.glossaryActionBtn, { backgroundColor: '#1E3A8A', borderColor: '#60A5FA' }]}
+                              >
+                                <Text style={[styles.glossaryActionText, { color: '#DBEAFE' }]}>اسأل المدرس عنه</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
                         )}
 
                         {keywords.length > 0 && visiblePts.length >= pts.length && (
@@ -1026,6 +1119,64 @@ const styles = StyleSheet.create({
   },
   keywordsTitle: { fontSize: 13, fontWeight: '900', color: '#BAE6FD', textAlign: 'right' },
   keywordItem: { fontSize: 13, fontWeight: '700', color: '#F0F9FF', textAlign: 'right', lineHeight: 21 },
+  glossaryInlineToken: {
+    color: '#FDE047',
+    fontWeight: '900',
+    textDecorationLine: 'underline',
+  },
+  glossaryStrip: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.14)',
+    gap: 6,
+  },
+  glossaryStripTitle: { fontSize: 12, fontWeight: '800', color: '#A7F3D0', textAlign: 'right' },
+  glossaryChipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
+  glossaryChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15,23,42,0.55)',
+    borderWidth: 1,
+    borderColor: '#FDE047',
+  },
+  glossaryChipActive: {
+    backgroundColor: '#FDE047',
+    borderColor: '#FEF08A',
+  },
+  glossaryChipText: { fontSize: 12, fontWeight: '900', color: '#FEF08A' },
+  glossaryPopover: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#0F172A',
+    borderWidth: 1.5,
+    borderColor: '#FDE047',
+    gap: 8,
+  },
+  glossaryPopHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  glossaryCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glossaryPopTitle: { fontSize: 14, fontWeight: '900', color: '#FDE047', textAlign: 'right' },
+  glossaryPopUnit: { fontSize: 12, fontWeight: '800', color: '#38BDF8', textAlign: 'right' },
+  glossaryPopMeaning: { fontSize: 13, fontWeight: '700', color: '#F1F5F9', textAlign: 'right', lineHeight: 22 },
+  glossaryPopActions: { flexDirection: 'row-reverse', gap: 8, marginTop: 2 },
+  glossaryActionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 9,
+    backgroundColor: '#065F46',
+    borderWidth: 1,
+    borderColor: '#34D399',
+  },
+  glossaryActionText: { fontSize: 12, fontWeight: '900', color: '#D1FAE5' },
   chalkPointText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#ECFDF5', textAlign: 'right', lineHeight: 22 },
   chalkDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FBBF24', marginTop: 8 },
   speechBox: { borderRadius: 14, borderWidth: 1, padding: 12 },
