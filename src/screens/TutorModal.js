@@ -22,6 +22,15 @@ import {
 } from '../data/curriculum';
 import { formatFormulaText } from '../utils/formulaText';
 
+const BLOCK_META = {
+  hook: { label: 'خريطة الدرس', border: '#F59E0B', badgeBg: 'rgba(245,158,11,0.2)', badgeText: '#FDE68A' },
+  concept: { label: 'الفكرة + مثال فوري', border: '#10B981', badgeBg: 'rgba(16,185,129,0.22)', badgeText: '#A7F3D0' },
+  formula: { label: 'قوانين وقواعد دقيقة', border: '#38BDF8', badgeBg: 'rgba(56,189,248,0.22)', badgeText: '#BAE6FD' },
+  example: { label: 'حل خطوة بخطوة', border: '#A78BFA', badgeBg: 'rgba(167,139,250,0.22)', badgeText: '#DDD6FE' },
+  trap: { label: 'أفخاخ الامتحان والزيتونة', border: '#FB7185', badgeBg: 'rgba(251,113,133,0.22)', badgeText: '#FECDD3' },
+  summary: { label: 'الزيتونة الذهبية', border: '#FBBF24', badgeBg: 'rgba(251,191,36,0.22)', badgeText: '#FEF3C7' },
+};
+
 export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, onClose }) {
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
   const gradeObj = sys.grades.find((g) => g.id === user?.grade) || sys.grades[0];
@@ -39,6 +48,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
+  const [revealedCount, setRevealedCount] = useState(1);
   const [loadingIntro, setLoadingIntro] = useState(false);
   const [lessonCanonical, setLessonCanonical] = useState(false);
 
@@ -144,6 +154,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setSegments(segs);
         setLessonCanonical(Boolean(data?.canonical));
         setSegIdx(0);
+        setRevealedCount(1);
         setPracticeIdx(0);
         setPracticeSelected(null);
         setChatHistory([
@@ -177,9 +188,26 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   }, [visible, bankReady, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
 
   const currentSegment = segments[segIdx] || null;
+  const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
+
+  // Step-by-step chalkboard line reveal synchronized gently with teacher speech
+  useEffect(() => {
+    if (!visible || stepTab !== 'explain' || totalBoardPoints <= 1) return undefined;
+    const id = setInterval(() => {
+      setRevealedCount((c) => {
+        if (c >= totalBoardPoints) {
+          clearInterval(id);
+          return c;
+        }
+        return c + 1;
+      });
+    }, 2200);
+    return () => clearInterval(id);
+  }, [visible, stepTab, segIdx, totalBoardPoints]);
 
   const handleSelectSegment = (idx) => {
     setSegIdx(idx);
+    setRevealedCount(1);
     const seg = segments[idx];
     if (seg?.speechText) playVoice(seg.speechText);
   };
@@ -477,18 +505,69 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     )}
                   </View>
 
-                  {/* Chalkboard */}
-                  <View style={styles.chalkboard}>
-                    <Text style={styles.chalkTitle}>{formatFormulaText(currentSegment.boardTitle)}</Text>
-                    <View style={{ gap: 8, marginTop: 8 }}>
-                      {(currentSegment.boardPoints || []).map((pt, i) => (
-                        <View key={i} style={styles.chalkPointRow}>
-                          <Text style={styles.chalkPointText}>{formatFormulaText(pt)}</Text>
-                          <View style={styles.chalkDot} />
+                  {/* Interactive Step-by-Step Chalkboard */}
+                  {(() => {
+                    const meta = BLOCK_META[currentSegment.blockType] || BLOCK_META.concept;
+                    const pts = currentSegment.boardPoints || [];
+                    const visiblePts = pts.slice(0, Math.max(1, revealedCount));
+                    const isExample = currentSegment.blockType === 'example';
+                    return (
+                      <View style={[styles.chalkboard, { borderColor: meta.border }]}>
+                        <View style={styles.chalkHeaderRow}>
+                          <View style={[styles.chalkTypeBadge, { backgroundColor: meta.badgeBg, borderColor: meta.border }]}>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: meta.badgeText }}>{meta.label}</Text>
+                          </View>
+                          <Text style={[styles.chalkTitle, { flex: 1 }]}>{formatFormulaText(currentSegment.boardTitle)}</Text>
                         </View>
-                      ))}
-                    </View>
-                  </View>
+
+                        <View style={{ gap: 9, marginTop: 10 }}>
+                          {visiblePts.map((pt, i) => {
+                            const isNewest = i === visiblePts.length - 1 && visiblePts.length < pts.length;
+                            return (
+                              <View
+                                key={i}
+                                style={[
+                                  styles.chalkPointRow,
+                                  isNewest && styles.chalkPointActive,
+                                ]}
+                              >
+                                <Text style={styles.chalkPointText}>{formatFormulaText(pt)}</Text>
+                                {isExample ? (
+                                  <View style={styles.stepNumBadge}>
+                                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#064E3B' }}>{i + 1}</Text>
+                                  </View>
+                                ) : (
+                                  <View style={[styles.chalkDot, { backgroundColor: meta.border }]} />
+                                )}
+                              </View>
+                            );
+                          })}
+                        </View>
+
+                        {visiblePts.length < pts.length && (
+                          <TouchableOpacity
+                            onPress={() => setRevealedCount(pts.length)}
+                            style={styles.revealAllBtn}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FDE68A' }}>
+                              إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+
+                        {currentSegment.trapWrong && currentSegment.trapRight && visiblePts.length >= pts.length && (
+                          <View style={styles.trapBox}>
+                            <Text style={styles.trapWrongText}>
+                              ❌ فخ شائع: {formatFormulaText(currentSegment.trapWrong)}
+                            </Text>
+                            <Text style={styles.trapRightText}>
+                              ✅ الصح: {formatFormulaText(currentSegment.trapRight)}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })()}
 
                   {/* Transcript / Speech Box */}
                   <View style={[styles.speechBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
@@ -790,8 +869,59 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
   },
+  chalkHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  chalkTypeBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   chalkTitle: { fontSize: 16, fontWeight: '900', color: '#FEF3C7', textAlign: 'right' },
-  chalkPointRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'flex-end', gap: 8 },
+  chalkPointRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-end',
+    gap: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+  },
+  chalkPointActive: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  stepNumBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  revealAllBtn: {
+    alignSelf: 'center',
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  trapBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15,23,42,0.55)',
+    borderWidth: 1,
+    borderColor: '#FB7185',
+    gap: 6,
+  },
+  trapWrongText: { fontSize: 13, fontWeight: '800', color: '#FDA4AF', textAlign: 'right', lineHeight: 20 },
+  trapRightText: { fontSize: 13, fontWeight: '800', color: '#6EE7B7', textAlign: 'right', lineHeight: 20 },
   chalkPointText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#ECFDF5', textAlign: 'right', lineHeight: 22 },
   chalkDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FBBF24', marginTop: 8 },
   speechBox: { borderRadius: 14, borderWidth: 1, padding: 12 },

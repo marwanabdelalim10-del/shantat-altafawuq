@@ -1,10 +1,13 @@
-// AI Weekly Lesson Tutor API for Shantat Al-Tafawuq (Master-Teacher Canonical Engine)
+// AI Weekly Lesson Tutor API for Shantat Al-Tafawuq (Canonical Pedagogical Engine v2)
 // - Privacy-first (Minors Law 151/2020): zero PII sent to AI; only grade, subject, lesson, and study question.
+// - 100% Original Shantat Al-Tafawuq Identity: zero references to external teachers, channels, or third-party brands.
 // - Canonical "Generate Once -> Serve Forever" Architecture:
-//     * Each (gradeId, subjectId, lessonTitle) has ONE canonical full master-teacher lesson
+//     * Each (gradeId, subjectId, lessonTitle) has ONE canonical v2 pedagogical lesson
 //       stored permanently in Supabase `public.tutor_lessons` + L1 memory cache.
-//     * Every student receives the exact same thorough, high-quality explanation (zero drift, near-$0 cost).
-//     * Live Q&A (`mode: 'chat'`) remains interactive via Gemini Flash with curriculum fallback.
+//     * Pedagogical Flow (I Do -> We Do -> You Do + Micro-Chunking):
+//         1) Hook & Lesson Roadmap  2) Core Idea + Instant Worked Example
+//         3) Precision Rules/Formulas + Worked Example  4) New-System Exam Thinking Aloud
+//         5) Exam Traps (Wrong vs Right) + Golden Summary
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX = 30;
@@ -14,9 +17,46 @@ globalThis.__SHANTAT_TUTOR_RL__ = tutorRateMap;
 const LESSON_MEM_CACHE = globalThis.__SHANTAT_LESSON_CACHE__ || new Map();
 globalThis.__SHANTAT_LESSON_CACHE__ = LESSON_MEM_CACHE;
 const MAX_MEM_LESSONS = 80;
-const LESSON_SCHEMA_VERSION = 1;
+const LESSON_SCHEMA_VERSION = 2;
 
 const OFF_TOPIC_RE = /(?:كلمة مرور|باسورد|رقم تليفون|موبايل|واتساب|فيسبوك|اختراق|هكر|سياسة|عنف|انتحار|أغنية|فيلم)/i;
+
+// Purely pedagogical, subject-specific teaching playbooks (100% original curriculum methodology)
+const SUBJECT_PLAYBOOKS = {
+  arabic:
+    'أسلوب تدريس اللغة العربية: ركّز على مفاتيح الإعراب السريعة والبلاغة المبسّطة، اعرض جُملًا تطبيقية مشكّلة بوضوح على السبورة، وفرّق بين القواعد المتشابهة في مقارنة قصيرة مع تنبيه على الجُمل الخادعة في الامتحان.',
+  physics:
+    'أسلوب تدريس الفيزياء: ابدأ بتشبيه بسيط من الحياة اليومية، ثم اكتب القانون ووحدات القياس بدقة، واحرص في الأمثلة على خطوات ثابتة (المعطيات -> التحويل -> القانون -> التعويض -> الوحدة) مع الإشارة للعلاقات البيانية الطردية والعكسية.',
+  chemistry:
+    'أسلوب تدريس الكيمياء: اربط التفاعلات والمعادلات كسلسلة منطقية مترابطة، وضّح شروط التفاعل ووزن المعادلة وألوان الرواسب أو الغازات عند وجودها، ونبّه على تريكات التمييز العملي بين المركبات.',
+  biology:
+    'أسلوب تدريس الأحياء: بسّط العمليات الحيوية بالربط بين التركيب والوظيفة، وركّز على العلاقات الطردية والعكسية والرسومات البيانية وتفاصيل المقارنات الدقيقة في المنهج المصري.',
+  science:
+    'أسلوب تدريس العلوم: اشرح الظاهرة بمثال يومي ملموس، ولخّص التعريفات والمقارنات في نقاط قصيرة منظمة، وحل المسائل أو المعادلات بخطوات سهلة وواضحة.',
+  integrated_science:
+    'أسلوب تدريس العلوم المتكاملة: اربط بين الفيزياء والكيمياء والأحياء في الظاهرة الواحدة بمثال من البيئة المصرية، ووضّح الأسباب والنتائج العلمية بدقة وبساطة.',
+  math:
+    'أسلوب تدريس الرياضيات: تدرّج من الفكرة التأسيسية السهلة إلى فكرة الامتحان، واكتب خطوات الحل مرتبة رقميًا على السبورة، ونبّه بوضوح على أخطاء الإشارات والاختصارات وطرق التحقق السريع في أسئلة الاختيار من متعدد.',
+  english:
+    'أسلوب تدريس اللغة الإنجليزية: اشرح القاعدة بالمصرية الواضحة، واعرض الصيغة الأساسية (Form) والكلمات الدالة (Keywords)، وميّز بين الكلمات المتشابهة مع مثالين واضحين وتريكة اختيار من متعدد.',
+  history:
+    'أسلوب تدريس التاريخ: استخدم السرد القصصي الشيق الذي يربط الأحداث ببعضها (الأسباب -> الحدث -> النتائج)، وركّز على المفاتيح التحليلية والاستنتاجية لأسئلة النظام الجديد بدل الحفظ الصم.',
+  geography:
+    'أسلوب تدريس الجغرافيا: اربط المفاهيم الجغرافية بالخريطة والواقع المعاصر، ووضّح العوامل المؤثرة والنتائج المترتبة، واعطِ الطالب مفاتيح لفظية للتمييز بين الاختيارات المتقاربة.',
+  social:
+    'أسلوب تدريس الدراسات الاجتماعية: احكِ الأحداث التاريخية بأسلوب قصصي مشوّق واربط الجغرافيا بالخريطة والموقع، مع تلخيص «بم تفسر» و«ما النتائج المترتبة» في نقاط واضحة.',
+  philosophy:
+    'أسلوب تدريس الفلسفة والمنطق: قرّب الفكرة الفلسفية بموقف حياتي يومي واضح، واعرض مفاتيح التفريق بين المذاهب أو الفلاسفة والحدود المنطقية لحل أسئلة المواقف في النظام الجديد.',
+  psychology:
+    'أسلوب تدريس علم النفس والاجتماع: اربط كل نظرية أو ظاهرة بمثال واقعي يعيشه الطالب، ووضّح الفروق الدقيقة بين المفاهيم المتقاربة بمفاتيح لفظية مباشرة.',
+  ict:
+    'أسلوب تدريس تكنولوجيا المعلومات: اشرح المفهوم التقني بمثال يومي من الموبايل والإنترنت، وركّز على الاستخدام العملي الآمن والخطوات المرتبة.',
+};
+
+function getSubjectPlaybook(subjectId = '') {
+  const key = String(subjectId || '').trim().toLowerCase();
+  return SUBJECT_PLAYBOOKS[key] || SUBJECT_PLAYBOOKS.science;
+}
 
 function checkTutorRate(ip) {
   const now = Date.now();
@@ -80,8 +120,14 @@ async function fetchCachedLessonFromSupabase(lessonKey) {
     clearTimeout(timer);
     if (!res.ok) return null;
     const rows = await res.json();
-    if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].segments) && rows[0].segments.length >= 3) {
-      return rows[0];
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (
+      row &&
+      Number(row.version || 1) >= LESSON_SCHEMA_VERSION &&
+      Array.isArray(row.segments) &&
+      row.segments.length >= 3
+    ) {
+      return row;
     }
   } catch {
     // Non-blocking fallback
@@ -115,7 +161,7 @@ async function saveCanonicalLessonToSupabase({
         unit_title: String(unitTitle || '').slice(0, 120),
         lesson_title: String(lessonTitle || '').slice(0, 120),
         version: LESSON_SCHEMA_VERSION,
-        engine: String(engine || 'gemini-master').slice(0, 60),
+        engine: String(engine || 'gemini-master-v2').slice(0, 60),
         segments,
         updated_at: new Date().toISOString(),
       }),
@@ -128,26 +174,45 @@ async function saveCanonicalLessonToSupabase({
   }
 }
 
+const VALID_BLOCK_TYPES = new Set(['hook', 'concept', 'formula', 'example', 'trap', 'summary']);
+
 function sanitizeSegments(raw) {
   if (!Array.isArray(raw)) return null;
+  const defaultTypes = ['hook', 'concept', 'formula', 'example', 'trap'];
   const cleaned = raw
     .slice(0, 6)
     .map((seg, i) => {
       const title = String(seg?.title || `فقرة ${i + 1}`).trim().slice(0, 120);
       const boardTitle = String(seg?.boardTitle || title).trim().slice(0, 120);
+      const rawType = String(seg?.blockType || defaultTypes[i] || 'concept').trim().toLowerCase();
+      const blockType = VALID_BLOCK_TYPES.has(rawType) ? rawType : defaultTypes[i] || 'concept';
       const boardPoints = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
         .map((p) => String(p || '').trim())
         .filter(Boolean)
         .slice(0, 6);
       const speechText = cleanSpeechText(seg?.speechText || '');
+      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 180) : '';
+      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 180) : '';
       if (!speechText || boardPoints.length === 0) return null;
-      return { title, boardTitle, boardPoints, speechText };
+      const out = { title, blockType, boardTitle, boardPoints, speechText };
+      if (trapWrong && trapRight) {
+        out.trapWrong = trapWrong;
+        out.trapRight = trapRight;
+      }
+      return out;
     })
     .filter(Boolean);
   return cleaned.length >= 3 ? cleaned : null;
 }
 
-async function generateMasterLessonWithGemini({ gradeName, subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
+async function generateMasterLessonWithGemini({
+  gradeName,
+  subjectId,
+  subjectName,
+  unitTitle,
+  lessonTitle,
+  lessonFacts = [],
+}) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { segments: null, status: 'no_key' };
 
@@ -155,25 +220,28 @@ async function generateMasterLessonWithGemini({ gradeName, subjectName, unitTitl
     .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
     .join('\n');
 
+  const playbook = getSubjectPlaybook(subjectId);
+
   const prompt = [
-    `أنت أستاذ مصري مشهور ومحبوب جدًا في التدريس (مثل أسلوب كبار مدرسي الثانوية والإعدادية في مصر: شرح وافي، عميق، مبسّط، منظّم على السبورة، بروح مرحة وحماسية تشجّع الطالب وتركّز على تريكات الامتحان).`,
+    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير حاصل على دكتوراه في المناهج وأساليب التدريس، ومحبوب جدًا من الطلاب لأسلوبه الشيق والمبسّط والعميق.`,
     `المطلوب: إعداد حصة شرح كاملة وموحّدة وثابتة لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
+    playbook,
     factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
     '',
-    'أعد الرد بصيغة JSON فقط بدون أي كلام خارج الـ JSON، على الشكل التالي بالضبط:',
-    '{"segments":[{"title":"...","boardTitle":"...","boardPoints":["...","...","..."],"speechText":"..."}]}',
+    'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
+    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","boardTitle":"...","boardPoints":["...","...","..."],"speechText":"...","trapWrong":"(اختياري للفقرة 5)","trapRight":"(اختياري للفقرة 5)"}]}',
     '',
-    'الشروط الصارمة:',
-    '1. يجب أن يحتوي مصفوفة segments على 5 فقرات متكاملة تغطي الدرس بالكامل من البداية للنهاية:',
-    '   - الفقرة 1: التمهيد وخريطة الدرس (ليه الدرس ده مهم وإزاي نفهمه بسهولة).',
-    '   - الفقرة 2: الشرح التفصيلي والمفاهيم الأساسية (قلب الدرس بالتفصيل).',
-    '   - الفقرة 3: القوانين أو القواعد والتفاصيل الدقيقة والمقارنات المهمة.',
-    '   - الفقرة 4: أمثلة محلولة خطوة بخطوة على السبورة (مثالان واضحان بالحل الكامل).',
-    '   - الفقرة 5: تريكات الامتحان وأشهر الأخطاء + الزيتونة (ملخص ذهبي للدرس).',
-    '2. في كل فقرة:',
-    '   - boardPoints: من 3 إلى 5 نقاط قوية ومرتبة تُكتب على السبورة (قوانين، قواعد، خطوات حل، تريكات).',
-    '   - speechText: شرح صوتي كامل وطبيعي بالعامية المصرية المهذبة الواضحة (من 75 إلى 110 كلمة لكل فقرة) كأنك واقف أمام الطالب تشرح له على السبورة، وبدون أي رموز مثل * أو # أو نقاط مرقمة معقدة لتكون القراءة الصوتية سلسة 100%.',
-    '3. التزم بالدقة العلمية 100% وفق المنهج المصري ولا تذكر أسماء أشخاص حقيقيين.',
+    'خطة الحصة التربوية الإلزامية (5 فقرات بالضبط — لا تفصل الشرح عن المثال!):',
+    '1. الفقرة 1 (blockType: "hook"): الخطّاف وخريطة الدرس — ابدأ بسؤال أو موقف حياتي شيّق يشد انتباه الطالب، وطمّنه بخريطة من 3 أفكار تلخّص الدرس كله.',
+    '2. الفقرة 2 (blockType: "concept"): الفكرة الأولى + تشبيه مصري مبسّط + مثال محلول فورًا على السبورة لترسيخ الفهم.',
+    '3. الفقرة 3 (blockType: "formula"): القوانين أو القواعد الدقيقة والتفاصيل/المقارنات المهمة + مثال تطبيقي مباشر عليها.',
+    '4. الفقرة 4 (blockType: "example"): سؤال مستوى امتحان (نظام جديد) محلول خطوة بخطوة بطريقة «إزاي دماغك تفكّر بصوت عالٍ» (المعطيات -> الفكرة -> الحل -> الناتج).',
+    '5. الفقرة 5 (blockType: "trap"): ركن أفخاخ وتريكات الامتحان + الزيتونة الذهبية في 3 نقاط — مع تعبئة الحقلين trapWrong (الغلط الشائع) و trapRight (الصح).',
+    '',
+    'شروط صارمة:',
+    '- boardPoints: من 3 إلى 5 نقاط قوية ومرتبة تُكتب سطرًا بسطر على السبورة.',
+    '- speechText: شرح صوتي كامل وطبيعي بالعامية المصرية المهذبة الواضحة (من 80 إلى 115 كلمة لكل فقرة) كأنك تشرح أمام الطالب على السبورة، بدون أي رموز ماركداون (* أو # أو _) لتكون القراءة الصوتية سلسة 100%.',
+    '- التزم بالدقة العلمية 100% وفق المنهج المصري، وممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -194,7 +262,7 @@ async function generateMasterLessonWithGemini({ gradeName, subjectName, unitTitl
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 2800,
+              maxOutputTokens: 3000,
               responseMimeType: 'application/json',
             },
           }),
@@ -233,69 +301,79 @@ async function generateMasterLessonWithGemini({ gradeName, subjectName, unitTitl
 function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
   const facts = Array.isArray(lessonFacts) ? lessonFacts.slice(0, 5) : [];
   const seg1 = {
-    title: `1. التمهيد وخريطة الدرس: ${lessonTitle}`,
+    title: `1. الخطّاف وخريطة الدرس: ${lessonTitle}`,
+    blockType: 'hook',
     boardTitle: `خريطة درس: ${lessonTitle}`,
     boardPoints: [
-      `المادة: ${subjectName}`,
-      unitTitle ? `الوحدة: ${unitTitle}` : 'المنهج المصري الرسمي',
-      'هدف الحصة: فهم كامل للدرس + أمثلة محلولة + تريكات الامتحان',
+      `المادة: ${subjectName}${unitTitle ? ` • ${unitTitle}` : ''}`,
+      'الدرس كله 3 أفكار رئيسية فقط لو فهمتهم ضمنت درجته بالكامل.',
+      'سنمشي بنظام: فكرة ← مثال محلول فورًا ← تريكات الامتحان.',
     ],
-    speechText: `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. النهاردة هنمسك درس ${lessonTitle} من أوله لآخره ونفهمه ببساطة ومن غير حفظ أعمى. ركّز معايا على السبورة عشان هنمشي خطوة بخطوة لحد ما تضمن الدرجة النهائية.`,
+    speechText: `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. درس ${lessonTitle} شكله كبير في الكتاب، بس في الحقيقة هو تلات أفكار سهلة جدًا لو مسكتهم هتضمن درجته بالكامل. ركّز معايا على السبورة عشان هنشرح كل فكرة ونحل عليها مثال فورًا.`,
   };
 
   const seg2 = {
-    title: '2. الشرح التفصيلي والمفهوم الأساسي',
-    boardTitle: 'قلب الدرس والفكرة الأساسية',
+    title: '2. الفكرة الأساسية + مثالها الفوري',
+    blockType: 'concept',
+    boardTitle: 'قلب الدرس والتطبيق المباشر',
     boardPoints: facts.length
-      ? facts.slice(0, 2).map((f) => f.hint || f.question)
+      ? [
+          facts[0]?.hint || facts[0]?.question,
+          facts[0]?.answer ? `تطبيق مباشر: الإجابة الصحيحة هي «${facts[0].answer}»` : 'اربط القاعدة بالمثال العملي فورًا.',
+        ]
       : [
           `اربط عنوان «${lessonTitle}» بالقاعدة الأساسية والمثال المباشر.`,
           'حدّد المعطيات المطلوبة بدقة قبل البدء في الحل.',
         ],
     speechText: facts[0]?.hint
-      ? `ندخل في قلب الدرس يا بطل. أهم قاعدة لازم تثبّتها في دماغك كويس هي: ${facts[0].hint}. دي الركيزة الأساسية اللي بيتبني عليها معظم أفكار وأسئلة الامتحان في درس ${lessonTitle}.`
-      : `ندخل في قلب الدرس يا بطل. في درس ${lessonTitle} بنربط المفهوم الأساسي بالتطبيق العملي المباشر، ولازم تفهم السبب ورا كل خطوة عشان متتلخبطش في أي سؤال.`,
+      ? `ندخل في أول وأهم فكرة في الدرس يا بطل: ${facts[0].hint}. وعشان الفكرة تثبت فورًا، خد المثال المباشر ده على السبورة وهتلاقي التطبيق سهل وواضح جدًا.`
+      : `ندخل في أول فكرة في درس ${lessonTitle}. دايمًا اربط المفهوم الأساسي بمثال من الواقع عشان تفهم السبب ورا كل خطوة من غير حفظ.`,
   };
 
   const seg3 = {
-    title: '3. القواعد والتفاصيل الدقيقة',
-    boardTitle: 'تفاصيل وقوانين لازم تاخد بالك منها',
+    title: '3. القوانين والقواعد الدقيقة',
+    blockType: 'formula',
+    boardTitle: 'القواعد والتفاصيل اللي بتفرق في الامتحان',
     boardPoints: facts[1]?.hint
-      ? [facts[1].hint, facts[2]?.hint || 'فرّق بين الحالات العامة والحالات الخاصة في السؤال.']
-      : ['فرّق بين المفهوم العام والحالات الخاصة.', 'راجع الوحدات أو الإعراب أو الصيغة بدقة.'],
+      ? [facts[1].hint, facts[2]?.hint || 'فرّق بدقة بين الحالة العامة والحالات الخاصة في السؤال.']
+      : ['فرّق بين القاعدة العامة والحالات الخاصة.', 'راجع الوحدات أو علامات الإعراب أو الصيغة بدقة.'],
     speechText: facts[1]?.hint
-      ? `تاني تفصيلة مهمة جدًا وكتير من الطلبة بتغفل عنها: ${facts[1].hint}. خد بالك منها كويس لأنها بتفرق بين الطالب الشاطر والطالب المتفوق.`
-      : `خلي بالك دايمًا من التفاصيل الصغيرة والوحدات أو علامات الإعراب، لأن أغلب أسئلة الاختيار من متعدد بتلعب على النقطة دي بالذات.`,
+      ? `ننقل للتفصيلة الدقيقة اللي بتفرّق بين الطالب الشاطر والطالب المتفوق: ${facts[1].hint}. ركّز في النقطة دي كويس عشان بتتكرر كتير في أسئلة النظام الجديد.`
+      : `خلي بالك دايمًا من التفاصيل الدقيقة والوحدات أو علامات الإعراب، لأن أغلب أسئلة الاختيار من متعدد بتقيس انتباهك للنقطة دي.`,
   };
 
   const seg4 = {
-    title: '4. مثال تطبيقي محلول خطوة بخطوة',
-    boardTitle: 'إزاي نحل سؤال امتحان على السبورة',
+    title: '4. سؤال امتحان — إزاي تفكّر بصوت عالٍ',
+    blockType: 'example',
+    boardTitle: 'خطوات الحل النموذجي على السبورة',
     boardPoints: facts[0]
       ? [
           `السؤال: ${facts[0].question}`,
-          `الإجابة الصحيحة: ${facts[0].answer || 'وفق القاعدة الأساسية'}`,
-          `طريقة الحل: ${facts[0].hint || 'طبّق القاعدة خطوة بخطوة'}`,
+          `خطوة التفكير: ${facts[0].hint || 'حدّد الكلمة المفتاحية وطبّق القاعدة الأساسية'}`,
+          `الناتج الصحيح: ${facts[0].answer || 'الاختيار المطابق للقاعدة'}`,
         ]
       : [
-          'الخطوة 1: اقرأ رأس السؤال وحدّد الكلمة المفتاحية.',
-          'الخطوة 2: استبعد اختيارين بعيدين فورًا.',
-          'الخطوة 3: طبّق القاعدة وتأكد من الإجابة النهائية.',
+          'خطوة 1: اقرأ رأس السؤال وحدّد الكلمة المفتاحية.',
+          'خطوة 2: استبعد اختيارين بعيدين فورًا.',
+          'خطوة 3: طبّق القاعدة وتأكد من الناتج النهائي.',
         ],
     speechText: facts[0]
-      ? `يلا نطبّق عملي على السبورة! لو جالك سؤال بيقول: ${facts[0].question}. نفكّر إزاي؟ ${facts[0].hint || 'نرجع للقاعدة الأساسية'}. وبالتالي الإجابة الصح على طول هي ${facts[0].answer || 'الاختيار المطابق للقاعدة'}.`
-      : `لما تحل أي سؤال على درس ${lessonTitle}، ابدأ بتحديد الكلمة المفتاحية في السؤال، وبعدين استبعد الاختيارات غير المنطقية، وطبق القاعدة اللي شرحناها هتلاقي الإجابة واضحة قدامك.`,
+      ? `يلا نفكّر مع بعض بصوت عالٍ في سؤال امتحان: ${facts[0].question}. أول خطوة بنبص على الفكرة الأساسية: ${facts[0].hint || 'نرجع للقاعدة'}. ومن هنا تطلع الإجابة الصح بثقة وهي ${facts[0].answer || 'الاختيار المطابق للقاعدة'}.`
+      : `لما يجيلك سؤال نظام جديد على درس ${lessonTitle}، ابدأ بتحديد الكلمة المفتاحية، استبعد الاختيارات غير المنطقية، وطبق القاعدة اللي على السبورة هتلاقي الإجابة واضحة قدامك.`,
   };
 
   const seg5 = {
-    title: '5. تريكات الامتحان والزيتونة',
+    title: '5. فخاخ الامتحان والزيتونة الذهبية',
+    blockType: 'trap',
     boardTitle: 'الزيتونة — ملخص الدرس في دقيقة',
     boardPoints: [
       facts[0]?.hint || `راجع المفهوم الأساسي لدرس ${lessonTitle}.`,
       facts[1]?.hint || 'اقرأ الاختيارات الأربعة كاملة قبل التثبيت.',
-      'تدرّب الآن على أسئلة التبويب التالت لتثبيت الفهم 100%.',
+      'الخطوة التالية: اختبر نفسك في تبويب «حل مع المدرّس» الآن.',
     ],
-    speechText: `وبكده نكون لمّينا زيتونة درس ${lessonTitle} بالكامل! اقرأ السؤال للآخر، وخد بالك من التريكات اللي على السبورة، ودلوقتي يلا ندخل على تبويب حل مع المدرّس عشان نثبّت الشرح عملي.`,
+    trapWrong: 'التسرّع في اختيار أول إجابة تبدو مألوفة دون قراءة بقية الاختيارات أو التحويلات.',
+    trapRight: 'تحديد الكلمة المفتاحية والوحدة أو الشرط في رأس السؤال ثم مقارنة أقرب اختيارين.',
+    speechText: `وبكده نكون لمّينا زيتونة درس ${lessonTitle} بالكامل! خد بالك من الفخ المكتوب قدامك على السبورة عشان ما تقعش فيه أبدًا، ودلوقتي يلا ندخل على تبويب حل مع المدرّس ونقفل الأسئلة سوا.`,
   };
 
   return [seg1, seg2, seg3, seg4, seg5];
@@ -360,7 +438,7 @@ function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }
   };
 }
 
-async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, history = [], lessonFacts = [] }) {
+async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle, message, history = [], lessonFacts = [] }) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { text: null, status: 'no_key' };
 
@@ -369,11 +447,12 @@ async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, h
     .join('\n');
 
   const systemPrompt = [
-    `أنت "معلّم شنطة التفوق الذكي"، مدرّس مصري صبور وودود وشاطر جدًا لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
+    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير وودود لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
+    getSubjectPlaybook(subjectId),
     'القواعد الصارمة:',
     '- اشرح بالعربية المصرية المبسطة الواضحة في 3 إلى 5 جمل مركزة ومفيدة مناسبة للقراءة الصوتية بدون رموز ماركداون (* أو #).',
-    '- التزم فقط بالمنهج المصري ولا تخرج عن الموضوع الدراسي.',
+    '- التزم فقط بالمنهج المصري ولا تذكر أسماء أي مدرسين حقيقيين أو قنوات خارجية.',
     '- إذا سأل الطالب عن مسألة أو اختيار، وجّهه بخطوات التفكير مع الشرح الواضح ومثال قصير.',
     factsText ? `مرجع أسئلة الدرس:\n${factsText}` : '',
   ]
@@ -469,24 +548,32 @@ async function handler(req, res) {
       // L1: Fast In-Memory Cache (instant, 0 DB/AI calls)
       if (LESSON_MEM_CACHE.has(lessonKey)) {
         const hit = LESSON_MEM_CACHE.get(lessonKey);
-        return res.status(200).json({
-          ok: true,
-          canonical: true,
-          cached: 'memory',
-          lessonKey,
-          engine: hit.engine,
-          segments: hit.segments,
-        });
+        if (hit.version === LESSON_SCHEMA_VERSION) {
+          return res.status(200).json({
+            ok: true,
+            canonical: true,
+            version: LESSON_SCHEMA_VERSION,
+            cached: 'memory',
+            lessonKey,
+            engine: hit.engine,
+            segments: hit.segments,
+          });
+        }
       }
 
       // L2: Permanent Supabase Canonical Lesson Bank (100% identical for all students forever)
       const dbRow = await fetchCachedLessonFromSupabase(lessonKey);
       if (dbRow?.segments) {
-        const payload = { engine: dbRow.engine || 'supabase-canonical', segments: dbRow.segments };
+        const payload = {
+          version: LESSON_SCHEMA_VERSION,
+          engine: dbRow.engine || 'supabase-canonical-v2',
+          segments: dbRow.segments,
+        };
         setMemCache(lessonKey, payload);
         return res.status(200).json({
           ok: true,
           canonical: true,
+          version: LESSON_SCHEMA_VERSION,
           cached: 'supabase',
           lessonKey,
           engine: payload.engine,
@@ -494,9 +581,10 @@ async function handler(req, res) {
         });
       }
 
-      // First-time generation: Generate ONCE with Master-Teacher Gemini Prompt -> persist permanently
+      // First-time generation: Generate ONCE with Pedagogical Master Engine v2 -> persist permanently
       const generated = await generateMasterLessonWithGemini({
         gradeName,
+        subjectId,
         subjectName,
         unitTitle,
         lessonTitle,
@@ -504,8 +592,8 @@ async function handler(req, res) {
       });
 
       if (generated?.segments) {
-        const engineTag = `${generated.model}-master`;
-        setMemCache(lessonKey, { engine: engineTag, segments: generated.segments });
+        const engineTag = `${generated.model}-master-v2`;
+        setMemCache(lessonKey, { version: LESSON_SCHEMA_VERSION, engine: engineTag, segments: generated.segments });
         await saveCanonicalLessonToSupabase({
           lessonKey,
           gradeId: gradeId || gradeName,
@@ -518,6 +606,7 @@ async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           canonical: true,
+          version: LESSON_SCHEMA_VERSION,
           cached: 'generated_and_saved',
           lessonKey,
           engine: engineTag,
@@ -530,6 +619,7 @@ async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         canonical: false,
+        version: LESSON_SCHEMA_VERSION,
         cached: 'pilot',
         lessonKey,
         engine: 'curriculum-pilot',
@@ -554,6 +644,7 @@ async function handler(req, res) {
 
     const aiRes = await callGeminiTutor({
       gradeName,
+      subjectId,
       subjectName,
       lessonTitle,
       message,
@@ -587,3 +678,4 @@ module.exports = handler;
 module.exports.buildPilotSegments = buildPilotSegments;
 module.exports.buildPilotReply = buildPilotReply;
 module.exports.buildLessonKey = buildLessonKey;
+module.exports.getSubjectPlaybook = getSubjectPlaybook;

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Buffer } = require('buffer');
-const { buildPilotSegments, buildPilotReply, buildLessonKey } = require('../api/tutor');
+const { buildPilotSegments, buildPilotReply, buildLessonKey, getSubjectPlaybook } = require('../api/tutor');
 const { pcm16ToWav } = require('../api/tts');
 
 test('TTS pcm16ToWav produces a valid RIFF/WAVE header', () => {
@@ -33,6 +33,26 @@ test('Canonical buildLessonKey normalizes grade, subject, and lesson title ident
   const k2 = buildLessonKey({ gradeId: '3SEC', subjectId: 'PHYSICS', lessonTitle: 'قانون أوم' });
   assert.equal(k1, k2);
   assert.equal(k1, '3sec::physics::قانون أوم');
+});
+
+test('Subject playbooks are distinct per subject and contain zero third-party teacher names', () => {
+  const phys = getSubjectPlaybook('physics');
+  const arab = getSubjectPlaybook('arabic');
+  const hist = getSubjectPlaybook('history');
+  assert.notEqual(phys, arab);
+  assert.notEqual(arab, hist);
+  const combined = `${phys} ${arab} ${hist}`;
+  assert.ok(!/(?:صلاح|صقر|الفاروق|المعبود|الجوهري|البحيري|زهران|الباشا|شحتو)/.test(combined));
+
+  const segs = buildPilotSegments({
+    subjectName: 'الفيزياء',
+    unitTitle: 'التيار الكهربي',
+    lessonTitle: 'قانون أوم',
+    lessonFacts: [{ question: 'س', answer: 'ج', hint: 'ش' }],
+  });
+  assert.equal(segs[0].blockType, 'hook');
+  assert.equal(segs[4].blockType, 'trap');
+  assert.ok(segs[4].trapWrong && segs[4].trapRight);
 });
 
 test('Tutor pilot blocks off-topic questions and answers curriculum questions', () => {
