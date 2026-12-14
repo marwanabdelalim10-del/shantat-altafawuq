@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Buffer } = require('buffer');
-const { buildPilotSegments, buildPilotReply } = require('../api/tutor');
+const { buildPilotSegments, buildPilotReply, buildLessonKey } = require('../api/tutor');
 const { pcm16ToWav } = require('../api/tts');
 
 test('TTS pcm16ToWav produces a valid RIFF/WAVE header', () => {
@@ -11,7 +11,7 @@ test('TTS pcm16ToWav produces a valid RIFF/WAVE header', () => {
   assert.equal(wav.length, 48);
 });
 
-test('Tutor pilot generates 3 structured lesson segments with chalkboard + speechText', () => {
+test('Tutor generates 5 structured master-lesson segments with chalkboard + speechText', () => {
   const segs = buildPilotSegments({
     subjectName: 'الفيزياء',
     unitTitle: 'التيار الكهربي',
@@ -21,11 +21,18 @@ test('Tutor pilot generates 3 structured lesson segments with chalkboard + speec
       { question: 'متى تزداد المقاومة؟', answer: 'بزيادة الطول', hint: 'تتناسب طردياً مع الطول.' },
     ],
   });
-  assert.equal(segs.length, 3);
+  assert.equal(segs.length, 5);
   for (const s of segs) {
     assert.ok(s.title && s.boardTitle && Array.isArray(s.boardPoints) && s.boardPoints.length > 0);
     assert.ok(typeof s.speechText === 'string' && s.speechText.length > 20);
   }
+});
+
+test('Canonical buildLessonKey normalizes grade, subject, and lesson title identically for all students', () => {
+  const k1 = buildLessonKey({ gradeId: '3sec', subjectId: 'physics', lessonTitle: '  قانون   أوم ' });
+  const k2 = buildLessonKey({ gradeId: '3SEC', subjectId: 'PHYSICS', lessonTitle: 'قانون أوم' });
+  assert.equal(k1, k2);
+  assert.equal(k1, '3sec::physics::قانون أوم');
 });
 
 test('Tutor pilot blocks off-topic questions and answers curriculum questions', () => {

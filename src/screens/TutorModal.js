@@ -40,6 +40,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
   const [loadingIntro, setLoadingIntro] = useState(false);
+  const [lessonCanonical, setLessonCanonical] = useState(false);
 
   const [chatInput, setChatInput] = useState('');
   const [chatHistory, setChatHistory] = useState([]);
@@ -127,6 +128,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: 'lesson_intro',
+        gradeId: gradeObj.id,
+        subjectId: subjObj.id,
         gradeName: gradeObj.name,
         subjectName: subjObj.name,
         unitTitle,
@@ -139,6 +142,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         if (!active) return;
         const segs = Array.isArray(data?.segments) && data.segments.length ? data.segments : [];
         setSegments(segs);
+        setLessonCanonical(Boolean(data?.canonical));
         setSegIdx(0);
         setPracticeIdx(0);
         setPracticeSelected(null);
@@ -197,6 +201,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'chat',
+          gradeId: gradeObj.id,
+          subjectId: subjObj.id,
           gradeName: gradeObj.name,
           subjectName: subjObj.name,
           unitTitle,
@@ -417,13 +423,58 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 </View>
               ) : currentSegment ? (
                 <>
-                  <View style={styles.segHeader}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
-                      فقرة {segIdx + 1} من {segments.length}
-                    </Text>
-                    <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
-                      {currentSegment.title}
-                    </Text>
+                  {/* Canonical Master Lesson Badge + Chapter Stepper */}
+                  <View style={styles.stepperWrap}>
+                    <View style={styles.segHeader}>
+                      <View style={[styles.canonicalBadge, { backgroundColor: lessonCanonical ? theme.successSoft : theme.primarySoft, borderColor: lessonCanonical ? theme.emerald : theme.primaryBright }]}>
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: lessonCanonical ? theme.emerald : theme.primary }}>
+                          {lessonCanonical ? 'شرح كامل وموحّد للدرس ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
+                        </Text>
+                      </View>
+                      <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, textAlign: 'right', flex: 1 }}>
+                        {currentSegment.title}
+                      </Text>
+                    </View>
+
+                    {segments.length > 1 && (
+                      <View style={styles.chapterBar}>
+                        {segments.map((s, idx) => {
+                          const isCurr = idx === segIdx;
+                          const isDone = idx < segIdx;
+                          return (
+                            <TouchableOpacity
+                              key={idx}
+                              onPress={() => handleSelectSegment(idx)}
+                              style={[
+                                styles.chapterDot,
+                                {
+                                  backgroundColor: isCurr
+                                    ? theme.brand || '#C2410C'
+                                    : isDone
+                                      ? '#10B981'
+                                      : theme.cardSoft,
+                                  borderColor: isCurr
+                                    ? '#FB923C'
+                                    : isDone
+                                      ? '#10B981'
+                                      : theme.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: '900',
+                                  color: isCurr || isDone ? '#FFFFFF' : theme.muted,
+                                }}
+                              >
+                                {idx + 1}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    )}
                   </View>
 
                   {/* Chalkboard */}
@@ -448,12 +499,21 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
                   {/* Navigation Buttons */}
                   <View style={styles.segActions}>
+                    {segIdx > 0 && (
+                      <TouchableOpacity
+                        style={[styles.secondaryBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                        onPress={() => handleSelectSegment(segIdx - 1)}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>السابق</Text>
+                      </TouchableOpacity>
+                    )}
+
                     {segIdx + 1 < segments.length ? (
                       <TouchableOpacity
                         style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.brand || '#C2410C' }]}
                         onPress={() => handleSelectSegment(segIdx + 1)}
                       >
-                        <Text style={styles.primaryBtnText}>فهمت — الفقرة التالية</Text>
+                        <Text style={styles.primaryBtnText}>فهمت — الفقرة التالية ({segIdx + 2}/{segments.length})</Text>
                         <AppIcon name="arrowLeft" size={16} color="#FFFFFF" />
                       </TouchableOpacity>
                     ) : (
@@ -702,7 +762,27 @@ const styles = StyleSheet.create({
   },
   card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
   secTitle: { fontSize: 15, fontWeight: '900', textAlign: 'right' },
-  segHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  segHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  stepperWrap: { gap: 8 },
+  canonicalBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  chapterBar: {
+    flexDirection: 'row-reverse',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  chapterDot: {
+    flex: 1,
+    height: 30,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   chalkboard: {
     backgroundColor: '#064E3B',
     borderColor: '#10B981',

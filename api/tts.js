@@ -11,7 +11,7 @@ const { Buffer } = require('buffer');
 
 const AUDIO_CACHE = globalThis.__SHANTAT_TTS_CACHE__ || new Map();
 globalThis.__SHANTAT_TTS_CACHE__ = AUDIO_CACHE;
-const MAX_CACHE_ENTRIES = 40;
+const MAX_CACHE_ENTRIES = 100;
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX = 40;
@@ -107,7 +107,7 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16000);
+      const timer = setTimeout(() => controller.abort(), 22000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -216,7 +216,11 @@ async function handler(req, res) {
     }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const text = String(body.text || '').trim().slice(0, 600);
+    const text = String(body.text || '')
+      .replace(/[*#_`~]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1200);
     const voice = body.voice === 'salma' ? 'salma' : 'shakir';
     const rate = Math.max(0.75, Math.min(1.5, Number(body.rate) || 1));
 
@@ -224,7 +228,7 @@ async function handler(req, res) {
 
     const cacheKey = crypto.createHash('sha1').update(`${voice}|${rate}|${text}`).digest('hex');
     if (AUDIO_CACHE.has(cacheKey)) {
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
       return res.status(200).json({ ok: true, cached: true, ...AUDIO_CACHE.get(cacheKey) });
     }
 
@@ -249,7 +253,7 @@ async function handler(req, res) {
     }
     AUDIO_CACHE.set(cacheKey, result);
 
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
     return res.status(200).json({ ok: true, ...result });
   } catch {
     return res.status(200).json({ ok: false, fallback: 'browser' });
