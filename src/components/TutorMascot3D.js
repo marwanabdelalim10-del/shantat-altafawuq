@@ -34,6 +34,100 @@ function drawRounded3DBox(ctx, x, y, w, h, r, cTop, cMid, cBot) {
   ctx.fill();
 }
 
+// Expressive 3D Cartoon Gloved Hand with Palm, Thumb & Articulated Fingers
+function draw3DHandWithFingers(ctx, x, y, { side = 'left', pose = 'idle', angle = 0 } = {}) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const flip = side === 'left' ? -1 : 1;
+
+  // Wrist cuff
+  ctx.fillStyle = '#CBD5E1';
+  ctx.beginPath();
+  ctx.roundRect(-4.5, -2, 9, 4, 2);
+  ctx.fill();
+
+  // 3D Shaded Palm
+  draw3DSphere(ctx, 0, -5, 6.2, '#FFFFFF', '#F1F5F9', '#94A3B8');
+
+  ctx.lineCap = 'round';
+  if (pose === 'wave' || pose === 'open') {
+    // 4 spread fingers pointing UP + thumb to the inside
+    const fingers = [
+      { ox: -4.2, oy: -8, tx: -6.8, ty: -16.5, w: 3.1 },
+      { ox: -1.4, oy: -9.5, tx: -2.2, ty: -19, w: 3.2 },
+      { ox: 1.6, oy: -9.5, tx: 2.4, ty: -18.5, w: 3.2 },
+      { ox: 4.3, oy: -8, tx: 6.4, ty: -15.5, w: 2.9 },
+    ];
+    for (const f of fingers) {
+      // Subtle dark outline for depth
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = f.w + 1.2;
+      ctx.beginPath();
+      ctx.moveTo(f.ox * flip, f.oy);
+      ctx.lineTo(f.tx * flip, f.ty);
+      ctx.stroke();
+      // White 3D finger body
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = f.w;
+      ctx.beginPath();
+      ctx.moveTo(f.ox * flip, f.oy);
+      ctx.lineTo(f.tx * flip, f.ty);
+      ctx.stroke();
+    }
+    // Thumb
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 4.3;
+    ctx.beginPath();
+    ctx.moveTo(4.5 * flip, -4);
+    ctx.lineTo(9.5 * flip, -8.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(4.5 * flip, -4);
+    ctx.lineTo(9.5 * flip, -8.5);
+    ctx.stroke();
+  } else {
+    // Relaxed / Holding hand with curved fingers + thumb
+    const fingers = [
+      { ox: -3.6, oy: -8, tx: -5, ty: -14.2, w: 3 },
+      { ox: -0.9, oy: -9, tx: -1.1, ty: -15.6, w: 3.1 },
+      { ox: 1.9, oy: -8.8, tx: 2.5, ty: -15, w: 3 },
+      { ox: 4.2, oy: -7.2, tx: 5.5, ty: -12.6, w: 2.7 },
+    ];
+    for (const f of fingers) {
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = f.w + 1.1;
+      ctx.beginPath();
+      ctx.moveTo(f.ox * flip, f.oy);
+      ctx.lineTo(f.tx * flip, f.ty);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = f.w;
+      ctx.beginPath();
+      ctx.moveTo(f.ox * flip, f.oy);
+      ctx.lineTo(f.tx * flip, f.ty);
+      ctx.stroke();
+    }
+    // Thumb gripping inward
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(4.2 * flip, -3.5);
+    ctx.lineTo(8.5 * flip, -7);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3.1;
+    ctx.beginPath();
+    ctx.moveTo(4.2 * flip, -3.5);
+    ctx.lineTo(8.5 * flip, -7);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0, waveUntil: 0 });
@@ -141,25 +235,38 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
       ctx.quadraticCurveTo(44, 0, 30 + yaw * 0.2, 26);
       ctx.stroke();
 
-      // Left Articulated 3D Arm (gestures / waves!)
-      const leftArmAngle =
-        celebEnergy || isWaving
-          ? -1.15 + Math.sin(t * 10) * 0.32
-          : talkEnergy
-            ? -0.45 + Math.sin(t * 5.2) * 0.35
-            : 0.15 + Math.sin(t * 1.8) * 0.08;
+      // Left Articulated 3D Arm (waves UPWARD naturally with elbow bend & fingers!)
+      // Note: On Canvas (+x right, +y down), POSITIVE rotation raises the left (-x) arm UPWARD!
+      const isRaisedWave = celebEnergy || isWaving;
+      const leftArmAngle = isRaisedWave
+        ? 0.52 + Math.sin(t * 9.5) * 0.18
+        : talkEnergy
+          ? 0.35 + Math.sin(t * 4.8) * 0.2
+          : -0.08 + Math.sin(t * 1.8) * 0.06;
+      const leftWristWave = isRaisedWave ? Math.sin(t * 11) * 0.32 : talkEnergy ? Math.sin(t * 5) * 0.14 : 0;
+
       ctx.save();
       ctx.translate(-34 + yaw * 0.3, 4);
       ctx.rotate(leftArmAngle);
       ctx.strokeStyle = '#EA580C';
-      ctx.lineWidth = 9;
+      ctx.lineWidth = 8.5;
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(-16, 12);
+      if (isRaisedWave) {
+        // Bent elbow raised high & outward beside the head to wave cheerfully!
+        ctx.quadraticCurveTo(-15, 2, -19, -12);
+      } else {
+        ctx.quadraticCurveTo(-10, 4, -18, 2);
+      }
       ctx.stroke();
-      // White 3D cartoon glove hand
-      draw3DSphere(ctx, -19, 14, 7.5, '#FFFFFF', '#E2E8F0', '#94A3B8');
+      // 3D Hand with articulated 5 fingers
+      if (isRaisedWave) {
+        draw3DHandWithFingers(ctx, -19, -13, { side: 'left', pose: 'wave', angle: -leftArmAngle * 0.75 + leftWristWave });
+      } else {
+        draw3DHandWithFingers(ctx, -19, 2, { side: 'left', pose: talkEnergy ? 'open' : 'idle', angle: -0.55 + leftWristWave });
+      }
       ctx.restore();
 
       // Main 3D Backpack Torso & Head (warm orange #F97316 with specular 3D depth)
@@ -346,23 +453,24 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
       }
 
       // Right Articulated 3D Arm holding Subject-Specific Animated 3D Prop!
+      // On Canvas, NEGATIVE rotation raises the right (+x) arm UPWARD!
       const rightArmAngle =
         celebEnergy
-          ? 0.9 - Math.sin(t * 10) * 0.25
+          ? -0.65 + Math.sin(t * 9.5) * 0.2
           : talkEnergy
-            ? 0.2 + Math.sin(t * 4.2) * 0.18
-            : -0.05 + Math.cos(t * 1.8) * 0.08;
+            ? -0.18 + Math.sin(t * 4.2) * 0.14
+            : 0.05 + Math.cos(t * 1.8) * 0.06;
       ctx.save();
       ctx.translate(34 + yaw * 0.3, 4);
       ctx.rotate(rightArmAngle);
       ctx.strokeStyle = '#EA580C';
-      ctx.lineWidth = 9;
+      ctx.lineWidth = 8.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(15, 6);
+      ctx.quadraticCurveTo(10, 4, 17, 2);
       ctx.stroke();
-      draw3DSphere(ctx, 18, 6, 7.5, '#FFFFFF', '#E2E8F0', '#94A3B8');
+      draw3DHandWithFingers(ctx, 18, 2, { side: 'right', pose: 'hold', angle: 0.25 });
 
       // Animated 3D Prop in Hand
       if (outfit === 'science') {
