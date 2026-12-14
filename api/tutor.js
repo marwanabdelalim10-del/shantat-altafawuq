@@ -293,13 +293,13 @@ async function callGeminiJson(prompt) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { segments: null, status: 'no_key' };
 
-  const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
   const statuses = [];
 
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), 18000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -309,7 +309,7 @@ async function callGeminiJson(prompt) {
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 2000,
+              maxOutputTokens: 4096,
               responseMimeType: 'application/json',
             },
           }),
@@ -372,8 +372,10 @@ async function generateMasterLessonWithGemini({
     '4. الفقرة 4 (blockType:"example", difficultyTier:"advanced"): مستوى التميّز (المستويات العليا) — سؤال نظام جديد قوي محلول خطوة بخطوة بطريقة «إزاي دماغك تفكّر بصوت عالٍ» عشان الطالب يقفل الدرجة النهائية.',
     '5. الفقرة 5 (blockType:"trap", difficultyTier:"advanced"): أفخاخ الامتحان والزيتونة الذهبية في 60 ثانية — عبّئ trapWrong (الغلط الشائع) و trapRight (الصح) + 3 نقاط ذهبية للزيتونة.',
     '',
-    'معايير الجودة اللغوية والنفسية الصارمة:',
-    '- لغة عربية سليمة إملائيًا ودقيقة علميًا على السبورة (3 نقاط واضحة لكل فقرة)، وعامية مصرية مهذبة ومشجّعة جدًا في speechText (50 إلى 75 كلمة لكل فقرة، بدون أي رموز مثل * أو # أو _).',
+    'معايير الجودة اللغوية والنفسية والعلمية الصارمة:',
+    '- اشرح كأن الطالب يسمع الدرس لأول مرة في حياته: اذكر التعريف العلمي الدقيق، القانون والرموز والوحدات، وحل مثالًا حقيقيًا بالأرقام أو جملة إعراب كاملة خطوة بخطوة. ممنوع تمامًا الجمل الإنشائية العامة أو التلخيص المخل!',
+    '- boardPoints: من 4 إلى 5 نقاط علمية دسمة ومرتبة على السبورة (تعريف + قانون + وحدات + خطوات مسألة بالأرقام).',
+    '- speechText: شرح صوتي تفصيلي وواضح بالعامية المصرية المهذبة (95 إلى 135 كلمة لكل فقرة) بدون أي رموز مثل * أو # أو _ لتكون القراءة الصوتية سلسة 100%.',
     '- لهجة دافئة تخفض قلق الامتحان وتبني ثقة الطالب دون أي إحباط أو تقليل.',
     '- ممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
   ]
