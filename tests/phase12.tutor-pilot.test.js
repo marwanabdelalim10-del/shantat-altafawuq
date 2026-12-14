@@ -1,6 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { Buffer } = require('buffer');
 const { buildPilotSegments, buildPilotReply } = require('../api/tutor');
+const { pcm16ToWav } = require('../api/tts');
+
+test('TTS pcm16ToWav produces a valid RIFF/WAVE header', () => {
+  const wav = pcm16ToWav(Buffer.from([0, 0, 1, 0]), 24000, 1);
+  assert.equal(wav.slice(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(wav.slice(8, 12).toString('ascii'), 'WAVE');
+  assert.equal(wav.length, 48);
+});
 
 test('Tutor pilot generates 3 structured lesson segments with chalkboard + speechText', () => {
   const segs = buildPilotSegments({

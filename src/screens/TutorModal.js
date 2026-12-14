@@ -33,7 +33,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [stepTab, setStepTab] = useState('explain'); // 'explain' | 'chat' | 'practice'
   const [mascotState, setMascotState] = useState('idle'); // 'idle' | 'talking' | 'thinking' | 'celebrating'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voicePersona, setVoicePersona] = useState('shakir'); // 'shakir' | 'salma'
   const [speechRate, setSpeechRate] = useState(1);
+  const [voiceProvider, setVoiceProvider] = useState('');
 
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
@@ -107,7 +109,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       return;
     }
     speakTutorText(text, {
+      voice: voicePersona,
       rate: speechRate,
+      onProvider: (p) => setVoiceProvider(p),
       onStart: () => setMascotState('talking'),
       onEnd: () => setMascotState('idle'),
     });
@@ -227,7 +231,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (voiceEnabled) {
         speakTutorText(
           `عااش يا بطل! إجابة صحيحة. ${currentPracticeQ.hint || ''}`,
-          { rate: speechRate, onStart: () => setMascotState('celebrating'), onEnd: () => setMascotState('idle') }
+          {
+            voice: voicePersona,
+            rate: speechRate,
+            onProvider: (p) => setVoiceProvider(p),
+            onStart: () => setMascotState('celebrating'),
+            onEnd: () => setMascotState('idle'),
+          }
         );
       }
     } else if (voiceEnabled) {
@@ -348,6 +358,14 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 <View style={styles.controlsMiniRow}>
                   <TouchableOpacity
                     style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                    onPress={() => setVoicePersona((v) => (v === 'shakir' ? 'salma' : 'shakir'))}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
+                      {voicePersona === 'shakir' ? 'أ. شاكر (مصري)' : 'أ. سلمى (مصري)'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
                     onPress={cycleRate}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '900', color: theme.text }}>السرعة {speechRate}x</Text>
@@ -369,13 +387,23 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     }}
                   >
                     <Text style={{ fontSize: 12, fontWeight: '900', color: voiceEnabled ? theme.primary : theme.muted }}>
-                      {voiceEnabled ? 'الصوت مفعّل' : 'الصوت صامت'}
+                      {voiceEnabled ? 'الصوت مفعّل' : 'صامت'}
                     </Text>
                   </TouchableOpacity>
                 </View>
+
+                {voiceProvider === 'azure-ar-EG' || voiceProvider === 'gemini-tts' || voiceProvider === 'elevenlabs' ? (
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#10B981', textAlign: 'right' }}>
+                    صوت بشري مصري طبيعي مفعّل 🎙️
+                  </Text>
+                ) : voiceProvider === 'browser-local' ? (
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right' }}>
+                    ملاحظة: شغّال بصوت الجهاز مؤقتًا — لتفعيل الصوت البشري المصري 100% أضف مفتاح Azure أو Gemini في Vercel.
+                  </Text>
+                ) : null}
               </View>
 
-              <TutorMascot state={mascotState} theme={theme} size={0.95} />
+              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={0.98} />
             </View>
           </View>
 
