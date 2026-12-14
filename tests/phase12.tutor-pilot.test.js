@@ -1,7 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Buffer } = require('buffer');
-const { buildPilotSegments, buildPilotReply, buildLessonKey, getSubjectPlaybook } = require('../api/tutor');
+const tutorHandler = require('../api/tutor');
+const {
+  buildPilotSegments,
+  buildPilotUnitReview,
+  buildPilotReply,
+  buildLessonKey,
+  getSubjectPlaybook,
+} = tutorHandler;
 const { pcm16ToWav } = require('../api/tts');
 
 test('TTS pcm16ToWav produces a valid RIFF/WAVE header', () => {
@@ -53,6 +60,37 @@ test('Subject playbooks are distinct per subject and contain zero third-party te
   assert.equal(segs[0].blockType, 'hook');
   assert.equal(segs[4].blockType, 'trap');
   assert.ok(segs[4].trapWrong && segs[4].trapRight);
+  const tiers = new Set(segs.map((s) => s.difficultyTier));
+  assert.ok(tiers.has('basic') && tiers.has('medium') && tiers.has('advanced'));
+
+  const rev = buildPilotUnitReview({
+    subjectName: 'الفيزياء',
+    unitTitle: 'التيار الكهربي',
+    lessonTitle: 'قانون أوم',
+    lessonFacts: [{ question: 'س', answer: 'ج', hint: 'ش' }],
+  });
+  assert.equal(rev.length, 4);
+  assert.ok(rev[3].trapWrong && rev[3].trapRight);
+});
+
+test('Admin Content Studio endpoints fail-closed with 403 for unauthenticated requests', async () => {
+  let statusCode = 0;
+  let body = null;
+  const res = {
+    setHeader() {},
+    status(c) {
+      statusCode = c;
+      return this;
+    },
+    json(b) {
+      body = b;
+      return this;
+    },
+    end() {},
+  };
+  await tutorHandler({ method: 'POST', headers: {}, body: { mode: 'admin_list' } }, res);
+  assert.equal(statusCode, 403);
+  assert.equal(body?.ok, false);
 });
 
 test('Tutor pilot blocks off-topic questions and answers curriculum questions', () => {

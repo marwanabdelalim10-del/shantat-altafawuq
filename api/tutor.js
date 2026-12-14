@@ -1,13 +1,14 @@
-// AI Weekly Lesson Tutor API for Shantat Al-Tafawuq (Canonical Pedagogical Engine v2)
+// AI Weekly Lesson Tutor API for Shantat Al-Tafawuq (Canonical Pedagogical Engine v3)
 // - Privacy-first (Minors Law 151/2020): zero PII sent to AI; only grade, subject, lesson, and study question.
 // - 100% Original Shantat Al-Tafawuq Identity: zero references to external teachers, channels, or third-party brands.
-// - Canonical "Generate Once -> Serve Forever" Architecture:
-//     * Each (gradeId, subjectId, lessonTitle) has ONE canonical v2 pedagogical lesson
-//       stored permanently in Supabase `public.tutor_lessons` + L1 memory cache.
-//     * Pedagogical Flow (I Do -> We Do -> You Do + Micro-Chunking):
-//         1) Hook & Lesson Roadmap  2) Core Idea + Instant Worked Example
-//         3) Precision Rules/Formulas + Worked Example  4) New-System Exam Thinking Aloud
-//         5) Exam Traps (Wrong vs Right) + Golden Summary
+// - Canonical "Generate Once -> Serve Forever" Architecture in Supabase `public.tutor_lessons`:
+//     * Full Lesson Mode (`lesson_intro`): 5 pedagogical segments covering Basic -> Medium -> Advanced tiers,
+//       New-System Exam Keywords (`examKeywords`), worked examples, and Exam Traps (`trapWrong` -> `trapRight`).
+//     * Monthly / Unit Review Mode (`unit_review`): 4-part comprehensive unit revision cached permanently.
+//     * Admin Content Studio (`admin_list`, `admin_save`, `admin_delete`): HMAC-verified Owner-only curation.
+
+const crypto = require('crypto');
+const { Buffer } = require('buffer');
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX = 30;
@@ -16,15 +17,15 @@ globalThis.__SHANTAT_TUTOR_RL__ = tutorRateMap;
 
 const LESSON_MEM_CACHE = globalThis.__SHANTAT_LESSON_CACHE__ || new Map();
 globalThis.__SHANTAT_LESSON_CACHE__ = LESSON_MEM_CACHE;
-const MAX_MEM_LESSONS = 80;
-const LESSON_SCHEMA_VERSION = 2;
+const MAX_MEM_LESSONS = 100;
+const LESSON_SCHEMA_VERSION = 3;
 
 const OFF_TOPIC_RE = /(?:كلمة مرور|باسورد|رقم تليفون|موبايل|واتساب|فيسبوك|اختراق|هكر|سياسة|عنف|انتحار|أغنية|فيلم)/i;
 
 // Purely pedagogical, subject-specific teaching playbooks (100% original curriculum methodology)
 const SUBJECT_PLAYBOOKS = {
   arabic:
-    'أسلوب تدريس اللغة العربية: ركّز على مفاتيح الإعراب السريعة والبلاغة المبسّطة، اعرض جُملًا تطبيقية مشكّلة بوضوح على السبورة، وفرّق بين القواعد المتشابهة في مقارنة قصيرة مع تنبيه على الجُمل الخادعة في الامتحان.',
+    'أسلوب تدريس اللغة العربية: ركّز على مفاتيح الإعراب السريعة والبلاغة المبسّطة، اعرض جُملًا تطبيقية مضبوطة بالشكل على السبورة، وفرّق بين القواعد المتشابهة في مقارنة قصيرة مع تنبيه على الجُمل الخادعة في الامتحان.',
   physics:
     'أسلوب تدريس الفيزياء: ابدأ بتشبيه بسيط من الحياة اليومية، ثم اكتب القانون ووحدات القياس بدقة، واحرص في الأمثلة على خطوات ثابتة (المعطيات -> التحويل -> القانون -> التعويض -> الوحدة) مع الإشارة للعلاقات البيانية الطردية والعكسية.',
   chemistry:
@@ -70,7 +71,14 @@ function checkTutorRate(ip) {
   return entry.count <= RATE_MAX;
 }
 
-function buildLessonKey({ gradeId = '', subjectId = '', gradeName = '', subjectName = '', lessonTitle = '' }) {
+function buildLessonKey({
+  gradeId = '',
+  subjectId = '',
+  gradeName = '',
+  subjectName = '',
+  lessonTitle = '',
+  prefix = '',
+}) {
   const norm = (s) =>
     String(s || '')
       .trim()
@@ -80,7 +88,7 @@ function buildLessonKey({ gradeId = '', subjectId = '', gradeName = '', subjectN
   const g = norm(gradeId || gradeName || 'general');
   const s = norm(subjectId || subjectName || 'subject');
   const l = norm(lessonTitle || 'lesson');
-  return `${g}::${s}::${l}`;
+  return prefix ? `${prefix}::${g}::${s}::${l}` : `${g}::${s}::${l}`;
 }
 
 function cleanSpeechText(text = '') {
@@ -88,6 +96,34 @@ function cleanSpeechText(text = '') {
     .replace(/[*#_`~]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function verifyOwnerRequest(req) {
+  const secret = String(process.env.SESSION_SECRET || '').trim();
+  if (secret.length < 16) return null;
+  const auth = String(req?.headers?.authorization || '');
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || !data.id || data.adm !== true) return null;
+    if (Date.now() - (data.iat || 0) > 30 * 24 * 3600 * 1000) return null;
+    const owners = String(process.env.OWNER_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (owners.length && !owners.includes(String(data.id).trim().toLowerCase())) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 function getSupabaseHeaders(extra = {}) {
@@ -161,7 +197,7 @@ async function saveCanonicalLessonToSupabase({
         unit_title: String(unitTitle || '').slice(0, 120),
         lesson_title: String(lessonTitle || '').slice(0, 120),
         version: LESSON_SCHEMA_VERSION,
-        engine: String(engine || 'gemini-master-v2').slice(0, 60),
+        engine: String(engine || 'gemini-master-v3').slice(0, 60),
         segments,
         updated_at: new Date().toISOString(),
       }),
@@ -174,11 +210,47 @@ async function saveCanonicalLessonToSupabase({
   }
 }
 
+async function listLessonsFromSupabase(limit = 60) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key) return [];
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const url = `${baseUrl}/rest/v1/tutor_lessons?select=lesson_key,grade_id,subject_id,unit_title,lesson_title,version,engine,segments,updated_at&order=updated_at.desc&limit=${Math.min(100, Number(limit) || 60)}`;
+    const res = await fetch(url, { method: 'GET', headers: getSupabaseHeaders(), signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
+}
+
+async function deleteLessonFromSupabase(lessonKey) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key || !lessonKey) return false;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const url = `${baseUrl}/rest/v1/tutor_lessons?lesson_key=eq.${encodeURIComponent(lessonKey)}`;
+    const res = await fetch(url, { method: 'DELETE', headers: getSupabaseHeaders(), signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 const VALID_BLOCK_TYPES = new Set(['hook', 'concept', 'formula', 'example', 'trap', 'summary']);
+const VALID_TIERS = new Set(['basic', 'medium', 'advanced']);
 
 function sanitizeSegments(raw) {
   if (!Array.isArray(raw)) return null;
   const defaultTypes = ['hook', 'concept', 'formula', 'example', 'trap'];
+  const defaultTiers = ['basic', 'basic', 'medium', 'advanced', 'advanced'];
   const cleaned = raw
     .slice(0, 6)
     .map((seg, i) => {
@@ -186,18 +258,30 @@ function sanitizeSegments(raw) {
       const boardTitle = String(seg?.boardTitle || title).trim().slice(0, 120);
       const rawType = String(seg?.blockType || defaultTypes[i] || 'concept').trim().toLowerCase();
       const blockType = VALID_BLOCK_TYPES.has(rawType) ? rawType : defaultTypes[i] || 'concept';
+      const rawTier = String(seg?.difficultyTier || defaultTiers[i] || 'medium').trim().toLowerCase();
+      const difficultyTier = VALID_TIERS.has(rawTier) ? rawTier : defaultTiers[i] || 'medium';
       const boardPoints = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
         .map((p) => String(p || '').trim())
         .filter(Boolean)
         .slice(0, 6);
       const speechText = cleanSpeechText(seg?.speechText || '');
-      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 180) : '';
-      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 180) : '';
+      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 200) : '';
+      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 200) : '';
+      const examKeywords = (Array.isArray(seg?.examKeywords) ? seg.examKeywords : [])
+        .map((kw) => ({
+          clue: String(kw?.clue || '').trim().slice(0, 100),
+          action: String(kw?.action || '').trim().slice(0, 140),
+        }))
+        .filter((kw) => kw.clue && kw.action)
+        .slice(0, 3);
       if (!speechText || boardPoints.length === 0) return null;
-      const out = { title, blockType, boardTitle, boardPoints, speechText };
+      const out = { title, blockType, difficultyTier, boardTitle, boardPoints, speechText };
       if (trapWrong && trapRight) {
         out.trapWrong = trapWrong;
         out.trapRight = trapRight;
+      }
+      if (examKeywords.length > 0) {
+        out.examKeywords = examKeywords;
       }
       return out;
     })
@@ -205,46 +289,9 @@ function sanitizeSegments(raw) {
   return cleaned.length >= 3 ? cleaned : null;
 }
 
-async function generateMasterLessonWithGemini({
-  gradeName,
-  subjectId,
-  subjectName,
-  unitTitle,
-  lessonTitle,
-  lessonFacts = [],
-}) {
+async function callGeminiJson(prompt) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { segments: null, status: 'no_key' };
-
-  const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
-    .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
-    .join('\n');
-
-  const playbook = getSubjectPlaybook(subjectId);
-
-  const prompt = [
-    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير حاصل على دكتوراه في المناهج وأساليب التدريس، ومحبوب جدًا من الطلاب لأسلوبه الشيق والمبسّط والعميق.`,
-    `المطلوب: إعداد حصة شرح كاملة وموحّدة وثابتة لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
-    playbook,
-    factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
-    '',
-    'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
-    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","boardTitle":"...","boardPoints":["...","...","..."],"speechText":"...","trapWrong":"(اختياري للفقرة 5)","trapRight":"(اختياري للفقرة 5)"}]}',
-    '',
-    'خطة الحصة التربوية الإلزامية (5 فقرات بالضبط — لا تفصل الشرح عن المثال!):',
-    '1. الفقرة 1 (blockType: "hook"): الخطّاف وخريطة الدرس — ابدأ بسؤال أو موقف حياتي شيّق يشد انتباه الطالب، وطمّنه بخريطة من 3 أفكار تلخّص الدرس كله.',
-    '2. الفقرة 2 (blockType: "concept"): الفكرة الأولى + تشبيه مصري مبسّط + مثال محلول فورًا على السبورة لترسيخ الفهم.',
-    '3. الفقرة 3 (blockType: "formula"): القوانين أو القواعد الدقيقة والتفاصيل/المقارنات المهمة + مثال تطبيقي مباشر عليها.',
-    '4. الفقرة 4 (blockType: "example"): سؤال مستوى امتحان (نظام جديد) محلول خطوة بخطوة بطريقة «إزاي دماغك تفكّر بصوت عالٍ» (المعطيات -> الفكرة -> الحل -> الناتج).',
-    '5. الفقرة 5 (blockType: "trap"): ركن أفخاخ وتريكات الامتحان + الزيتونة الذهبية في 3 نقاط — مع تعبئة الحقلين trapWrong (الغلط الشائع) و trapRight (الصح).',
-    '',
-    'شروط صارمة:',
-    '- boardPoints: من 3 إلى 5 نقاط قوية ومرتبة تُكتب سطرًا بسطر على السبورة.',
-    '- speechText: شرح صوتي كامل وطبيعي بالعامية المصرية المهذبة الواضحة (من 80 إلى 115 كلمة لكل فقرة) كأنك تشرح أمام الطالب على السبورة، بدون أي رموز ماركداون (* أو # أو _) لتكون القراءة الصوتية سلسة 100%.',
-    '- التزم بالدقة العلمية 100% وفق المنهج المصري، وممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
-  ]
-    .filter(Boolean)
-    .join('\n');
 
   const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
   const statuses = [];
@@ -252,7 +299,7 @@ async function generateMasterLessonWithGemini({
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 24000);
+      const timer = setTimeout(() => controller.abort(), 26000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -262,7 +309,7 @@ async function generateMasterLessonWithGemini({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 3000,
+              maxOutputTokens: 3200,
               responseMimeType: 'application/json',
             },
           }),
@@ -294,8 +341,82 @@ async function generateMasterLessonWithGemini({
       statuses.push(`${model}:${e?.name || 'err'}`);
     }
   }
-
   return { segments: null, status: statuses.join(',') || 'error' };
+}
+
+async function generateMasterLessonWithGemini({
+  gradeName,
+  subjectId,
+  subjectName,
+  unitTitle,
+  lessonTitle,
+  lessonFacts = [],
+}) {
+  const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
+    .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
+    .join('\n');
+
+  const prompt = [
+    `أنت «معلّم شنطة التفوق»، كبير معدّي المناهج المصرية وحاصل على دكتوراه في طرق التدريس وعلم النفس التربوي.`,
+    `المطلوب: إعداد حصة شرح كاملة وموحّدة وثابتة لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
+    getSubjectPlaybook(subjectId),
+    factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
+    '',
+    'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
+    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 5)","trapRight":"(للفقرة 5)"}]}',
+    '',
+    'خطة الحصة التربوية الإلزامية (5 فقرات تغطي المستويات الثلاثة: أساسي -> متوسط -> مستويات عليا):',
+    '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): الخطّاف وخريطة الدرس — ابدأ بسؤال حياتي مشوّق يزيل رهبة الدرس ويطمئن الطالب نفسيًا، ثم خريطة من 3 أفكار تلخص الدرس كله.',
+    '2. الفقرة 2 (blockType:"concept", difficultyTier:"basic"): المستوى الأساسي (التأسيس) — اشرح الفكرة الأولى بتشبيه مصري سهل + مثال تأسيسي محلول فورًا على السبورة لبناء الثقة.',
+    '3. الفقرة 3 (blockType:"formula", difficultyTier:"medium"): المستوى المتوسط — القوانين/القواعد الدقيقة والمقارنات المهمة + مثال امتحاني متوسط + أضف 2 من examKeywords (لو شفت في السؤال كذا -> فكّر فورًا في كذا).',
+    '4. الفقرة 4 (blockType:"example", difficultyTier:"advanced"): مستوى التميّز (المستويات العليا) — سؤال نظام جديد قوي محلول خطوة بخطوة بطريقة «إزاي دماغك تفكّر بصوت عالٍ» عشان الطالب يقفل الدرجة النهائية.',
+    '5. الفقرة 5 (blockType:"trap", difficultyTier:"advanced"): أفخاخ الامتحان والزيتونة الذهبية في 60 ثانية — عبّئ trapWrong (الغلط الشائع) و trapRight (الصح) + 3 نقاط ذهبية للزيتونة.',
+    '',
+    'معايير الجودة اللغوية والنفسية الصارمة:',
+    '- لغة عربية سليمة إملائيًا ودقيقة علميًا على السبورة، وعامية مصرية مهذبة ومشجّعة جدًا في speechText (80 إلى 110 كلمة لكل فقرة، بدون أي رموز مثل * أو # أو _).',
+    '- لهجة دافئة تخفض قلق الامتحان وتبني ثقة الطالب دون أي إحباط أو تقليل.',
+    '- ممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return callGeminiJson(prompt);
+}
+
+async function generateUnitReviewWithGemini({
+  gradeName,
+  subjectId,
+  subjectName,
+  unitTitle,
+  lessonTitle,
+  lessonFacts = [],
+}) {
+  const scopeTitle = unitTitle || lessonTitle;
+  const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
+    .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
+    .join('\n');
+
+  const prompt = [
+    `أنت «معلّم شنطة التفوق»، كبير معدّي المراجعات الشهرية وليلة الامتحان للمنهج المصري.`,
+    `المطلوب: إعداد حصة «المراجعة الشهرية ومراجعة الوحدة» لـ «${scopeTitle}» في مادة «${subjectName}» للصف «${gradeName}».`,
+    getSubjectPlaybook(subjectId),
+    factsText ? `أهم أسئلة ونقاط الوحدة:\n${factsText}` : '',
+    '',
+    'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON:',
+    '{"segments":[{"title":"...","blockType":"hook|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 4)","trapRight":"(للفقرة 4)"}]}',
+    '',
+    'خطة المراجعة الشهرية (4 فقرات مركّزة وقوية جدًا):',
+    '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): خريطة الوحدة الكاملة — كيف ترتبط دروس الوحدة ببعضها في ورقة الامتحان.',
+    '2. الفقرة 2 (blockType:"formula", difficultyTier:"medium"): موسوعة قوانين وقواعد ومقارنات الوحدة + 3 مفاتيح ذهبية في examKeywords للتمييز السريع.',
+    '3. الفقرة 3 (blockType:"example", difficultyTier:"advanced"): أقوى 3 أفكار امتحانات شهرية متدرجة (أساسي -> متوسط -> مستويات عليا) مع طريقة الحل الذكي.',
+    '4. الفقرة 4 (blockType:"trap", difficultyTier:"advanced"): أخطر فخاخ امتحان الشهر (trapWrong و trapRight) + الزيتونة النهائية للوحدة في دقيقة.',
+    '',
+    'الشروط: دقة علمية ولغوية 100%، speechText بالعامية المصرية المشجعة بدون رموز ماركداون (* أو #)، وصفر ذكر لأي مدرسين أو منصات خارجية.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return callGeminiJson(prompt);
 }
 
 function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
@@ -303,19 +424,21 @@ function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts =
   const seg1 = {
     title: `1. الخطّاف وخريطة الدرس: ${lessonTitle}`,
     blockType: 'hook',
+    difficultyTier: 'basic',
     boardTitle: `خريطة درس: ${lessonTitle}`,
     boardPoints: [
       `المادة: ${subjectName}${unitTitle ? ` • ${unitTitle}` : ''}`,
-      'الدرس كله 3 أفكار رئيسية فقط لو فهمتهم ضمنت درجته بالكامل.',
-      'سنمشي بنظام: فكرة ← مثال محلول فورًا ← تريكات الامتحان.',
+      'الدرس كله 3 أفكار رئيسية فقط — سنمشي فيها بهدوء وثقة.',
+      'تدرّج الحصة: التأسيس الأساسي ← المستوى المتوسط ← فكرة المستويات العليا.',
     ],
-    speechText: `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. درس ${lessonTitle} شكله كبير في الكتاب، بس في الحقيقة هو تلات أفكار سهلة جدًا لو مسكتهم هتضمن درجته بالكامل. ركّز معايا على السبورة عشان هنشرح كل فكرة ونحل عليها مثال فورًا.`,
+    speechText: `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. ما تقلقش أبدًا من حجم درس ${lessonTitle}، في الحقيقة هو تلات أفكار سهلة جدًا لو فهمتهم خطوة بخطوة هتضمن درجته كاملة. ركّز معايا على السبورة ويلا نبدأ.`,
   };
 
   const seg2 = {
-    title: '2. الفكرة الأساسية + مثالها الفوري',
+    title: '2. التأسيس الأساسي + مثال فوري',
     blockType: 'concept',
-    boardTitle: 'قلب الدرس والتطبيق المباشر',
+    difficultyTier: 'basic',
+    boardTitle: 'الفكرة الأساسية وتطبيقها المباشر',
     boardPoints: facts.length
       ? [
           facts[0]?.hint || facts[0]?.question,
@@ -326,26 +449,32 @@ function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts =
           'حدّد المعطيات المطلوبة بدقة قبل البدء في الحل.',
         ],
     speechText: facts[0]?.hint
-      ? `ندخل في أول وأهم فكرة في الدرس يا بطل: ${facts[0].hint}. وعشان الفكرة تثبت فورًا، خد المثال المباشر ده على السبورة وهتلاقي التطبيق سهل وواضح جدًا.`
-      : `ندخل في أول فكرة في درس ${lessonTitle}. دايمًا اربط المفهوم الأساسي بمثال من الواقع عشان تفهم السبب ورا كل خطوة من غير حفظ.`,
+      ? `نبدأ بالأساس اللي يبني ثقتك يا بطل: ${facts[0].hint}. وعشان الفكرة تثبت فورًا، بص على المثال المباشر اللي على السبورة وهتشوف قد إيه التطبيق سهل.`
+      : `نبدأ بالتأسيس السهل في درس ${lessonTitle}. دايمًا اربط المفهوم الأساسي بمثال من حياتنا اليومية عشان تفهم السبب ورا كل خطوة بدون حفظ.`,
   };
 
   const seg3 = {
-    title: '3. القوانين والقواعد الدقيقة',
+    title: '3. القوانين والقواعد الدقيقة + مفاتيح الامتحان',
     blockType: 'formula',
-    boardTitle: 'القواعد والتفاصيل اللي بتفرق في الامتحان',
+    difficultyTier: 'medium',
+    boardTitle: 'تفاصيل المستوى المتوسط ومفاتيح الحل',
     boardPoints: facts[1]?.hint
       ? [facts[1].hint, facts[2]?.hint || 'فرّق بدقة بين الحالة العامة والحالات الخاصة في السؤال.']
       : ['فرّق بين القاعدة العامة والحالات الخاصة.', 'راجع الوحدات أو علامات الإعراب أو الصيغة بدقة.'],
+    examKeywords: [
+      { clue: 'وجود كلمة مقارنة أو شرط في رأس السؤال', action: 'حدّد الشرط أولاً قبل النظر للاختيارات الأربعة.' },
+      { clue: 'تقارب اختيارين في المعنى أو الرقم', action: 'راجع الوحدة أو علامة الإعراب أو الإشارة للتمييز الحاسم.' },
+    ],
     speechText: facts[1]?.hint
-      ? `ننقل للتفصيلة الدقيقة اللي بتفرّق بين الطالب الشاطر والطالب المتفوق: ${facts[1].hint}. ركّز في النقطة دي كويس عشان بتتكرر كتير في أسئلة النظام الجديد.`
-      : `خلي بالك دايمًا من التفاصيل الدقيقة والوحدات أو علامات الإعراب، لأن أغلب أسئلة الاختيار من متعدد بتقيس انتباهك للنقطة دي.`,
+      ? `ننقل للمستوى المتوسط والتفصيلة اللي بتفرق في الامتحان: ${facts[1].hint}. وبص تحت السبورة على مفاتيح أسئلة النظام الجديد عشان تعرف أول ما تشوف الكلمة تفكّر في إيه فورًا.`
+      : `في المستوى المتوسط، خلي بالك من التفاصيل الدقيقة ومفاتيح أسئلة النظام الجديد اللي على السبورة، لأنها بتخلّيك تحل أسرع وبثقة أكبر.`,
   };
 
   const seg4 = {
-    title: '4. سؤال امتحان — إزاي تفكّر بصوت عالٍ',
+    title: '4. سؤال مستويات عليا — إزاي تفكّر بصوت عالٍ',
     blockType: 'example',
-    boardTitle: 'خطوات الحل النموذجي على السبورة',
+    difficultyTier: 'advanced',
+    boardTitle: 'خطوات تقفيل سؤال النظام الجديد',
     boardPoints: facts[0]
       ? [
           `السؤال: ${facts[0].question}`,
@@ -353,30 +482,89 @@ function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts =
           `الناتج الصحيح: ${facts[0].answer || 'الاختيار المطابق للقاعدة'}`,
         ]
       : [
-          'خطوة 1: اقرأ رأس السؤال وحدّد الكلمة المفتاحية.',
+          'خطوة 1: اقرأ رأس السؤال للآخر وحدّد الكلمة المفتاحية.',
           'خطوة 2: استبعد اختيارين بعيدين فورًا.',
-          'خطوة 3: طبّق القاعدة وتأكد من الناتج النهائي.',
+          'خطوة 3: طبّق القاعدة وتحقق من الناتج النهائي.',
         ],
     speechText: facts[0]
-      ? `يلا نفكّر مع بعض بصوت عالٍ في سؤال امتحان: ${facts[0].question}. أول خطوة بنبص على الفكرة الأساسية: ${facts[0].hint || 'نرجع للقاعدة'}. ومن هنا تطلع الإجابة الصح بثقة وهي ${facts[0].answer || 'الاختيار المطابق للقاعدة'}.`
-      : `لما يجيلك سؤال نظام جديد على درس ${lessonTitle}، ابدأ بتحديد الكلمة المفتاحية، استبعد الاختيارات غير المنطقية، وطبق القاعدة اللي على السبورة هتلاقي الإجابة واضحة قدامك.`,
+      ? `ودلوقتي سؤال مستويات عليا عشان نقفّل الدرجة النهائية: ${facts[0].question}. نفكّر إزاي؟ ${facts[0].hint || 'نرجع للقاعدة الأساسية'}. ومن هنا تطلع الإجابة الصح بثقة وهي ${facts[0].answer || 'الاختيار المطابق للقاعدة'}.`
+      : `عشان تقفّل أسئلة المستويات العليا في درس ${lessonTitle}، امشي على التلات خطوات اللي على السبورة بالترتيب وهتلاقي أصعب سؤال بقى سهل جدًا في إيدك.`,
   };
 
   const seg5 = {
     title: '5. فخاخ الامتحان والزيتونة الذهبية',
     blockType: 'trap',
-    boardTitle: 'الزيتونة — ملخص الدرس في دقيقة',
+    difficultyTier: 'advanced',
+    boardTitle: 'الزيتونة — ملخص الدرس في 60 ثانية',
     boardPoints: [
       facts[0]?.hint || `راجع المفهوم الأساسي لدرس ${lessonTitle}.`,
       facts[1]?.hint || 'اقرأ الاختيارات الأربعة كاملة قبل التثبيت.',
       'الخطوة التالية: اختبر نفسك في تبويب «حل مع المدرّس» الآن.',
     ],
     trapWrong: 'التسرّع في اختيار أول إجابة تبدو مألوفة دون قراءة بقية الاختيارات أو التحويلات.',
-    trapRight: 'تحديد الكلمة المفتاحية والوحدة أو الشرط في رأس السؤال ثم مقارنة أقرب اختيارين.',
-    speechText: `وبكده نكون لمّينا زيتونة درس ${lessonTitle} بالكامل! خد بالك من الفخ المكتوب قدامك على السبورة عشان ما تقعش فيه أبدًا، ودلوقتي يلا ندخل على تبويب حل مع المدرّس ونقفل الأسئلة سوا.`,
+    trapRight: 'تحديد الكلمة المفتاحية والشرط أو الوحدة في رأس السؤال ثم مقارنة أقرب اختيارين.',
+    speechText: `عااش يا بطل! وبكده نكون لمّينا زيتونة درس ${lessonTitle} بالكامل. خد بالك من الفخ المكتوب قدامك على السبورة عشان ما تقعش فيه أبدًا، ودلوقتي يلا ندخل على تبويب حل مع المدرّس ونثبّت تفوّقك.`,
   };
 
   return [seg1, seg2, seg3, seg4, seg5];
+}
+
+function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
+  const scope = unitTitle || lessonTitle;
+  const facts = Array.isArray(lessonFacts) ? lessonFacts.slice(0, 4) : [];
+  return [
+    {
+      title: `1. خريطة المراجعة الشهرية: ${scope}`,
+      blockType: 'hook',
+      difficultyTier: 'basic',
+      boardTitle: `مراجعة شاملة لوحدة: ${scope}`,
+      boardPoints: [
+        `المادة: ${subjectName}`,
+        'الهدف: ربط كل دروس الوحدة في خريطة ذهنية واحدة للامتحان الشهري.',
+        'مغطّي كل المستويات: أساسي ← متوسط ← مستويات عليا.',
+      ],
+      speechText: `أهلاً بك يا بطل في المراجعة الشهرية المركّزة لـ ${scope} في مادة ${subjectName}. في الحصة دي هنربط كل الأفكار والقوانين ببعض عشان تدخل امتحان الشهر وإنت مطمئن تمامًا.`,
+    },
+    {
+      title: '2. موسوعة القواعد والمقارنات الذهبية',
+      blockType: 'formula',
+      difficultyTier: 'medium',
+      boardTitle: 'أهم قوانين وقواعد الوحدة',
+      boardPoints: facts.length
+        ? facts.slice(0, 3).map((f) => f.hint || f.question)
+        : ['راجع القواعد الأساسية للوحدة وقارن بين الحالات الخاصة.', 'انتبه للوحدات وعلامات الإعراب والمفاتيح اللفظية.'],
+      examKeywords: [
+        { clue: 'أسئلة المقارنة بين درسين في الوحدة', action: 'اكتب الفرق الجوهري بينهما في ذهنك قبل قراءة الاختيارات.' },
+      ],
+      speechText: `دي أهم القوانين والقواعد اللي بتتجمع عليها أسئلة امتحان الشهر في ${scope}. ركّز في المقارنات ومفاتيح الحل اللي تحت السبورة.`,
+    },
+    {
+      title: '3. أفكار امتحانات متدرجة (أساسي ← عليا)',
+      blockType: 'example',
+      difficultyTier: 'advanced',
+      boardTitle: 'تطبيق عملي على أسئلة الشهر',
+      boardPoints: [
+        facts[0] ? `فكرة أساسية: ${facts[0].question} ← ${facts[0].answer || ''}` : 'ابدأ بحل الأسئلة المباشرة لبناء الثقة والسرعة.',
+        facts[1] ? `فكرة مستويات عليا: ${facts[1].question} ← ${facts[1].answer || ''}` : 'استبعد اختيارين أولاً ثم طبّق القاعدة على أقرب اختيارين.',
+        'راجع إجابتك في 10 ثوانٍ للتأكد من عدم التسرّع.',
+      ],
+      speechText: `يلا نشوف إزاي أسئلة امتحان الشهر بتتدرّج من السهل للمستويات العليا، وإزاي تحل كل مستوى بهدوء ومن غير توتر.`,
+    },
+    {
+      title: '4. أفخاخ امتحان الشهر والزيتونة في دقيقة',
+      blockType: 'trap',
+      difficultyTier: 'advanced',
+      boardTitle: 'زيتونة الوحدة ليلة الامتحان',
+      boardPoints: [
+        'لا تترك أي كلمة في رأس السؤال دون قراءة دقيقة.',
+        'اربط كل قاعدة بمثال واحد ثابت في ذهنك.',
+        'أنت جاهز الآن للامتحان الشهري — اختبر نفسك في الأسئلة التدريبية!',
+      ],
+      trapWrong: 'الخلط بين قواعد الدروس المتقاربة داخل نفس الوحدة عند الضغط الزمني.',
+      trapRight: 'تصنيف السؤال أولاً: لأي درس ينتمي؟ ثم استدعاء قاعدته المحددة فورًا.',
+      speechText: `ممتاز يا بطل! كده خلّصت المراجعة الشهرية لـ ${scope} بالكامل. ثِق في نفسك، خد نفس هادي، ويلا جرّب تحل أسئلة التدريب دلوقتي.`,
+    },
+  ];
 }
 
 function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }) {
@@ -447,13 +635,13 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
     .join('\n');
 
   const systemPrompt = [
-    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير وودود لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
+    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير وودود وهادئ لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
     getSubjectPlaybook(subjectId),
     'القواعد الصارمة:',
-    '- اشرح بالعربية المصرية المبسطة الواضحة في 3 إلى 5 جمل مركزة ومفيدة مناسبة للقراءة الصوتية بدون رموز ماركداون (* أو #).',
+    '- اشرح بالعربية المصرية المهذبة الواضحة في 3 إلى 5 جمل مركزة ومشجّعة مناسبة للقراءة الصوتية بدون رموز ماركداون (* أو #).',
     '- التزم فقط بالمنهج المصري ولا تذكر أسماء أي مدرسين حقيقيين أو قنوات خارجية.',
-    '- إذا سأل الطالب عن مسألة أو اختيار، وجّهه بخطوات التفكير مع الشرح الواضح ومثال قصير.',
+    '- إذا أخطأ الطالب أو استصعب نقطة، شجّعه أولاً ثم وجّهه بخطوات التفكير مع مثال قصير.',
     factsText ? `مرجع أسئلة الدرس:\n${factsText}` : '',
   ]
     .filter(Boolean)
@@ -524,6 +712,53 @@ async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
   try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    const mode = String(body.mode || 'lesson_intro');
+
+    // ==================== ADMIN CONTENT STUDIO (OWNER ONLY) ====================
+    if (mode === 'admin_list' || mode === 'admin_save' || mode === 'admin_delete') {
+      const owner = verifyOwnerRequest(req);
+      if (!owner) {
+        return res.status(403).json({ ok: false, error: 'غير مصرح — هذه الصلاحية للإدارة فقط.' });
+      }
+
+      if (mode === 'admin_list') {
+        const lessons = await listLessonsFromSupabase(body.limit || 60);
+        return res.status(200).json({ ok: true, lessons });
+      }
+
+      if (mode === 'admin_delete') {
+        const keyToDelete = String(body.lessonKey || '').trim();
+        if (!keyToDelete) return res.status(400).json({ ok: false, error: 'مفتاح الدرس مطلوب.' });
+        LESSON_MEM_CACHE.delete(keyToDelete);
+        const deleted = await deleteLessonFromSupabase(keyToDelete);
+        return res.status(200).json({ ok: deleted, lessonKey: keyToDelete });
+      }
+
+      if (mode === 'admin_save') {
+        const keyToSave = String(body.lessonKey || '').trim();
+        const validSegments = sanitizeSegments(body.segments);
+        if (!keyToSave || !validSegments) {
+          return res.status(400).json({ ok: false, error: 'بيانات الدرس غير مكتملة (مطلوب 3 فقرات على الأقل).' });
+        }
+        const saved = await saveCanonicalLessonToSupabase({
+          lessonKey: keyToSave,
+          gradeId: body.gradeId || 'general',
+          subjectId: body.subjectId || 'subject',
+          unitTitle: body.unitTitle || '',
+          lessonTitle: body.lessonTitle || keyToSave,
+          engine: 'admin-curated-v3',
+          segments: validSegments,
+        });
+        setMemCache(keyToSave, {
+          version: LESSON_SCHEMA_VERSION,
+          engine: 'admin-curated-v3',
+          segments: validSegments,
+        });
+        return res.status(200).json({ ok: saved, lessonKey: keyToSave, segments: validSegments });
+      }
+    }
+
     const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.socket?.remoteAddress || 'unknown';
     if (!checkTutorRate(ip)) {
       return res.status(429).json({
@@ -532,8 +767,6 @@ async function handler(req, res) {
       });
     }
 
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const mode = body.mode === 'chat' ? 'chat' : 'lesson_intro';
     const gradeId = String(body.gradeId || '').slice(0, 60);
     const subjectId = String(body.subjectId || '').slice(0, 60);
     const subjectName = String(body.subjectName || 'المادة').slice(0, 60);
@@ -542,10 +775,18 @@ async function handler(req, res) {
     const lessonTitle = String(body.lessonTitle || 'الدرس الأول').slice(0, 80);
     const lessonFacts = Array.isArray(body.lessonFacts) ? body.lessonFacts.slice(0, 6) : [];
 
-    if (mode === 'lesson_intro') {
-      const lessonKey = buildLessonKey({ gradeId, subjectId, gradeName, subjectName, lessonTitle });
+    // ==================== CANONICAL FULL LESSON OR MONTHLY UNIT REVIEW ====================
+    if (mode === 'lesson_intro' || mode === 'unit_review') {
+      const isReview = mode === 'unit_review';
+      const lessonKey = buildLessonKey({
+        gradeId,
+        subjectId,
+        gradeName,
+        subjectName,
+        lessonTitle: isReview ? unitTitle || lessonTitle : lessonTitle,
+        prefix: isReview ? 'review' : '',
+      });
 
-      // L1: Fast In-Memory Cache (instant, 0 DB/AI calls)
       if (LESSON_MEM_CACHE.has(lessonKey)) {
         const hit = LESSON_MEM_CACHE.get(lessonKey);
         if (hit.version === LESSON_SCHEMA_VERSION) {
@@ -561,12 +802,11 @@ async function handler(req, res) {
         }
       }
 
-      // L2: Permanent Supabase Canonical Lesson Bank (100% identical for all students forever)
       const dbRow = await fetchCachedLessonFromSupabase(lessonKey);
       if (dbRow?.segments) {
         const payload = {
           version: LESSON_SCHEMA_VERSION,
-          engine: dbRow.engine || 'supabase-canonical-v2',
+          engine: dbRow.engine || 'supabase-canonical-v3',
           segments: dbRow.segments,
         };
         setMemCache(lessonKey, payload);
@@ -581,25 +821,19 @@ async function handler(req, res) {
         });
       }
 
-      // First-time generation: Generate ONCE with Pedagogical Master Engine v2 -> persist permanently
-      const generated = await generateMasterLessonWithGemini({
-        gradeName,
-        subjectId,
-        subjectName,
-        unitTitle,
-        lessonTitle,
-        lessonFacts,
-      });
+      const generated = isReview
+        ? await generateUnitReviewWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts })
+        : await generateMasterLessonWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts });
 
       if (generated?.segments) {
-        const engineTag = `${generated.model}-master-v2`;
+        const engineTag = `${generated.model}-${isReview ? 'review' : 'master'}-v3`;
         setMemCache(lessonKey, { version: LESSON_SCHEMA_VERSION, engine: engineTag, segments: generated.segments });
         await saveCanonicalLessonToSupabase({
           lessonKey,
           gradeId: gradeId || gradeName,
           subjectId: subjectId || subjectName,
           unitTitle,
-          lessonTitle,
+          lessonTitle: isReview ? `مراجعة شهرية: ${unitTitle || lessonTitle}` : lessonTitle,
           engine: engineTag,
           segments: generated.segments,
         });
@@ -614,8 +848,10 @@ async function handler(req, res) {
         });
       }
 
-      // Fallback when offline or GEMINI_API_KEY not configured
-      const segments = buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts });
+      const segments = isReview
+        ? buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts })
+        : buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts });
+
       return res.status(200).json({
         ok: true,
         canonical: false,
@@ -628,6 +864,7 @@ async function handler(req, res) {
       });
     }
 
+    // ==================== INTERACTIVE Q&A CHAT ====================
     const message = String(body.message || '').trim();
     if (!message) {
       return res.status(400).json({ ok: false, error: 'اكتب سؤالك أولاً.' });
@@ -676,6 +913,7 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.buildPilotSegments = buildPilotSegments;
+module.exports.buildPilotUnitReview = buildPilotUnitReview;
 module.exports.buildPilotReply = buildPilotReply;
 module.exports.buildLessonKey = buildLessonKey;
 module.exports.getSubjectPlaybook = getSubjectPlaybook;

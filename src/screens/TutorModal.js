@@ -31,6 +31,12 @@ const BLOCK_META = {
   summary: { label: 'الزيتونة الذهبية', border: '#FBBF24', badgeBg: 'rgba(251,191,36,0.22)', badgeText: '#FEF3C7' },
 };
 
+const TIER_META = {
+  basic: { label: '🟢 مستوى أساسي (تأسيس)', bg: 'rgba(16,185,129,0.2)', color: '#6EE7B7', border: '#10B981' },
+  medium: { label: '🟡 مستوى متوسط (امتحان)', bg: 'rgba(245,158,11,0.2)', color: '#FDE68A', border: '#F59E0B' },
+  advanced: { label: '🔴 مستويات عليا (تقفيل)', bg: 'rgba(244,63,94,0.22)', color: '#FDA4AF', border: '#FB7185' },
+};
+
 export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, onClose }) {
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
   const gradeObj = sys.grades.find((g) => g.id === user?.grade) || sys.grades[0];
@@ -39,6 +45,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const subjObj = trackObj.subjects.find((s) => s.id === selectedSubject) || trackObj.subjects[0];
 
   const [bankReady, setBankReady] = useState(false);
+  const [contentMode, setContentMode] = useState('lesson'); // 'lesson' | 'review'
   const [stepTab, setStepTab] = useState('explain'); // 'explain' | 'chat' | 'practice'
   const [mascotState, setMascotState] = useState('idle'); // 'idle' | 'talking' | 'thinking' | 'celebrating'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -137,7 +144,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode: 'lesson_intro',
+        mode: contentMode === 'review' ? 'unit_review' : 'lesson_intro',
         gradeId: gradeObj.id,
         subjectId: subjObj.id,
         gradeName: gradeObj.name,
@@ -185,7 +192,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       active = false;
       stopTutorSpeech();
     };
-  }, [visible, bankReady, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
+  }, [visible, bankReady, contentMode, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
 
   const currentSegment = segments[segIdx] || null;
   const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
@@ -276,7 +283,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       }
     } else if (voiceEnabled) {
       playVoice(
-        `ولا يهمك، الصح هو ${currentPracticeQ.options[currentPracticeQ.correctIndex]}. ${currentPracticeQ.hint || ''}`
+        `محاولة جميلة يا بطل! الغلط هو أول خطوة للتفوّق. الإجابة الصح هي ${currentPracticeQ.options[currentPracticeQ.correctIndex]}. ${currentPracticeQ.hint || ''}`
       );
     }
   };
@@ -301,11 +308,45 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               <AppIcon name="close" size={17} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ alignItems: 'flex-end', flex: 1 }}>
-              <Text style={styles.headerTitle}>المعلّم الذكي — حصة الأسبوع (تجربة)</Text>
+              <Text style={styles.headerTitle}>معلّم شنطة التفوق الذكي</Text>
               <Text style={styles.headerSub} numberOfLines={1}>
-                {subjObj.name} • {lessonTitle}
+                {subjObj.name} • {contentMode === 'review' ? `المراجعة الشهرية: ${unitTitle || lessonTitle}` : lessonTitle}
               </Text>
             </View>
+          </View>
+
+          {/* Lesson vs Monthly Unit Review Switch */}
+          <View style={styles.modeSwitchRow}>
+            <TouchableOpacity
+              style={[styles.modeBtn, contentMode === 'review' && styles.modeBtnActiveReview]}
+              onPress={() => {
+                if (contentMode === 'review') return;
+                stopTutorSpeech();
+                setMascotState('idle');
+                setLoadingIntro(true);
+                setStepTab('explain');
+                setContentMode('review');
+              }}
+            >
+              <Text style={[styles.modeBtnText, contentMode === 'review' && { color: '#FFFFFF' }]}>
+                المراجعة الشهرية للوحدة ⭐
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.modeBtn, contentMode === 'lesson' && styles.modeBtnActiveLesson]}
+              onPress={() => {
+                if (contentMode === 'lesson') return;
+                stopTutorSpeech();
+                setMascotState('idle');
+                setLoadingIntro(true);
+                setStepTab('explain');
+                setContentMode('lesson');
+              }}
+            >
+              <Text style={[styles.modeBtnText, contentMode === 'lesson' && { color: '#FFFFFF' }]}>
+                شرح الدرس الكامل 📘
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Lesson Picker Strip */}
@@ -508,14 +549,23 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   {/* Interactive Step-by-Step Chalkboard */}
                   {(() => {
                     const meta = BLOCK_META[currentSegment.blockType] || BLOCK_META.concept;
+                    const tier = TIER_META[currentSegment.difficultyTier] || null;
                     const pts = currentSegment.boardPoints || [];
                     const visiblePts = pts.slice(0, Math.max(1, revealedCount));
                     const isExample = currentSegment.blockType === 'example';
+                    const keywords = Array.isArray(currentSegment.examKeywords) ? currentSegment.examKeywords : [];
                     return (
                       <View style={[styles.chalkboard, { borderColor: meta.border }]}>
                         <View style={styles.chalkHeaderRow}>
-                          <View style={[styles.chalkTypeBadge, { backgroundColor: meta.badgeBg, borderColor: meta.border }]}>
-                            <Text style={{ fontSize: 12, fontWeight: '900', color: meta.badgeText }}>{meta.label}</Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            <View style={[styles.chalkTypeBadge, { backgroundColor: meta.badgeBg, borderColor: meta.border }]}>
+                              <Text style={{ fontSize: 12, fontWeight: '900', color: meta.badgeText }}>{meta.label}</Text>
+                            </View>
+                            {tier && (
+                              <View style={[styles.chalkTypeBadge, { backgroundColor: tier.bg, borderColor: tier.border }]}>
+                                <Text style={{ fontSize: 12, fontWeight: '900', color: tier.color }}>{tier.label}</Text>
+                              </View>
+                            )}
                           </View>
                           <Text style={[styles.chalkTitle, { flex: 1 }]}>{formatFormulaText(currentSegment.boardTitle)}</Text>
                         </View>
@@ -553,6 +603,17 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                               إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
                             </Text>
                           </TouchableOpacity>
+                        )}
+
+                        {keywords.length > 0 && visiblePts.length >= pts.length && (
+                          <View style={styles.keywordsBox}>
+                            <Text style={styles.keywordsTitle}>🔑 مفاتيح أسئلة النظام الجديد:</Text>
+                            {keywords.map((kw, ki) => (
+                              <Text key={ki} style={styles.keywordItem}>
+                                • لو شفت «{formatFormulaText(kw.clue)}» ← {formatFormulaText(kw.action)}
+                              </Text>
+                            ))}
+                          </View>
                         )}
 
                         {currentSegment.trapWrong && currentSegment.trapRight && visiblePts.length >= pts.length && (
@@ -797,6 +858,20 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 16, fontWeight: '900', color: '#FFFFFF' },
   headerSub: { fontSize: 12, fontWeight: '700', color: '#FB923C' },
+  modeSwitchRow: { flexDirection: 'row', gap: 8 },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+  },
+  modeBtnActiveLesson: { backgroundColor: '#0284C7', borderColor: '#38BDF8' },
+  modeBtnActiveReview: { backgroundColor: '#7C3AED', borderColor: '#A78BFA' },
+  modeBtnText: { fontSize: 12, fontWeight: '900', color: '#CBD5E1' },
   lessonStrip: { gap: 8, paddingVertical: 2 },
   lessonPill: {
     paddingHorizontal: 12,
@@ -922,6 +997,17 @@ const styles = StyleSheet.create({
   },
   trapWrongText: { fontSize: 13, fontWeight: '800', color: '#FDA4AF', textAlign: 'right', lineHeight: 20 },
   trapRightText: { fontSize: 13, fontWeight: '800', color: '#6EE7B7', textAlign: 'right', lineHeight: 20 },
+  keywordsBox: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(14,116,144,0.3)',
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    gap: 5,
+  },
+  keywordsTitle: { fontSize: 13, fontWeight: '900', color: '#BAE6FD', textAlign: 'right' },
+  keywordItem: { fontSize: 13, fontWeight: '700', color: '#F0F9FF', textAlign: 'right', lineHeight: 21 },
   chalkPointText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#ECFDF5', textAlign: 'right', lineHeight: 22 },
   chalkDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FBBF24', marginTop: 8 },
   speechBox: { borderRadius: 14, borderWidth: 1, padding: 12 },

@@ -697,6 +697,66 @@ export async function shareRoomInvite(room) {
   }
 }
 
+export async function fetchAdminTutorLessons(limit = 60) {
+  try {
+    const token = await getAuthToken();
+    const res = await fetch(`${PUBLIC_APP_URL}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ mode: 'admin_list', limit }),
+    });
+    const data = await res.json();
+    return data?.ok && Array.isArray(data.lessons) ? data.lessons : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAdminTutorLesson(lesson) {
+  try {
+    const token = await getAuthToken();
+    const res = await fetch(`${PUBLIC_APP_URL}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        mode: 'admin_save',
+        lessonKey: lesson.lesson_key,
+        gradeId: lesson.grade_id,
+        subjectId: lesson.subject_id,
+        unitTitle: lesson.unit_title,
+        lessonTitle: lesson.lesson_title,
+        segments: lesson.segments,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false, error: 'تعذر حفظ التعديلات.' };
+  }
+}
+
+export async function deleteAdminTutorLesson(lessonKey) {
+  try {
+    const token = await getAuthToken();
+    const res = await fetch(`${PUBLIC_APP_URL}/api/tutor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ mode: 'admin_delete', lessonKey }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
+}
+
 function btoaSafe(str) {
   try {
     if (typeof btoa === 'function') return btoa(encodeURIComponent(str));

@@ -3,6 +3,7 @@ import {
   Modal,
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,9 @@ import {
   fetchOwnerAnalytics,
   syncRoomState,
   shareRoomInvite,
+  fetchAdminTutorLessons,
+  saveAdminTutorLesson,
+  deleteAdminTutorLesson,
 } from '../services/appBackend';
 import { MOE_CATALOG } from '../data/questionBank';
 
@@ -84,12 +88,10 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
   const countdownStartedRef = useRef(false);
 
   const myId = currentUser?.id || currentUser?.identifier || 'host';
+  const activeRoom = liveRoom?.code === room?.code ? liveRoom : room;
 
   useEffect(() => {
-    setLiveRoom(room);
-    setCountdown(null);
     countdownStartedRef.current = false;
-    setMyReady(true);
     if (!visible || !room?.code) return undefined;
 
     let mounted = true;
@@ -113,16 +115,16 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
   useEffect(() => {
     if (countdown === null) return undefined;
     if (countdown <= 0) {
-      onStartRoomMatch(liveRoom);
+      onStartRoomMatch(activeRoom);
       return undefined;
     }
     const t = setTimeout(() => setCountdown((c) => (c !== null ? c - 1 : null)), 850);
     return () => clearTimeout(t);
   }, [countdown]);
 
-  if (!liveRoom) return null;
+  if (!activeRoom) return null;
 
-  const playersList = liveRoom.players || [];
+  const playersList = activeRoom.players || [];
   const readyCount = playersList.filter((p) => p.ready !== false).length;
 
   const handleToggleReady = async () => {
@@ -258,19 +260,25 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState('');
-  const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'users' | 'rooms' | 'grades'
+  const [adminTab, setAdminTab] = useState('overview'); // 'overview' | 'users' | 'rooms' | 'grades' | 'lessons'
+  const [savedLessons, setSavedLessons] = useState([]);
+  const [editingLesson, setEditingLesson] = useState(null);
+  const [editSegIdx, setEditSegIdx] = useState(0);
+  const [savingLesson, setSavingLesson] = useState(false);
+  const [lessonNotice, setLessonNotice] = useState('');
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true);
-    const data = await fetchOwnerAnalytics();
+    const [data, lessons] = await Promise.all([fetchOwnerAnalytics(), fetchAdminTutorLessons(60)]);
     setStats(data);
+    setSavedLessons(lessons);
     setLastUpdated(new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     if (!silent) setLoading(false);
   };
 
   useEffect(() => {
     if (!visible) return undefined;
-    load(false);
+    const initTimer = setTimeout(() => load(false), 0);
     const poll = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       load(true);
@@ -284,6 +292,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
       document.addEventListener('visibilitychange', onVisibility);
     }
     return () => {
+      clearTimeout(initTimer);
       clearInterval(poll);
       if (typeof document !== 'undefined' && document.removeEventListener) {
         document.removeEventListener('visibilitychange', onVisibility);
@@ -292,6 +301,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
   }, [visible]);
 
   const ADMIN_TABS = [
+    { key: 'lessons', label: `الشروحات (${savedLessons.length})` },
     { key: 'grades', label: 'كل الصفوف' },
     { key: 'rooms', label: `الغرف (${stats?.activeRoomsCount ?? 0})` },
     { key: 'users', label: `المستخدمون (${stats?.registeredCount ?? 0})` },
@@ -567,6 +577,173 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                 </View>
               </View>
             )}
+
+            {adminTab === 'lessons' && (
+              <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.secTitle, { color: theme.text }]}>
+                  إدارة واعتماد شروحات الدروس والمراجعات (Supabase)
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right', lineHeight: 20 }}>
+                  كل درس هنا محفوظ بشكل دائم وموحّد لكل الطلاب. يمكنك مراجعة أي فقرة وتعديلها واعتمادها، أو حذفها لإعادة التوليد بأحدث نسخة.
+                </Text>
+
+                {lessonNotice ? (
+                  <View style={{ backgroundColor: theme.successSoft || '#ecfdf5', borderColor: '#10b981', borderWidth: 1, borderRadius: 10, padding: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669', textAlign: 'right' }}>{lessonNotice}</Text>
+                  </View>
+                ) : null}
+
+                {editingLesson ? (
+                  <View style={{ gap: 10, marginTop: 6 }}>
+                    <View style={styles.rowBetween}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setEditingLesson(null);
+                          setLessonNotice('');
+                        }}
+                        style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.cardSoft }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: theme.text }}>عودة للقائمة</Text>
+                      </TouchableOpacity>
+                      <Text style={{ fontSize: 14, fontWeight: '900', color: theme.primary, textAlign: 'right', flex: 1 }}>
+                        تعديل: {editingLesson.lesson_title}
+                      </Text>
+                    </View>
+
+                    <View style={{ flexDirection: 'row-reverse', gap: 6 }}>
+                      {(editingLesson.segments || []).map((s, idx) => (
+                        <TouchableOpacity
+                          key={idx}
+                          onPress={() => setEditSegIdx(idx)}
+                          style={{
+                            flex: 1,
+                            paddingVertical: 7,
+                            borderRadius: 8,
+                            backgroundColor: editSegIdx === idx ? theme.primaryBright : theme.cardSoft,
+                            alignItems: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: editSegIdx === idx ? '#fff' : theme.text }}>
+                            فقرة {idx + 1}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    {editingLesson.segments?.[editSegIdx] && (
+                      <View style={{ gap: 8 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: theme.muted, textAlign: 'right' }}>عنوان السبورة:</Text>
+                        <TextInput
+                          style={[styles.adminInput, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
+                          value={editingLesson.segments[editSegIdx].boardTitle || ''}
+                          onChangeText={(val) => {
+                            const next = editingLesson.segments.map((s, i) => (i === editSegIdx ? { ...s, boardTitle: val } : s));
+                            setEditingLesson({ ...editingLesson, segments: next });
+                          }}
+                          textAlign="right"
+                        />
+
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: theme.muted, textAlign: 'right' }}>نقاط السبورة (كل سطر نقطة):</Text>
+                        <TextInput
+                          multiline
+                          style={[styles.adminInput, { minHeight: 84, backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
+                          value={(editingLesson.segments[editSegIdx].boardPoints || []).join('\n')}
+                          onChangeText={(val) => {
+                            const pts = val.split('\n').map((x) => x.trim()).filter(Boolean);
+                            const next = editingLesson.segments.map((s, i) => (i === editSegIdx ? { ...s, boardPoints: pts } : s));
+                            setEditingLesson({ ...editingLesson, segments: next });
+                          }}
+                          textAlign="right"
+                        />
+
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: theme.muted, textAlign: 'right' }}>الشرح الصوتي للمعلّم:</Text>
+                        <TextInput
+                          multiline
+                          style={[styles.adminInput, { minHeight: 96, backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
+                          value={editingLesson.segments[editSegIdx].speechText || ''}
+                          onChangeText={(val) => {
+                            const next = editingLesson.segments.map((s, i) => (i === editSegIdx ? { ...s, speechText: val } : s));
+                            setEditingLesson({ ...editingLesson, segments: next });
+                          }}
+                          textAlign="right"
+                        />
+
+                        <TouchableOpacity
+                          disabled={savingLesson}
+                          style={[styles.primaryBtn, { backgroundColor: '#059669' }]}
+                          onPress={async () => {
+                            setSavingLesson(true);
+                            const res = await saveAdminTutorLesson(editingLesson);
+                            setSavingLesson(false);
+                            if (res?.ok) {
+                              setLessonNotice('تم حفظ واعتماد تعديلات الدرس بنجاح في Supabase ✓');
+                              load(true);
+                            } else {
+                              setLessonNotice(res?.error || 'تعذر حفظ التعديلات.');
+                            }
+                          }}
+                        >
+                          <Text style={styles.primaryBtnText}>{savingLesson ? 'جاري الحفظ...' : 'حفظ واعتماد الشرح للجميع ✓'}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                ) : savedLessons.length === 0 ? (
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.muted, textAlign: 'center', padding: 16 }}>
+                    لا توجد دروس محفوظة بعد — بمجرد فتح أي درس في «معلمك الذكي» سيُحفظ هنا تلقائيًا لمراجعته واعتماده.
+                  </Text>
+                ) : (
+                  <View style={{ gap: 8, marginTop: 6 }}>
+                    {savedLessons.map((item) => (
+                      <View
+                        key={item.lesson_key}
+                        style={{
+                          padding: 12,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: theme.border,
+                          backgroundColor: theme.cardSoft,
+                          gap: 6,
+                        }}
+                      >
+                        <View style={styles.rowBetween}>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TouchableOpacity
+                              onPress={() => {
+                                setEditSegIdx(0);
+                                setLessonNotice('');
+                                setEditingLesson(item);
+                              }}
+                              style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: theme.primaryBright }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '900', color: '#fff' }}>تعديل</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={async () => {
+                                await deleteAdminTutorLesson(item.lesson_key);
+                                setLessonNotice(`تم حذف «${item.lesson_title}» — سيعاد توليده تلقائيًا عند الفتح القادم.`);
+                                load(true);
+                              }}
+                              style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#fee2e2' }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '900', color: '#dc2626' }}>تحديث</Text>
+                            </TouchableOpacity>
+                          </View>
+                          <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                            <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                              {item.lesson_title}
+                            </Text>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
+                              {GRADE_LABELS[item.grade_id] || item.grade_id} • {item.subject_id} • v{item.version || 1} ({(item.segments || []).length} فقرات)
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            )}
           </ScrollView>
         )}
 
@@ -623,6 +800,15 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 16, fontWeight: '900', textAlign: 'center', marginBottom: 8 },
   sub: { fontSize: 13, fontWeight: '600', textAlign: 'center', lineHeight: 21, marginBottom: 16 },
+  adminInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    fontWeight: '700',
+    writingDirection: 'rtl',
+  },
   primaryBtn: {
     width: '100%',
     flexDirection: 'row',
