@@ -299,7 +299,7 @@ async function callGeminiJson(prompt) {
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 26000);
+      const timer = setTimeout(() => controller.abort(), 9000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -309,7 +309,7 @@ async function callGeminiJson(prompt) {
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.25,
-              maxOutputTokens: 3200,
+              maxOutputTokens: 2000,
               responseMimeType: 'application/json',
             },
           }),
@@ -373,7 +373,7 @@ async function generateMasterLessonWithGemini({
     '5. الفقرة 5 (blockType:"trap", difficultyTier:"advanced"): أفخاخ الامتحان والزيتونة الذهبية في 60 ثانية — عبّئ trapWrong (الغلط الشائع) و trapRight (الصح) + 3 نقاط ذهبية للزيتونة.',
     '',
     'معايير الجودة اللغوية والنفسية الصارمة:',
-    '- لغة عربية سليمة إملائيًا ودقيقة علميًا على السبورة، وعامية مصرية مهذبة ومشجّعة جدًا في speechText (80 إلى 110 كلمة لكل فقرة، بدون أي رموز مثل * أو # أو _).',
+    '- لغة عربية سليمة إملائيًا ودقيقة علميًا على السبورة (3 نقاط واضحة لكل فقرة)، وعامية مصرية مهذبة ومشجّعة جدًا في speechText (50 إلى 75 كلمة لكل فقرة، بدون أي رموز مثل * أو # أو _).',
     '- لهجة دافئة تخفض قلق الامتحان وتبني ثقة الطالب دون أي إحباط أو تقليل.',
     '- ممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
   ]
@@ -663,7 +663,7 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 14000);
+      const timer = setTimeout(() => controller.abort(), 9000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {

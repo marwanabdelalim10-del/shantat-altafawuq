@@ -1,6 +1,10 @@
 {
   "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
+  "functions": {
+    "api/tutor.js": { "maxDuration": 30 },
+    "api/tts.js": { "maxDuration": 30 }
+  },
   "headers": [
     {
       "source": "/(.*)",

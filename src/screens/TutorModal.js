@@ -56,7 +56,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
   const [revealedCount, setRevealedCount] = useState(1);
-  const [loadingIntro, setLoadingIntro] = useState(false);
+  const [loadingIntro, setLoadingIntro] = useState(true);
   const [lessonCanonical, setLessonCanonical] = useState(false);
 
   const [chatInput, setChatInput] = useState('');
@@ -139,10 +139,26 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   useEffect(() => {
     if (!visible || !bankReady) return undefined;
     let active = true;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 22000) : null;
+
+    const fallbackSegs = [
+      {
+        title: `1. خريطة الدرس: ${lessonTitle}`,
+        blockType: 'hook',
+        difficultyTier: 'basic',
+        boardTitle: lessonTitle,
+        boardPoints: lessonFacts.length
+          ? lessonFacts.slice(0, 3).map((f) => f.hint || f.question)
+          : [`المادة: ${subjObj.name}`, 'افهم الفكرة الأساسية ثم طبّق فورًا في تبويب «حل مع المدرّس».'],
+        speechText: `أهلاً بك يا بطل في درس ${lessonTitle} لمادة ${subjObj.name}. ركّز في النقاط الأساسية على السبورة، وتقدر تسألني أي سؤال أو تبدأ الحل مع المدرّس فورًا.`,
+      },
+    ];
 
     fetch(`${PUBLIC_APP_URL}/api/tutor`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller?.signal,
       body: JSON.stringify({
         mode: contentMode === 'review' ? 'unit_review' : 'lesson_intro',
         gradeId: gradeObj.id,
@@ -156,8 +172,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     })
       .then((r) => r.json())
       .then((data) => {
+        if (abortTimer) clearTimeout(abortTimer);
         if (!active) return;
-        const segs = Array.isArray(data?.segments) && data.segments.length ? data.segments : [];
+        const segs = Array.isArray(data?.segments) && data.segments.length ? data.segments : fallbackSegs;
         setSegments(segs);
         setLessonCanonical(Boolean(data?.canonical));
         setSegIdx(0);
@@ -176,20 +193,19 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         }
       })
       .catch(() => {
+        if (abortTimer) clearTimeout(abortTimer);
         if (!active) return;
-        setSegments([
-          {
-            title: `مدخل: ${lessonTitle}`,
-            boardTitle: lessonTitle,
-            boardPoints: lessonFacts.slice(0, 2).map((f) => f.hint || f.question),
-            speechText: `أهلاً بك في درس ${lessonTitle} لمادة ${subjObj.name}. ركّز في النقاط الأساسية على السبورة وجاهز نجاوب كل أسئلتك.`,
-          },
-        ]);
+        setSegments(fallbackSegs);
+        setLessonCanonical(false);
+        setSegIdx(0);
+        setRevealedCount(1);
         setLoadingIntro(false);
       });
 
     return () => {
       active = false;
+      if (abortTimer) clearTimeout(abortTimer);
+      if (controller) controller.abort();
       stopTutorSpeech();
     };
   }, [visible, bankReady, contentMode, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
@@ -485,12 +501,14 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           {/* TAB 1: EXPLAIN + CHALKBOARD */}
           {stepTab === 'explain' && (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              {loadingIntro ? (
+              {loadingIntro || !currentSegment ? (
                 <View style={{ padding: 24, alignItems: 'center', gap: 10 }}>
                   <ActivityIndicator size="large" color={theme.primary} />
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: theme.muted }}>جاري تحضير سبورة الدرس...</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: theme.muted }}>
+                    جاري تحضير سبورة الدرس الكاملة (يُحفظ مرة واحدة للأبد)...
+                  </Text>
                 </View>
-              ) : currentSegment ? (
+              ) : (
                 <>
                   {/* Canonical Master Lesson Badge + Chapter Stepper */}
                   <View style={styles.stepperWrap}>
@@ -680,7 +698,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     </TouchableOpacity>
                   </View>
                 </>
-              ) : null}
+              )}
             </View>
           )}
 
