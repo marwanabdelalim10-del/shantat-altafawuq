@@ -813,7 +813,17 @@ function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }
   };
 }
 
-async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle, message, history = [], lessonFacts = [] }) {
+async function callGeminiTutor({
+  gradeName,
+  subjectId,
+  subjectName,
+  lessonTitle,
+  message,
+  history = [],
+  lessonFacts = [],
+  imageBase64 = '',
+  imageMimeType = 'image/jpeg',
+}) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { text: null, status: 'no_key' };
 
@@ -821,13 +831,16 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
     .map((f, i) => `${i + 1}) ${f.question} -> الصح: ${f.answer || ''} | الشرح: ${f.hint || ''}`)
     .join('\n');
 
+  const hasImage = Boolean(imageBase64 && imageBase64.length > 100);
   const systemPrompt = [
     `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
     getSubjectPlaybook(subjectId),
-    'القواعد الصارمة للدقة العلمية والوضوح (هذه الإجابة ستُحفظ كمرجع دائم في بنك أسئلة ومنتدى الطلاب!):',
+    'القواعد الصارمة للدقة العلمية والوضوح:',
     '- تأكّد 100% من صحة الإجابة العلمية ومطابقتها التامة للمنهج المصري الرسمي بدون أي معلومة مغلوطة أو تخمين.',
-    '- اشرح بوضوح وسهولة تامة بالعامية المصرية المهذبة في 3 إلى 6 جمل منظمة: (الإجابة المباشرة والقاعدة ← مثال قصير أو توضيح بالأرقام ← الخلاصة) بدون رموز ماركداون (* أو #).',
+    hasImage
+      ? '- الطالب أرسل لك صورة سؤال دراسي: اقرأ السؤال الموجود في الصورة بدقة أولاً، وإذا لم يكن سؤالًا دراسيًا أو كانت الصورة غير واضحة اطلب منه بلطف تصوير السؤال بوضوح. أما إذا كان سؤالًا دراسيًا فاشرح خطوات الحل بوضوح وسهولة واذكر الإجابة الصحيحة النهائية بدقة 100% بدون رموز ماركداون (* أو #).'
+      : '- اشرح بوضوح وسهولة تامة بالعامية المصرية المهذبة في 3 إلى 6 جمل منظمة: (الإجابة المباشرة والقاعدة ← مثال قصير أو توضيح بالأرقام ← الخلاصة) بدون رموز ماركداون (* أو #).',
     '- التزم فقط بالمنهج المصري ولا تذكر أسماء أي مدرسين حقيقيين أو قنوات خارجية.',
     '- إذا أخطأ الطالب أو استصعب نقطة، شجّعه أولاً ثم وجّهه بخطوات التفكير الواضحة.',
     factsText ? `مرجع أسئلة الدرس:\n${factsText}` : '',
@@ -843,15 +856,32 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
       parts: [{ text: String(h.text).slice(0, 400) }],
     });
   }
-  contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, 500) }] });
+  const userParts = [
+    {
+      text: String(
+        message || (hasImage ? 'اشرحلي حل السؤال الموجود في الصورة خطوة بخطوة واذكر الإجابة الصحيحة.' : '')
+      ).slice(0, 500),
+    },
+  ];
+  if (hasImage) {
+    userParts.push({
+      inlineData: {
+        mimeType: imageMimeType,
+        data: imageBase64,
+      },
+    });
+  }
+  contents.push({ role: 'user', parts: userParts });
 
-  const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
+  const models = hasImage
+    ? ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+    : ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
   const statuses = [];
 
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
+      const timer = setTimeout(() => controller.abort(), hasImage ? 18000 : 12000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -860,7 +890,7 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents,
-            generationConfig: { temperature: 0.35, maxOutputTokens: 550 },
+            generationConfig: { temperature: 0.3, maxOutputTokens: hasImage ? 750 : 550 },
           }),
           signal: controller.signal,
         }
@@ -1063,10 +1093,17 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, items });
     }
 
-    // ==================== INTERACTIVE Q&A CHAT (WITH PERMANENT SHARED BANK) ====================
-    const message = String(body.message || '').trim();
-    if (!message) {
-      return res.status(400).json({ ok: false, error: 'اكتب سؤالك أولاً.' });
+    // ==================== INTERACTIVE Q&A CHAT (TEXT, VOICE TRANSCRIPT & IMAGE QUESTION) ====================
+    const rawImage = typeof body.imageBase64 === 'string' ? body.imageBase64.replace(/^data:image\/[a-z+]+;base64,/i, '').trim() : '';
+    const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const imageMimeType = allowedMimes.has(String(body.imageMimeType || '').toLowerCase())
+      ? String(body.imageMimeType).toLowerCase()
+      : 'image/jpeg';
+    const hasImage = rawImage.length > 100 && rawImage.length <= 2_100_000;
+
+    const message = String(body.message || '').trim() || (hasImage ? 'اشرحلي حل السؤال الموجود في الصورة خطوة بخطوة واذكر الإجابة الصحيحة.' : '');
+    if (!message && !hasImage) {
+      return res.status(400).json({ ok: false, error: 'اكتب سؤالك أو سجّله بالصوت أو صوّر السؤال أولاً.' });
     }
 
     if (OFF_TOPIC_RE.test(message)) {
@@ -1082,8 +1119,8 @@ async function handler(req, res) {
     const normalizedQ = normalizeArabicQuestion(message);
     const qaKey = buildQaKey({ gradeId, subjectId, gradeName, subjectName, question: message });
 
-    // L1 & L2 Shared Scientific Q&A Bank lookup (0 AI cost & DOES NOT deduct student's daily quota!)
-    if (normalizedQ.length >= 4 && !PII_CHECK_RE.test(message)) {
+    // L1 & L2 Shared Scientific Q&A Bank lookup for text/voice questions (0 AI cost & DOES NOT deduct quota!)
+    if (!hasImage && normalizedQ.length >= 4 && !PII_CHECK_RE.test(message)) {
       if (QA_MEM_CACHE.has(qaKey)) {
         const hit = QA_MEM_CACHE.get(qaKey);
         return res.status(200).json({
@@ -1142,11 +1179,13 @@ async function handler(req, res) {
       message,
       history: body.history,
       lessonFacts,
+      imageBase64: hasImage ? rawImage : '',
+      imageMimeType,
     });
 
     if (aiRes?.text) {
-      // Persist verified scientific Q&A permanently in Supabase for reuse & Student Forum (ZERO PII)
-      if (normalizedQ.length >= 4 && !PII_CHECK_RE.test(message) && !PII_CHECK_RE.test(aiRes.text)) {
+      // Persist verified text/voice Q&A permanently in Supabase (NEVER store student images for minors' privacy!)
+      if (!hasImage && normalizedQ.length >= 4 && !PII_CHECK_RE.test(message) && !PII_CHECK_RE.test(aiRes.text)) {
         if (QA_MEM_CACHE.size >= MAX_MEM_QA) {
           QA_MEM_CACHE.delete(QA_MEM_CACHE.keys().next().value);
         }

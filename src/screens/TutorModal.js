@@ -1,13 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Modal,
   View,
   Text,
+  Image,
   TouchableOpacity,
   ScrollView,
   TextInput,
   StyleSheet,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
@@ -67,6 +69,11 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [sendingChat, setSendingChat] = useState(false);
   const [dailyRemaining, setDailyRemaining] = useState(12);
   const [lessonQaBank, setLessonQaBank] = useState([]);
+  const [isListeningVoice, setIsListeningVoice] = useState(false);
+  const [inputNotice, setInputNotice] = useState('');
+  const [pendingImage, setPendingImage] = useState(null); // { dataUrl, base64, mimeType }
+  const recognitionRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [practiceSelected, setPracticeSelected] = useState(null);
@@ -287,12 +294,19 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     );
   };
 
-  const handleSendChat = async (overrideMsg = null) => {
+  const handleSendChat = async (overrideMsg = null, overrideImg = null) => {
+    const imgObj = overrideImg || pendingImage;
     const text = String(overrideMsg ?? chatInput).trim();
-    if (!text || sendingChat) return;
+    if ((!text && !imgObj) || sendingChat) return;
     if (!overrideMsg) setChatInput('');
+    if (!overrideImg && pendingImage) setPendingImage(null);
+    setInputNotice('');
 
-    const nextHistory = [...chatHistory, { role: 'user', text }];
+    const displayUserMsg = text || '📷 صورة سؤال — اشرحلي الحل خطوة بخطوة';
+    const nextHistory = [
+      ...chatHistory,
+      { role: 'user', text: displayUserMsg, imageUri: imgObj?.dataUrl || null },
+    ];
     setChatHistory(nextHistory);
     setSendingChat(true);
     setMascotState('thinking');
@@ -312,7 +326,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           unitTitle,
           lessonTitle,
           message: text,
-          history: nextHistory.slice(-4),
+          imageBase64: imgObj?.base64 || '',
+          imageMimeType: imgObj?.mimeType || 'image/jpeg',
+          history: nextHistory.slice(-4).map((m) => ({ role: m.role, text: m.text })),
           lessonFacts,
         }),
       });
@@ -337,6 +353,98 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setSendingChat(false);
       setMascotState('idle');
     }
+  };
+
+  // Voice Question Input (Egyptian Arabic Web Speech Recognition — zero AI cost!)
+  const handleToggleVoiceInput = () => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      setInputNotice('التسجيل الصوتي متاح على متصفح الويب (Chrome / Edge / Safari).');
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setInputNotice('متصفحك لا يدعم تحويل الصوت لنص — يمكنك تصوير السؤال أو كتابته.');
+      return;
+    }
+    if (isListeningVoice && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      setIsListeningVoice(false);
+      return;
+    }
+    stopTutorSpeech();
+    setInputNotice('');
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'ar-EG';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => setIsListeningVoice(true);
+      rec.onresult = (evt) => {
+        const transcript = String(evt?.results?.[0]?.[0]?.transcript || '').trim();
+        setIsListeningVoice(false);
+        if (transcript) {
+          handleSendChat(transcript);
+        } else {
+          setInputNotice('لم أسمع السؤال بوضوح — جرّب تتكلم أقرب للميكروفون.');
+        }
+      };
+      rec.onerror = () => {
+        setIsListeningVoice(false);
+        setInputNotice('تأكد من السماح للمتصفح باستخدام الميكروفون ثم جرّب تاني.');
+      };
+      rec.onend = () => setIsListeningVoice(false);
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setIsListeningVoice(false);
+      setInputNotice('تعذر بدء الميكروفون الآن.');
+    }
+  };
+
+  // Photo / Camera Question Compression (resizes to <= 900px JPEG ~80KB for instant upload)
+  const handlePickImage = () => {
+    if (Platform.OS !== 'web') {
+      setInputNotice('تصوير السؤال متاح مباشرة من المتصفح الآن.');
+      return;
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+      fileInputRef.current.click();
+    }
+  };
+
+  const handleImageFileChange = (e) => {
+    const file = e?.target?.files?.[0];
+    if (!file) return;
+    if (!String(file.type || '').startsWith('image/')) {
+      setInputNotice('اختر ملف صورة فقط (JPG أو PNG).');
+      return;
+    }
+    setInputNotice('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || '');
+      const img = new window.Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.78);
+        const base64 = compressedUrl.split(',')[1] || '';
+        setPendingImage({ dataUrl: compressedUrl, base64, mimeType: 'image/jpeg' });
+      };
+      img.onerror = () => setInputNotice('تعذر قراءة الصورة — جرّب صورة أخرى أوضح.');
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
   };
 
   const currentPracticeQ = practiceQuestions[practiceIdx] || null;
@@ -953,6 +1061,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                           ✓ إجابة معتمدة من بنك الأسئلة (لم تُخصم من حصتك اليومية)
                         </Text>
                       )}
+                      {m.imageUri ? (
+                        <Image
+                          source={{ uri: m.imageUri }}
+                          style={{ width: 210, height: 140, borderRadius: 10, marginBottom: 6, alignSelf: 'flex-end' }}
+                          resizeMode="cover"
+                        />
+                      ) : null}
                       <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, textAlign: 'right', lineHeight: 22 }}>
                         {formatFormulaText(m.text)}
                       </Text>
@@ -967,6 +1082,77 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 {sendingChat && <ActivityIndicator color={theme.primary} />}
               </View>
 
+              {/* Voice Listening Indicator / Notices */}
+              {isListeningVoice && (
+                <View style={styles.listeningBanner}>
+                  <TouchableOpacity onPress={handleToggleVoiceInput} style={styles.stopRecBtn}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>إيقاف</Text>
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 13, fontWeight: '900', color: '#FECDD3', textAlign: 'right', flex: 1 }}>
+                    🎙️ جاري الاستماع لسؤالك... تكلّم الآن بوضوح
+                  </Text>
+                </View>
+              )}
+
+              {inputNotice ? (
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#F59E0B', textAlign: 'right' }}>
+                  {inputNotice}
+                </Text>
+              ) : null}
+
+              {/* Pending Question Photo Preview */}
+              {pendingImage && (
+                <View style={[styles.imagePreviewBar, { backgroundColor: theme.cardSoft, borderColor: theme.primaryBright }]}>
+                  <TouchableOpacity onPress={() => setPendingImage(null)} style={styles.glossaryCloseBtn}>
+                    <AppIcon name="close" size={14} color={theme.text} />
+                  </TouchableOpacity>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text, flex: 1, textAlign: 'right' }}>
+                    صورة السؤال جاهزة — اضغط «اسأل» لحلها فورًا!
+                  </Text>
+                  <Image
+                    source={{ uri: pendingImage.dataUrl }}
+                    style={{ width: 52, height: 52, borderRadius: 10 }}
+                    resizeMode="cover"
+                  />
+                </View>
+              )}
+
+              {/* Multimodal Action Strip: Voice Question + Photo Question */}
+              <View style={styles.mediaActionsRow}>
+                <TouchableOpacity
+                  onPress={handlePickImage}
+                  disabled={sendingChat}
+                  style={[styles.mediaBtn, { backgroundColor: theme.infoSoft, borderColor: theme.infoAccent }]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: theme.blue }}>📷 صوّر أو ارفع سؤال</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleToggleVoiceInput}
+                  disabled={sendingChat}
+                  style={[
+                    styles.mediaBtn,
+                    {
+                      backgroundColor: isListeningVoice ? '#9F1239' : theme.successSoft,
+                      borderColor: isListeningVoice ? '#FB7185' : theme.emerald,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: isListeningVoice ? '#FFFFFF' : theme.emerald }}>
+                    {isListeningVoice ? '⏹️ إيقاف التسجيل' : '🎙️ اسأل بالصوت (فويس)'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {Platform.OS === 'web' && (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageFileChange}
+                  style={{ display: 'none' }}
+                />
+              )}
+
               <View style={styles.chatInputRow}>
                 <TouchableOpacity
                   style={[styles.sendBtn, { backgroundColor: theme.brand || '#C2410C' }]}
@@ -977,7 +1163,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 </TouchableOpacity>
                 <TextInput
                   style={[styles.chatInput, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
-                  placeholder="اكتب سؤالك عن الدرس هنا..."
+                  placeholder={pendingImage ? 'أضف ملاحظة اختيارية أو اضغط «اسأل»...' : 'اكتب سؤالك أو استخدم الفويس أو الكاميرا...'}
                   placeholderTextColor={theme.muted}
                   value={chatInput}
                   onChangeText={setChatInput}
@@ -1353,6 +1539,40 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   chatInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  mediaActionsRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  mediaBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listeningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#881337',
+    borderWidth: 1,
+    borderColor: '#FB7185',
+  },
+  stopRecBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#E11D48',
+  },
+  imagePreviewBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
   chatInput: {
     flex: 1,
     minHeight: 44,
