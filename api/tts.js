@@ -102,57 +102,68 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
   if (!apiKey) return { result: null, status: 'no_key' };
 
   const prebuiltVoice = voice === 'salma' ? 'Aoede' : 'Puck';
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text }] }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: prebuiltVoice },
+  const models = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
+  const statuses = [];
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 16000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: prebuiltVoice },
+                },
               },
             },
-          },
-        }),
-        signal: controller.signal,
+          }),
+          signal: controller.signal,
+        }
+      );
+      clearTimeout(timer);
+      if (!res.ok) {
+        statuses.push(`${model}:${res.status}`);
+        continue;
       }
-    );
-    clearTimeout(timer);
-    if (!res.ok) return { result: null, status: `gemini_tts:${res.status}` };
-    const data = await res.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const inline = parts.find((p) => p?.inlineData?.data)?.inlineData;
-    if (!inline?.data) return { result: null, status: 'gemini_tts:no_audio' };
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const inline = parts.find((p) => p?.inlineData?.data)?.inlineData;
+      if (!inline?.data) {
+        statuses.push(`${model}:no_audio`);
+        continue;
+      }
 
-    if (String(inline.mimeType || '').includes('L16') || String(inline.mimeType || '').includes('pcm')) {
-      const wavBuf = pcm16ToWav(Buffer.from(inline.data, 'base64'), 24000, 1);
+      if (String(inline.mimeType || '').includes('L16') || String(inline.mimeType || '').includes('pcm')) {
+        const wavBuf = pcm16ToWav(Buffer.from(inline.data, 'base64'), 24000, 1);
+        return {
+          result: {
+            audioBase64: wavBuf.toString('base64'),
+            mimeType: 'audio/wav',
+            provider: 'gemini-tts',
+          },
+          status: 'ok',
+        };
+      }
       return {
         result: {
-          audioBase64: wavBuf.toString('base64'),
-          mimeType: 'audio/wav',
+          audioBase64: inline.data,
+          mimeType: inline.mimeType || 'audio/mpeg',
           provider: 'gemini-tts',
         },
         status: 'ok',
       };
+    } catch (e) {
+      statuses.push(`${model}:${e?.name || 'err'}`);
     }
-    return {
-      result: {
-        audioBase64: inline.data,
-        mimeType: inline.mimeType || 'audio/mpeg',
-        provider: 'gemini-tts',
-      },
-      status: 'ok',
-    };
-  } catch (e) {
-    return { result: null, status: `gemini_tts:${e?.name || 'err'}` };
   }
+  return { result: null, status: statuses.join(',') || 'err' };
 }
 
 async function synthesizeElevenLabs(text) {

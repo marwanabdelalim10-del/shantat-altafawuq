@@ -153,7 +153,7 @@ async function callGeminiTutor({ gradeName, subjectName, lessonTitle, message, h
   }
   contents.push({ role: 'user', parts: [{ text: String(message || '').slice(0, 500) }] });
 
-  const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+  const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen'];
   const statuses = [];
 
   for (const model of models) {
