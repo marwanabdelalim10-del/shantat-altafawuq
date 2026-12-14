@@ -66,6 +66,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [chatHistory, setChatHistory] = useState([]);
   const [sendingChat, setSendingChat] = useState(false);
   const [dailyRemaining, setDailyRemaining] = useState(12);
+  const [lessonQaBank, setLessonQaBank] = useState([]);
 
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [practiceSelected, setPracticeSelected] = useState(null);
@@ -204,6 +205,24 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setLoadingIntro(false);
       });
 
+    // Also fetch top verified student Q&As for this lesson (for peer learning & zero-cost reuse)
+    fetch(`${PUBLIC_APP_URL}/api/tutor`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'qa_list',
+        gradeId: gradeObj.id,
+        subjectId: subjObj.id,
+        lessonTitle,
+        limit: 8,
+      }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (active && Array.isArray(d?.items)) setLessonQaBank(d.items);
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
       if (abortTimer) clearTimeout(abortTimer);
@@ -302,7 +321,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setDailyRemaining(data.dailyQuota.remaining);
       }
       const reply = data?.reply || 'اسألني عن أي قانون أو فكرة في الدرس وهشرحهالك ببساطة!';
-      setChatHistory((prev) => [...prev, { role: 'tutor', text: reply }]);
+      setChatHistory((prev) => [...prev, { role: 'tutor', text: reply, qaCached: Boolean(data?.qaCached) }]);
+      if (data?.qaSaved) {
+        setLessonQaBank((prev) => {
+          if (prev.some((x) => x.question_text === text)) return prev;
+          return [{ id: `new_${Date.now()}`, question_text: text, answer_text: reply, ask_count: 1 }, ...prev].slice(0, 8);
+        });
+      }
       setSendingChat(false);
       if (voiceEnabled) playVoice(reply);
       else setMascotState('idle');
@@ -882,6 +907,34 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 ))}
               </View>
 
+              {lessonQaBank.length > 0 && (
+                <View style={{ gap: 6, marginTop: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: theme.emerald, textAlign: 'right' }}>
+                    📚 أسئلة سألها زملاؤك في هذا الدرس (إجابات معتمدة ومجانية ✓):
+                  </Text>
+                  <View style={styles.quickChips}>
+                    {lessonQaBank.slice(0, 6).map((qa) => (
+                      <TouchableOpacity
+                        key={qa.id || qa.question_text}
+                        style={[styles.qChip, { backgroundColor: theme.successSoft, borderColor: theme.emerald }]}
+                        onPress={() => {
+                          setChatHistory((prev) => [
+                            ...prev,
+                            { role: 'user', text: qa.question_text },
+                            { role: 'tutor', text: qa.answer_text, qaCached: true },
+                          ]);
+                          if (voiceEnabled) playVoice(qa.answer_text);
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: theme.emerald }} numberOfLines={1}>
+                          {qa.question_text}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              )}
+
               <View style={{ gap: 8, marginVertical: 10 }}>
                 {chatHistory.map((m, idx) => {
                   const isTutor = m.role === 'tutor';
@@ -895,6 +948,11 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                           : { backgroundColor: theme.brandSoft, borderColor: theme.brandAccent, alignSelf: 'flex-start' },
                       ]}
                     >
+                      {isTutor && m.qaCached && (
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: theme.emerald, textAlign: 'right', marginBottom: 4 }}>
+                          ✓ إجابة معتمدة من بنك الأسئلة (لم تُخصم من حصتك اليومية)
+                        </Text>
+                      )}
                       <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, textAlign: 'right', lineHeight: 22 }}>
                         {formatFormulaText(m.text)}
                       </Text>

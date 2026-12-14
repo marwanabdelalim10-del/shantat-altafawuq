@@ -10,6 +10,8 @@ const {
   getSubjectPlaybook,
   checkDailyChatQuota,
   DAILY_CHAT_LIMIT,
+  normalizeArabicQuestion,
+  buildQaKey,
 } = tutorHandler;
 const { pcm16ToWav } = require('../api/tts');
 
@@ -106,6 +108,15 @@ test('Daily AI chat quota allows 12 questions per student per day then falls bac
   const over = checkDailyChatQuota(testUser);
   assert.equal(over.allowed, false);
   assert.equal(over.remaining, 0);
+});
+
+test('Arabic Q&A normalizer maps equivalent student questions to the exact same canonical qa_key', () => {
+  const n1 = normalizeArabicQuestion('يا مستر يعني إيه المقاومة النوعية؟');
+  const n2 = normalizeArabicQuestion('يعنى ايه المقاومه النوعيه');
+  assert.equal(n1, n2);
+  const k1 = buildQaKey({ gradeId: '3sec', subjectId: 'physics', question: 'يا مستر يعني إيه المقاومة النوعية؟' });
+  const k2 = buildQaKey({ gradeId: '3SEC', subjectId: 'PHYSICS', question: 'يعنى ايه المقاومه النوعيه' });
+  assert.equal(k1, k2);
 });
 
 test('Tutor pilot blocks off-topic questions and answers curriculum questions', () => {

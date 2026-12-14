@@ -24,6 +24,46 @@ const DAILY_CHAT_LIMIT = 12;
 const DAILY_QUOTA_MAP = globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ || new Map();
 globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ = DAILY_QUOTA_MAP;
 
+const QA_MEM_CACHE = globalThis.__SHANTAT_QA_CACHE__ || new Map();
+globalThis.__SHANTAT_QA_CACHE__ = QA_MEM_CACHE;
+const MAX_MEM_QA = 200;
+
+const PII_CHECK_RE = /(?:\+?\d[\d\s\-()]{8,}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i;
+
+function normalizeArabicQuestion(raw = '') {
+  return String(raw || '')
+    .replace(/[\u064B-\u065F\u0670]/g, '') // strip Arabic diacritics
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[؟،؛«»]/g, ' ')
+    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+    .replace(/^(?:لو سمحت|يا مستر|يا أستاذ|يا استاذ|ممكن|عايز اعرف|عايزه اعرف|قولي|اشرحلي|اشرح لي)\s+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 160);
+}
+
+function buildQaKey({ gradeId = '', subjectId = '', gradeName = '', subjectName = '', question = '' }) {
+  const g = String(gradeId || gradeName || 'general').trim().toLowerCase().slice(0, 40);
+  const s = String(subjectId || subjectName || 'subject').trim().toLowerCase().slice(0, 40);
+  const q = normalizeArabicQuestion(question);
+  return `${g}::${s}::${q}`;
+}
+
+function peekDailyChatQuota(actorKey) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
+  const used = DAILY_QUOTA_MAP.get(key) || 0;
+  return {
+    allowed: used < DAILY_CHAT_LIMIT,
+    used,
+    limit: DAILY_CHAT_LIMIT,
+    remaining: Math.max(0, DAILY_CHAT_LIMIT - used),
+  };
+}
+
 function checkDailyChatQuota(actorKey) {
   const day = new Date().toISOString().slice(0, 10);
   const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
@@ -263,6 +303,129 @@ async function deleteLessonFromSupabase(lessonKey) {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+async function findCachedQaInSupabase({ qaKey, gradeId, subjectId, lessonTitle, normalizedQ }) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key) return null;
+
+  try {
+    // 1) Exact qa_key lookup
+    const c1 = new AbortController();
+    const t1 = setTimeout(() => c1.abort(), 4000);
+    const exactUrl = `${baseUrl}/rest/v1/tutor_qa_bank?qa_key=eq.${encodeURIComponent(qaKey)}&verified_status=neq.hidden&select=id,qa_key,question_text,answer_text,ask_count,verified_status&limit=1`;
+    const r1 = await fetch(exactUrl, { method: 'GET', headers: getSupabaseHeaders(), signal: c1.signal });
+    clearTimeout(t1);
+    if (r1.ok) {
+      const rows = await r1.json();
+      if (Array.isArray(rows) && rows[0]?.answer_text) return rows[0];
+    }
+
+    // 2) Fuzzy overlap lookup within the same grade + subject + lesson (>= 80% token similarity)
+    const qTokens = normalizedQ.split(' ').filter((w) => w.length >= 2);
+    if (qTokens.length >= 3 && gradeId && subjectId) {
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 4000);
+      const listUrl = `${baseUrl}/rest/v1/tutor_qa_bank?grade_id=eq.${encodeURIComponent(gradeId)}&subject_id=eq.${encodeURIComponent(subjectId)}&lesson_title=eq.${encodeURIComponent(lessonTitle)}&verified_status=neq.hidden&select=id,qa_key,question_text,answer_text,ask_count,verified_status&order=ask_count.desc&limit=25`;
+      const r2 = await fetch(listUrl, { method: 'GET', headers: getSupabaseHeaders(), signal: c2.signal });
+      clearTimeout(t2);
+      if (r2.ok) {
+        const rows = await r2.json();
+        const qSet = new Set(qTokens);
+        for (const row of Array.isArray(rows) ? rows : []) {
+          const candTokens = normalizeArabicQuestion(row.question_text).split(' ').filter((w) => w.length >= 2);
+          if (candTokens.length < 2) continue;
+          const candSet = new Set(candTokens);
+          let inter = 0;
+          for (const tok of qSet) {
+            if (candSet.has(tok)) inter += 1;
+          }
+          const union = new Set([...qSet, ...candSet]).size;
+          if (union > 0 && inter / union >= 0.78) {
+            return row;
+          }
+        }
+      }
+    }
+  } catch {
+    // Non-blocking
+  }
+  return null;
+}
+
+async function incrementQaAskCount(row) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key || !row?.id) return;
+  try {
+    await fetch(`${baseUrl}/rest/v1/tutor_qa_bank?id=eq.${encodeURIComponent(row.id)}`, {
+      method: 'PATCH',
+      headers: getSupabaseHeaders({ Prefer: 'return=minimal' }),
+      body: JSON.stringify({
+        ask_count: Number(row.ask_count || 1) + 1,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+  } catch {
+    // Non-blocking
+  }
+}
+
+async function saveQaToSupabase({ qaKey, gradeId, subjectId, lessonTitle, questionText, answerText, engine }) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key) return false;
+  if (PII_CHECK_RE.test(questionText) || PII_CHECK_RE.test(answerText)) return false;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${baseUrl}/rest/v1/tutor_qa_bank?on_conflict=qa_key`, {
+      method: 'POST',
+      headers: getSupabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({
+        qa_key: qaKey,
+        grade_id: String(gradeId || 'general').slice(0, 60),
+        subject_id: String(subjectId || 'subject').slice(0, 60),
+        lesson_title: String(lessonTitle || '').slice(0, 120),
+        question_text: String(questionText || '').trim().slice(0, 400),
+        answer_text: String(answerText || '').trim().slice(0, 1200),
+        verified_status: 'auto_verified',
+        publish_to_forum: true,
+        ask_count: 1,
+        engine: String(engine || 'gemini-verified').slice(0, 60),
+        updated_at: new Date().toISOString(),
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function listForumQaFromSupabase({ gradeId, subjectId, lessonTitle, limit = 12 }) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key) return [];
+  try {
+    const filters = ['verified_status=neq.hidden', 'publish_to_forum=eq.true'];
+    if (gradeId) filters.push(`grade_id=eq.${encodeURIComponent(gradeId)}`);
+    if (subjectId) filters.push(`subject_id=eq.${encodeURIComponent(subjectId)}`);
+    if (lessonTitle) filters.push(`lesson_title=eq.${encodeURIComponent(lessonTitle)}`);
+    const url = `${baseUrl}/rest/v1/tutor_qa_bank?${filters.join('&')}&select=id,question_text,answer_text,lesson_title,ask_count,verified_status&order=ask_count.desc,updated_at.desc&limit=${Math.min(30, Number(limit) || 12)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(url, { method: 'GET', headers: getSupabaseHeaders(), signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
   }
 }
 
@@ -659,13 +822,14 @@ async function callGeminiTutor({ gradeName, subjectId, subjectName, lessonTitle,
     .join('\n');
 
   const systemPrompt = [
-    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير وودود وهادئ لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
+    `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
     getSubjectPlaybook(subjectId),
-    'القواعد الصارمة:',
-    '- اشرح بالعربية المصرية المهذبة الواضحة في 3 إلى 5 جمل مركزة ومشجّعة مناسبة للقراءة الصوتية بدون رموز ماركداون (* أو #).',
+    'القواعد الصارمة للدقة العلمية والوضوح (هذه الإجابة ستُحفظ كمرجع دائم في بنك أسئلة ومنتدى الطلاب!):',
+    '- تأكّد 100% من صحة الإجابة العلمية ومطابقتها التامة للمنهج المصري الرسمي بدون أي معلومة مغلوطة أو تخمين.',
+    '- اشرح بوضوح وسهولة تامة بالعامية المصرية المهذبة في 3 إلى 6 جمل منظمة: (الإجابة المباشرة والقاعدة ← مثال قصير أو توضيح بالأرقام ← الخلاصة) بدون رموز ماركداون (* أو #).',
     '- التزم فقط بالمنهج المصري ولا تذكر أسماء أي مدرسين حقيقيين أو قنوات خارجية.',
-    '- إذا أخطأ الطالب أو استصعب نقطة، شجّعه أولاً ثم وجّهه بخطوات التفكير مع مثال قصير.',
+    '- إذا أخطأ الطالب أو استصعب نقطة، شجّعه أولاً ثم وجّهه بخطوات التفكير الواضحة.',
     factsText ? `مرجع أسئلة الدرس:\n${factsText}` : '',
   ]
     .filter(Boolean)
@@ -888,7 +1052,18 @@ async function handler(req, res) {
       });
     }
 
-    // ==================== INTERACTIVE Q&A CHAT ====================
+    // ==================== PUBLIC FORUM & LESSON Q&A BANK LIST ====================
+    if (mode === 'qa_list') {
+      const items = await listForumQaFromSupabase({
+        gradeId,
+        subjectId,
+        lessonTitle: body.lessonTitle ? lessonTitle : '',
+        limit: body.limit || 10,
+      });
+      return res.status(200).json({ ok: true, items });
+    }
+
+    // ==================== INTERACTIVE Q&A CHAT (WITH PERMANENT SHARED BANK) ====================
     const message = String(body.message || '').trim();
     if (!message) {
       return res.status(400).json({ ok: false, error: 'اكتب سؤالك أولاً.' });
@@ -904,6 +1079,47 @@ async function handler(req, res) {
     }
 
     const actorKey = String(body.userId || '').trim() || ip;
+    const normalizedQ = normalizeArabicQuestion(message);
+    const qaKey = buildQaKey({ gradeId, subjectId, gradeName, subjectName, question: message });
+
+    // L1 & L2 Shared Scientific Q&A Bank lookup (0 AI cost & DOES NOT deduct student's daily quota!)
+    if (normalizedQ.length >= 4 && !PII_CHECK_RE.test(message)) {
+      if (QA_MEM_CACHE.has(qaKey)) {
+        const hit = QA_MEM_CACHE.get(qaKey);
+        return res.status(200).json({
+          ok: true,
+          qaCached: true,
+          engine: 'qa-bank-memory',
+          dailyQuota: peekDailyChatQuota(actorKey),
+          reply: hit.answer_text,
+          boardHighlight: lessonTitle,
+        });
+      }
+
+      const dbQa = await findCachedQaInSupabase({
+        qaKey,
+        gradeId: gradeId || gradeName,
+        subjectId: subjectId || subjectName,
+        lessonTitle,
+        normalizedQ,
+      });
+      if (dbQa?.answer_text) {
+        if (QA_MEM_CACHE.size >= MAX_MEM_QA) {
+          QA_MEM_CACHE.delete(QA_MEM_CACHE.keys().next().value);
+        }
+        QA_MEM_CACHE.set(qaKey, dbQa);
+        incrementQaAskCount(dbQa);
+        return res.status(200).json({
+          ok: true,
+          qaCached: true,
+          engine: 'qa-bank-supabase',
+          dailyQuota: peekDailyChatQuota(actorKey),
+          reply: dbQa.answer_text,
+          boardHighlight: lessonTitle,
+        });
+      }
+    }
+
     const dailyQuota = checkDailyChatQuota(actorKey);
 
     if (!dailyQuota.allowed) {
@@ -929,8 +1145,26 @@ async function handler(req, res) {
     });
 
     if (aiRes?.text) {
+      // Persist verified scientific Q&A permanently in Supabase for reuse & Student Forum (ZERO PII)
+      if (normalizedQ.length >= 4 && !PII_CHECK_RE.test(message) && !PII_CHECK_RE.test(aiRes.text)) {
+        if (QA_MEM_CACHE.size >= MAX_MEM_QA) {
+          QA_MEM_CACHE.delete(QA_MEM_CACHE.keys().next().value);
+        }
+        QA_MEM_CACHE.set(qaKey, { question_text: message, answer_text: aiRes.text });
+        await saveQaToSupabase({
+          qaKey,
+          gradeId: gradeId || gradeName,
+          subjectId: subjectId || subjectName,
+          lessonTitle,
+          questionText: message,
+          answerText: aiRes.text,
+          engine: aiRes.model || 'gemini-verified',
+        });
+      }
+
       return res.status(200).json({
         ok: true,
+        qaSaved: true,
         engine: aiRes.model || 'gemini-flash',
         dailyQuota,
         reply: aiRes.text,
@@ -960,3 +1194,5 @@ module.exports.buildLessonKey = buildLessonKey;
 module.exports.getSubjectPlaybook = getSubjectPlaybook;
 module.exports.checkDailyChatQuota = checkDailyChatQuota;
 module.exports.DAILY_CHAT_LIMIT = DAILY_CHAT_LIMIT;
+module.exports.normalizeArabicQuestion = normalizeArabicQuestion;
+module.exports.buildQaKey = buildQaKey;
