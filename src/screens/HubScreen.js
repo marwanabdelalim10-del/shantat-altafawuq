@@ -7,6 +7,8 @@ import {
   TextInput,
   StyleSheet,
   Alert,
+  Image,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
@@ -206,16 +208,191 @@ export default function HubScreen({
     return 'book';
   };
 
+  const isLight = theme.mode === 'light';
+  const cardWebShadow =
+    Platform.OS === 'web'
+      ? {
+          boxShadow: isLight
+            ? '0 10px 30px rgba(45, 27, 105, 0.055), 0 1px 2px rgba(45, 27, 105, 0.03)'
+            : '0 18px 44px rgba(0, 0, 0, 0.45)',
+        }
+      : null;
+  const heroWebBg =
+    Platform.OS === 'web'
+      ? {
+          backgroundImage: isLight
+            ? 'linear-gradient(248deg, #F5EEFF 0%, #E4E7FF 52%, #C9F3FA 100%)'
+            : 'linear-gradient(248deg, #1E1342 0%, #261A59 55%, #14324E 100%)',
+          boxShadow: isLight
+            ? '0 16px 40px rgba(109, 40, 217, 0.11), inset 0 1px 0 rgba(255,255,255,0.75)'
+            : '0 20px 46px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(167,139,250,0.18)',
+        }
+      : null;
+
+  const primaryRegion = (worldMap?.regions && worldMap.regions[0]) || null;
+  const previewLessons = (primaryRegion?.lessons || []).slice(0, 4);
+
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: theme.bg },
+        Platform.OS === 'web'
+          ? {
+              backgroundImage: isLight
+                ? 'radial-gradient(circle at 86% 6%, rgba(139, 92, 246, 0.09), transparent 34%), radial-gradient(circle at 10% 18%, rgba(6, 182, 212, 0.08), transparent 32%)'
+                : 'radial-gradient(circle at 84% 10%, rgba(124, 58, 237, 0.18), transparent 38%), radial-gradient(circle at 12% 85%, rgba(6, 182, 212, 0.13), transparent 42%)',
+            }
+          : null,
+      ]}
+    >
+      {/* Slim Unified Sticky Top Bar (Zero Multi-Row Clutter!) */}
+      <View
+        style={[
+          styles.topBarWrap,
+          {
+            backgroundColor: isLight ? 'rgba(255,255,255,0.88)' : 'rgba(18,15,36,0.88)',
+            borderBottomColor: theme.border,
+          },
+          Platform.OS === 'web' ? { backdropFilter: 'blur(16px)' } : null,
+        ]}
+      >
+        <View style={styles.topBarInner}>
+          {/* Left: Compact Stats + Admin/Teacher + Theme + Logout */}
+          <View style={styles.topBarLeft}>
+            <TouchableOpacity
+              style={[styles.iconPill, { backgroundColor: theme.roseSoft, borderColor: theme.border }]}
+              onPress={onLogout}
+              accessibilityLabel="تسجيل الخروج"
+            >
+              <AppIcon name="logout" size={15} color={theme.rose} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.iconPill, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+              onPress={onToggleTheme}
+              accessibilityLabel="تبديل المظهر"
+            >
+              <AppIcon name={isLight ? 'moon' : 'sun'} size={15} color={theme.text} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.topStatChip, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+              onPress={onOpenStreak}
+            >
+              <Text style={[styles.topStatVal, { color: theme.text }]}>{streak?.currentStreak ?? 0}</Text>
+              <AppIcon name="flame" size={14} color={theme.brandAccent || theme.primary} />
+            </TouchableOpacity>
+
+            <View style={[styles.topStatChip, { backgroundColor: theme.tealSoft || theme.cardSoft, borderColor: theme.tealBorder || theme.border }]}>
+              <Text style={[styles.topStatVal, { color: theme.teal || theme.primary }]}>
+                {xp.toLocaleString('en-US')} XP
+              </Text>
+            </View>
+
+            {isWide && (
+              <View style={[styles.topStatChip, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+                <Text style={[styles.topStatVal, { color: theme.text }]}>{coins}</Text>
+                <AppIcon name="coin" size={14} color={theme.goldAccent || theme.primary} />
+              </View>
+            )}
+
+            {isWide && (user.role === 'teacher' || isOwnerUser(user)) && (
+              <TouchableOpacity
+                style={[styles.topStatChip, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
+                onPress={onOpenTeacher}
+              >
+                <Text style={[styles.topStatVal, { color: theme.amber }]}>المعلم</Text>
+                <AppIcon name="teacher" size={13} color={theme.amber} />
+              </TouchableOpacity>
+            )}
+            {isWide && isOwnerUser(user) && (
+              <TouchableOpacity
+                style={[styles.topStatChip, { backgroundColor: '#082922', borderColor: 'rgba(52,211,153,0.45)' }]}
+                onPress={onOpenAdmin}
+              >
+                <Text style={[styles.topStatVal, { color: '#6EE7B7' }]}>الإدارة</Text>
+                <AppIcon name="barChart" size={13} color="#6EE7B7" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Center: Clean Pill Switcher with Highlighted Center "دروس أونلاين" */}
+          {isWide && (
+            <View style={[styles.topNavPill, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+              {[
+                { key: 'home', label: 'الرئيسية' },
+                { key: 'learn', label: 'تعلّم' },
+                { key: 'online', label: 'دروس أونلاين', special: true },
+                { key: 'community', label: 'المجتمع' },
+                { key: 'ranks', label: 'الترتيب' },
+                { key: 'me', label: 'حسابي' },
+              ].map((t) => {
+                const active = bottomTab === t.key;
+                if (t.special) {
+                  return (
+                    <TouchableOpacity
+                      key={t.key}
+                      style={[
+                        styles.topNavOnlineBtn,
+                        { backgroundColor: theme.brand },
+                        Platform.OS === 'web'
+                          ? {
+                              backgroundImage: 'linear-gradient(135deg, #7C3AED 0%, #5B21B6 55%, #0891B2 100%)',
+                              boxShadow: '0 4px 16px rgba(124, 58, 237, 0.38)',
+                            }
+                          : null,
+                      ]}
+                      onPress={() => (onOpenTutor ? onOpenTutor() : setBottomTab('learn'))}
+                    >
+                      <AppIcon name="teacher" size={14} color="#FFFFFF" />
+                      <Text style={[styles.topNavText, { color: '#FFFFFF' }]}>{t.label}</Text>
+                    </TouchableOpacity>
+                  );
+                }
+                return (
+                  <TouchableOpacity
+                    key={t.key}
+                    style={[
+                      styles.topNavBtn,
+                      active && { backgroundColor: theme.tealSolid || theme.brand },
+                    ]}
+                    onPress={() => setBottomTab(t.key)}
+                  >
+                    <Text style={[styles.topNavText, { color: active ? '#FFFFFF' : theme.muted }]}>
+                      {t.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Right: Unified Brand Logo + Greeting */}
+          <View style={styles.headerBrand}>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={[styles.appTitle, { color: theme.text }]}>شنطة التفوق</Text>
+              <Text style={[styles.welcomeSub, { color: theme.muted }]}>
+                مرحباً، {user.name.split(' ')[0]}
+              </Text>
+            </View>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={[styles.greenCircle, goldFrame && styles.goldRing]}
+              resizeMode="cover"
+            />
+          </View>
+        </View>
+      </View>
+
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {user.isGuest && (
           <TouchableOpacity
             style={[
               styles.card,
+              cardWebShadow,
               {
-                backgroundColor: theme.primarySoft,
-                borderColor: theme.primaryBright,
+                backgroundColor: theme.tealSoft || theme.primarySoft,
+                borderColor: theme.tealBorder || theme.primaryBright,
                 borderWidth: 1.5,
                 flexDirection: 'row',
                 justifyContent: 'space-between',
@@ -225,12 +402,12 @@ export default function HubScreen({
             ]}
             onPress={onLogout}
           >
-            <View style={[styles.startBadge, { backgroundColor: theme.primaryBright, paddingVertical: 5 }]}>
+            <View style={[styles.startBadge, { backgroundColor: theme.tealSolid || theme.primaryBright, paddingVertical: 6 }]}>
               <Text style={styles.startBadgeText}>تسجيل الدخول</Text>
             </View>
             <View style={{ flex: 1, alignItems: 'flex-end', marginLeft: 10 }}>
-              <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text }}>وضع التصفح كزائر</Text>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.primary, textAlign: 'right' }}>
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>وضع التصفح كزائر</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.teal || theme.primary, textAlign: 'right' }}>
                 سجّل دخولك أو أنشئ حسابك لفتح الأسئلة والغرف الخاصة
               </Text>
             </View>
@@ -239,440 +416,537 @@ export default function HubScreen({
 
         {bottomTab === 'home' && (
           <>
-            {/* Top Welcome Card (Clean 2-Row Mobile-First Layout) */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.headerTop}>
-                <View style={styles.headerLeftBtns}>
-                  <TouchableOpacity
-                    style={[styles.iconPill, { backgroundColor: theme.roseSoft }]}
-                    onPress={onLogout}
-                  >
-                    <AppIcon name="logout" size={16} color={theme.rose} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.iconPill, { backgroundColor: theme.cardSoft }]}
-                    onPress={onToggleTheme}
-                  >
-                    <AppIcon name={theme.mode === 'light' ? 'moon' : 'sun'} size={16} color={theme.text} />
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.headerBrand}>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[styles.welcomeSub, { color: theme.muted }]}>
-                      مرحباً، {user.name.split(' ')[0]}
-                    </Text>
-                    <Text style={[styles.appTitle, { color: theme.text }]}>شنطة التفوق</Text>
-                  </View>
-                  <View style={[styles.greenCircle, { backgroundColor: theme.primaryBright }, goldFrame && styles.goldRing]}>
-                    <AppIcon name="vault" size={22} color="#29150a" />
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.headerActionBar}>
-                <TouchableOpacity
-                  style={[styles.headerActionBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                  onPress={onOpenFriends}
-                >
-                  <Text style={[styles.pillBtnText, { color: theme.text }]}>أصدقائي ({friendsCount})</Text>
-                  <AppIcon name="student" size={14} color={theme.primary} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.headerActionBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}
-                  onPress={onShareApp}
-                >
-                  <Text style={[styles.pillBtnText, { color: theme.primary }]}>مشاركة التطبيق</Text>
-                  <AppIcon name="share" size={14} color={theme.primary} />
-                </TouchableOpacity>
-                {(user.role === 'teacher' || isOwnerUser(user)) && (
-                  <TouchableOpacity
-                    style={[styles.headerActionBtn, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
-                    onPress={onOpenTeacher}
-                  >
-                    <Text style={[styles.pillBtnText, { color: theme.amber }]}>لوحة المعلم</Text>
-                    <AppIcon name="teacher" size={14} color={theme.amber} />
-                  </TouchableOpacity>
-                )}
-                {isOwnerUser(user) && (
-                  <TouchableOpacity
-                    style={[styles.headerActionBtn, { backgroundColor: '#0F172A', borderColor: theme.primaryBright }]}
-                    onPress={onOpenAdmin}
-                  >
-                    <Text style={[styles.pillBtnText, { color: '#fb923c' }]}>لوحة الإدارة</Text>
-                    <AppIcon name="barChart" size={14} color="#fb923c" />
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* 3 Soft Stat Pills */}
-              <View style={styles.statPillsRow}>
-                <TouchableOpacity
-                  style={[styles.statPill, { backgroundColor: theme.cardSoft }]}
-                  onPress={onOpenStreak}
-                >
-                  <Text style={[styles.statPillLbl, { color: theme.muted }]}>أيام الالتزام</Text>
-                  <View style={styles.inlineVal}>
-                    <AppIcon name="flame" size={15} color={theme.primary} />
-                    <Text style={[styles.statPillVal, { color: theme.text }]}>
-                      {streak?.currentStreak ?? 0}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-                <View style={[styles.statPill, { backgroundColor: theme.cardSoft }]}>
-                  <Text style={[styles.statPillLbl, { color: theme.muted }]}>الرصيد</Text>
-                  <View style={styles.inlineVal}>
-                    <AppIcon name="coin" size={15} color={theme.primary} />
-                    <Text style={[styles.statPillVal, { color: theme.primary }]}>{coins}</Text>
-                  </View>
-                </View>
-                <View style={[styles.statPill, { backgroundColor: theme.cardSoft }]}>
-                  <Text style={[styles.statPillLbl, { color: theme.muted }]}>النقاط</Text>
-                  <Text style={[styles.statPillVal, { color: theme.primary }]}>XP {xp.toLocaleString('en-US')}</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Big Primary "كمّل من حيث وقفت" Card + Mascot Placeholder ("الشنطة") */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.heroTopRow}>
-                {/* MASCOT_PLACEHOLDER: "الشنطة" mascot art slot (final custom artwork is a HUMAN DECISION) */}
-                <View
-                  accessibilityLabel="مساحة شخصية الشنطة"
-                  style={[
-                    styles.rocketBox,
-                    {
-                      backgroundColor: '#0F172A',
-                      borderWidth: 2,
-                      borderColor: theme.brandAccent || '#F97316',
-                    },
-                  ]}
-                >
-                  <AppIcon name="vault" size={26} color="#F97316" />
-                </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <View style={[styles.bluePill, { backgroundColor: theme.info }]}>
-                    <Text style={styles.bluePillText}>
-                      {gradeObj.name} • {trackObj.name}
-                    </Text>
-                  </View>
-                  <Text style={[styles.heroTitle, { color: theme.text }]}>كمّل من حيث وقفت يا بطل!</Text>
-                  <Text style={[styles.heroSub, { color: theme.muted }]}>
-                    مادتك الحالية: {currentSubjName} — أكمل الدرس التالي على خريطة العالم واقرب من هدفك.
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={[styles.primaryCtaRow, { backgroundColor: theme.brand }]}
-                onPress={() => {
-                  const nextLesson = (worldMap?.regions || [])
-                    .flatMap((r) => r.lessons || [])
-                    .find((l) => l.status === 'current' || l.status === 'unlocked');
-                  if (nextLesson) {
-                    onStartMatch({
-                      nodeId: nextLesson.id,
-                      unitFilter: nextLesson.unitTitle,
-                      lessonFilter: nextLesson.lessonTitle,
-                      isUnitExam: false,
-                      stageTitle: nextLesson.title,
-                    });
-                  } else {
-                    onStartMatch();
-                  }
-                }}
-              >
-                <AppIcon name="arrowLeft" size={18} color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '900' }}>
-                  كمّل من حيث وقفت ({currentSubjName})
-                </Text>
-              </TouchableOpacity>
-
-              {/* 3-Minute Daily Challenge Card */}
-              <TouchableOpacity
-                style={[
-                  styles.dailyChallengeRow,
-                  { backgroundColor: theme.goldSoft, borderColor: theme.goldAccent },
-                ]}
-                onPress={() => onStartMatch({ isDailyChallenge: true })}
-              >
-                <View style={{ backgroundColor: theme.gold, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>ابدأ الآن</Text>
-                </View>
-                <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>
-                    تحدّي اليوم السريع (5 دقايق)
-                  </Text>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-                    10 أسئلة سريعة تحفظ سلسلة التزامك وتكسبك +200 XP!
-                  </Text>
-                </View>
-                <AppIcon name="timer" size={22} color={theme.amber} />
-              </TouchableOpacity>
-
-              {/* AI Weekly Tutor Pilot Banner (المعلم الذكي بالصوت والشخصية المتحركة) */}
-              {onOpenTutor ? (
-                <TouchableOpacity
-                  style={[
-                    styles.dailyChallengeRow,
-                    { backgroundColor: '#0F172A', borderColor: '#10B981', marginTop: 10 },
-                  ]}
-                  onPress={onOpenTutor}
-                >
-                  <View style={{ backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>جرّب الآن</Text>
-                  </View>
-                  <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '900', color: '#FFFFFF' }}>
-                      المعلّم الذكي (تجربة صوت + شخصية)
-                    </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#34D399' }}>
-                      يشرحلك درس الأسبوع بالصوت والسبورة ويناقشك ويحل معاك الأسئلة!
-                    </Text>
-                  </View>
-                  <AppIcon name="teacher" size={22} color="#34D399" />
-                </TouchableOpacity>
-              ) : null}
-
-              <View style={styles.twoStatsRow}>
-                <View style={[styles.softBox, { backgroundColor: theme.cardSoft }]}>
-                  <Text style={[styles.softLbl, { color: theme.muted }]}>مواد غطّيتها</Text>
-                  <Text style={[styles.softVal, { color: theme.text }]}>
-                    {coveredCount} من {trackObj.subjects.length}
-                  </Text>
-                </View>
-                <View style={[styles.softBox, { backgroundColor: theme.cardSoft }]}>
-                  <Text style={[styles.softLbl, { color: theme.muted }]}>أسئلة حلّيتها</Text>
-                  <Text style={[styles.softVal, { color: theme.text }]}>{totalQuestions} سؤال</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={[styles.yellowBtn, { backgroundColor: theme.infoSoft }]}
-                onPress={onOpenMistakes}
-              >
-                <Text style={[styles.yellowBtnText, { color: theme.blue }]}>
-                  دفتر أخطائي للمراجعة • {mistakesCount}
-                </Text>
-                <AppIcon name="bookmark" size={16} color={theme.blue} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Daily Study Reminder Banner (التذكير اليومي بالدروس) */}
-            <TouchableOpacity
+            {/* 1. Serene Sage-Mint Hero Banner with Seamless Pixar 3D Mascot */}
+            <View
               style={[
                 styles.card,
                 {
-                  backgroundColor: '#0F172A',
-                  borderColor: theme.primaryBright,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingVertical: 13,
+                  backgroundColor: theme.heroBg || theme.card,
+                  borderColor: theme.heroBorder || theme.border,
+                  padding: isWide ? 28 : 20,
                 },
+                heroWebBg,
               ]}
-              onPress={onOpenStudyPlan}
             >
-              <View style={[styles.missionBadge, { backgroundColor: theme.primaryBright }]}>
-                <Text style={{ fontSize: 12, fontWeight: '900', color: '#fff' }}>تعديل الجدول</Text>
-              </View>
-              <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
-                <Text style={{ fontSize: 13, fontWeight: '900', color: '#ffffff', textAlign: 'right' }}>
-                  تذكيرك اليومي ({studyPlan?.reminderTime || '6:00 مساءً'})
-                </Text>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c', textAlign: 'right' }} numberOfLines={2}>
-                  {studyPlan?.selectedLessonNames?.length
-                    ? `دروس اليوم: ${studyPlan.selectedLessonNames.slice(0, 2).join(' • ')}`
-                    : 'اضغط لاختيار مواد ودروس النهاردة (يمكنك اختيار أكثر من مادة)'}
-                </Text>
-              </View>
-              <AppIcon name="calendar" size={22} color="#fb923c" />
-            </TouchableOpacity>
-
-            {/* Daily & Weekly Missions Card (المهام اليومية والأسبوعية) */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.sectionHead}>
-                <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <TouchableOpacity
+              <View style={[styles.heroTopRow, { alignItems: 'center', gap: isWide ? 28 : 14 }]}>
+                {/* MASCOT_PLACEHOLDER: upgraded to transparent Pixar 3D Mascot */}
+                <View style={styles.heroMascotWrap}>
+                  <View
                     style={[
-                      styles.missionBadge,
-                      { backgroundColor: missionTab === 'weekly' ? theme.primaryBright : theme.cardSoft },
+                      styles.heroMascotHalo,
+                      { backgroundColor: isLight ? 'rgba(255,255,255,0.45)' : 'rgba(45,212,191,0.18)' },
+                      Platform.OS === 'web' ? { filter: 'blur(26px)' } : null,
                     ]}
-                    onPress={() => setMissionTab('weekly')}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: missionTab === 'weekly' ? '#fff' : theme.muted }}>
-                      الأسبوعية
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  />
+                  <Image
+                    source={require('../../assets/mascot-3d.png')}
+                    accessibilityLabel="شخصية معلّم شنطة التفوق 3D"
                     style={[
-                      styles.missionBadge,
-                      { backgroundColor: missionTab === 'daily' ? theme.primaryBright : theme.cardSoft },
+                      { width: isWide ? 176 : 96, height: isWide ? 204 : 112, zIndex: 2 },
+                      Platform.OS === 'web' ? { filter: 'drop-shadow(0 16px 22px rgba(10, 24, 30, 0.28))' } : null,
                     ]}
-                    onPress={() => setMissionTab('daily')}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: missionTab === 'daily' ? '#fff' : theme.muted }}>
-                      اليومية
-                    </Text>
-                  </TouchableOpacity>
+                    resizeMode="contain"
+                  />
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    {missionTab === 'daily' ? 'مهامك اليومية' : 'مهامك الأسبوعية'}
+                <View style={{ flex: 1, alignItems: 'flex-end', gap: 8 }}>
+                  <View
+                    style={[
+                      styles.bluePill,
+                      {
+                        backgroundColor: isLight ? 'rgba(255,255,255,0.78)' : 'rgba(20,184,166,0.18)',
+                        borderWidth: 1,
+                        borderColor: theme.tealBorder || theme.border,
+                        marginBottom: 2,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.bluePillText, { color: theme.teal || theme.text }]}>
+                      {gradeObj.name} • {trackObj.name}
+                    </Text>
+                  </View>
+                  <Text style={[styles.heroTitle, { color: theme.text, fontSize: isWide ? 30 : 21, lineHeight: isWide ? 42 : 30 }]}>
+                    رحلتك للتفوق تبدأ بهدوء وثقة
                   </Text>
-                  <AppIcon name="target" size={18} color={theme.primary} />
-                </View>
-              </View>
+                  <Text style={[styles.heroSub, { color: isLight ? '#243B42' : '#CBD5E1', fontSize: 14, lineHeight: 24 }]}>
+                    مادتك الحالية: {currentSubjName} — كل دروس الترم الأول مفتوحة بشرح الذكاء الاصطناعي (AI) وصوت مصري واضح.
+                  </Text>
 
-              <View style={{ gap: 10 }}>
-                {(missionTab === 'daily' ? dailyMissions : weeklyMissions).map((m) => {
-                  const pct = Math.min(100, Math.round((m.current / m.target) * 100));
-                  const isDone = m.current >= m.target;
-                  const claimedArr = missionTab === 'daily' ? (dailyStats.claimedIds || []) : (weeklyStats.claimedIds || []);
-                  const isClaimed = claimedArr.includes(m.id);
-                  return (
-                    <View
-                      key={m.id}
-                      style={[
-                        styles.missionRow,
-                        {
-                          backgroundColor: isClaimed ? '#ecfdf5' : theme.cardSoft,
-                          borderColor: isDone && !isClaimed ? theme.primaryBright : theme.border,
-                        },
-                      ]}
-                    >
-                      <View style={styles.missionTop}>
-                        {isClaimed ? (
-                          <View style={[styles.missionBadge, { backgroundColor: '#dcfce7' }]}>
-                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#15803d' }}>تم الاستلام ✓</Text>
-                          </View>
-                        ) : isDone ? (
-                          <TouchableOpacity
-                            style={[styles.missionBadge, { backgroundColor: theme.primaryBright }]}
-                            onPress={() =>
-                              missionTab === 'daily'
-                                ? onClaimDailyMission && onClaimDailyMission(m)
-                                : onClaimWeeklyMission && onClaimWeeklyMission(m)
-                            }
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '900', color: '#fff' }}>
-                              استلم +{m.rewardXp} XP
-                            </Text>
-                          </TouchableOpacity>
-                        ) : (
-                          <TouchableOpacity
-                            style={[styles.missionBadge, { backgroundColor: theme.primarySoft }]}
-                            onPress={m.onGo}
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>ابدأ الآن</Text>
-                          </TouchableOpacity>
-                        )}
-                        <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 8 }}>
-                          <Text style={{ fontSize: 13, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
-                            {m.title}
-                          </Text>
-                          <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
-                            {m.desc}
-                          </Text>
-                        </View>
-                        <AppIcon name={m.icon} size={18} color={isClaimed ? '#059669' : theme.primary} />
-                      </View>
-                      <View style={styles.missionProgressRow}>
-                        <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
-                          {m.current} / {m.target}
-                        </Text>
-                        <View style={[styles.trackBar, { flex: 1, backgroundColor: theme.border, height: 6 }]}>
-                          <View
-                            style={[
-                              styles.trackFill,
-                              { width: `${pct}%`, backgroundColor: isDone ? '#10b981' : theme.primaryBright },
-                            ]}
-                          />
-                        </View>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* 3-Column Quick Action Grid */}
-            <View style={styles.threeGrid}>
-              <TouchableOpacity
-                style={[styles.gridTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-                onPress={onOpenStory}
-              >
-                <AppIcon name="share" size={22} color={theme.primary} />
-                <Text style={[styles.tileTitle, { color: theme.text }]}>شارك إنجازك</Text>
-                <Text style={[styles.tileSub, { color: theme.muted }]}>كارت الستوري</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.gridTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-                onPress={onOpenBoss}
-              >
-                <AppIcon name="zap" size={22} color={theme.primary} />
-                <Text style={[styles.tileTitle, { color: theme.text }]}>الامتحان الشامل</Text>
-                <Text style={[styles.tileSub, { color: theme.blue }]}>مباشر الآن</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.gridTile, { backgroundColor: theme.card, borderColor: theme.border }]}
-                onPress={onOpenStudyPlan}
-              >
-                <AppIcon name="calendar" size={22} color={theme.primary} />
-                <Text style={[styles.tileTitle, { color: theme.text }]}>جدول مذاكرتي</Text>
-                <Text style={[styles.tileSub, { color: theme.primary }]}>خطة الأسبوع</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Choose Subject & Launch */}
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.sectionHead}>
-                <TouchableOpacity onPress={() => setBottomTab('learn')}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>كل المواد</Text>
-                </TouchableOpacity>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>اختر مادتك وابدأ التحدّي</Text>
-              </View>
-
-              <View style={styles.subjGrid}>
-                {trackObj.subjects.map((subj) => {
-                  const count = subjectQuestions[subj.id] || 0;
-                  const isActive = selectedSubject === subj.id;
-                  return (
+                  <View style={[styles.heroBtnsRow, { flexDirection: isWide ? 'row-reverse' : 'column' }]}>
                     <TouchableOpacity
-                      key={subj.id}
                       style={[
-                        styles.subjCard,
-                        {
-                          width: isWide ? '32%' : '48%',
-                          backgroundColor: theme.cardSoft,
-                          borderColor: isActive ? theme.primaryBright : theme.border,
-                        },
-                        isActive && { borderWidth: 1.5 },
+                        styles.heroMainCta,
+                        { backgroundColor: theme.brand },
+                        Platform.OS === 'web' ? { boxShadow: '0 6px 18px rgba(109, 40, 217, 0.28)' } : null,
                       ]}
                       onPress={() => {
-                        onSelectSubject(subj.id);
-                        onStartMatch();
+                        const nextLesson = (worldMap?.regions || [])
+                          .flatMap((r) => r.lessons || [])
+                          .find((l) => l.status === 'current' || l.status === 'unlocked');
+                        if (nextLesson) {
+                          onStartMatch({
+                            nodeId: nextLesson.id,
+                            unitFilter: nextLesson.unitTitle,
+                            lessonFilter: nextLesson.lessonTitle,
+                            isUnitExam: false,
+                            stageTitle: nextLesson.title,
+                          });
+                        } else {
+                          onStartMatch();
+                        }
                       }}
                     >
-                      <View style={styles.subjTop}>
-                        {count > 0 ? (
-                          <AppIcon name="checkCircle" size={18} color={theme.blue} />
-                        ) : (
-                          <View style={[styles.startBadge, { backgroundColor: theme.primaryBright }]}>
-                            <Text style={styles.startBadgeText}>ابدأ</Text>
-                          </View>
-                        )}
-                        <AppIcon name={getSubjectIcon(subj.id)} size={24} color={theme.primary} />
-                      </View>
-                      <Text style={[styles.subjName, { color: theme.text }]}>{subj.name}</Text>
-                      <Text style={[styles.subjSub, { color: count > 0 ? theme.blue : theme.muted }]}>
-                        {count > 0 ? `${count} سؤالاً مكتمل` : 'تحدّي جديد بانتظارك'}
+                      <AppIcon name="arrowLeft" size={16} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+                        كمّل من حيث وقفت ({currentSubjName})
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
+
+                    {onOpenTutor ? (
+                      <TouchableOpacity
+                        style={[
+                          styles.heroAltCta,
+                          {
+                            backgroundColor: theme.chalkboardBg || '#141736',
+                            borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)',
+                          },
+                        ]}
+                        onPress={onOpenTutor}
+                      >
+                        <AppIcon name="teacher" size={16} color="#C4B5FD" />
+                        <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '700' }}>
+                          افتح معلّمك الذكي (AI)
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* 2. Balanced 2-Column Bento Workspace (8 cols Main + 4 cols Utility Sidebar) */}
+            <View style={[styles.bentoLayout, { flexDirection: isWide ? 'row-reverse' : 'column' }]}>
+              {/* RIGHT MAIN COLUMN (Subjects + Missions) */}
+              <View style={[styles.bentoMain, isWide && { flex: 8 }]}>
+                {/* Serene Connected Term-1 Study Path (Subject Pills + Live Lesson Timeline!) */}
+                <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, padding: isWide ? 24 : 18, gap: 16 }]}>
+                  {/* Subject Pill Bar */}
+                  <View style={styles.pathTopRow}>
+                    <TouchableOpacity
+                      style={[styles.linkPill, { backgroundColor: theme.tealSoft || theme.cardSoft }]}
+                      onPress={() => setBottomTab('learn')}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>كل الوحدات ‹</Text>
+                    </TouchableOpacity>
+
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.subjPillsRow}
+                    >
+                      {trackObj.subjects.map((subj) => {
+                        const isActive = selectedSubject === subj.id;
+                        return (
+                          <TouchableOpacity
+                            key={subj.id}
+                            style={[
+                              styles.homeSubjPill,
+                              {
+                                backgroundColor: isActive ? (theme.tealSolid || theme.brand) : theme.cardSoft,
+                                borderColor: isActive ? (theme.tealSolid || theme.brand) : theme.border,
+                              },
+                            ]}
+                            onPress={() => onSelectSubject(subj.id)}
+                          >
+                            <Text style={[styles.homeSubjPillTxt, { color: isActive ? '#FFFFFF' : theme.text }]}>
+                              {subj.name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+
+                  {/* Unit Heading + Progress */}
+                  <View style={[styles.pathDivider, { borderTopColor: theme.border }]}>
+                    <View style={styles.sectionHead}>
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.teal || theme.primary }}>
+                        {worldMap.progressPercent}% مكتمل
+                      </Text>
+                      <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                        الفصل الدراسي الأول — {primaryRegion?.unitTitle || currentSubjName}
+                      </Text>
+                    </View>
+
+                    {/* Connected Vertical Lesson Timeline */}
+                    <View style={styles.timelineWrap}>
+                      {previewLessons.map((lesson, idx) => {
+                        const isDone = lesson.status === 'done';
+                        const isCurrent = lesson.status === 'current' || (!previewLessons.some((l) => l.status === 'current') && idx === 0);
+                        return (
+                          <TouchableOpacity
+                            key={lesson.id}
+                            style={styles.tlRow}
+                            onPress={() =>
+                              onStartMatch({
+                                nodeId: lesson.id,
+                                unitFilter: lesson.unitTitle,
+                                lessonFilter: lesson.lessonTitle,
+                                isUnitExam: false,
+                                stageTitle: lesson.fullTitle || lesson.title,
+                              })
+                            }
+                          >
+                            {/* Lesson Card Body */}
+                            <View
+                              style={[
+                                styles.tlCard,
+                                isCurrent
+                                  ? {
+                                      backgroundColor: theme.tealSoft || theme.primarySoft,
+                                      borderColor: theme.tealBorder || theme.primaryBright,
+                                      borderWidth: 1.5,
+                                      paddingVertical: 14,
+                                    }
+                                  : {
+                                      backgroundColor: 'transparent',
+                                      borderColor: 'transparent',
+                                    },
+                              ]}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                {isCurrent ? (
+                                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.teal || theme.primary }}>
+                                    تابع الدرس ‹
+                                  </Text>
+                                ) : (
+                                  <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted }}>
+                                    {isDone ? 'مكتمل' : 'متاح الآن'}
+                                  </Text>
+                                )}
+                              </View>
+                              <View style={{ flex: 1, alignItems: 'flex-end', marginLeft: 10 }}>
+                                <Text
+                                  style={{
+                                    fontSize: isCurrent ? 15 : 14,
+                                    fontWeight: isCurrent ? '800' : '700',
+                                    color: theme.text,
+                                    textAlign: 'right',
+                                  }}
+                                >
+                                  {lesson.title}
+                                </Text>
+                                {isCurrent && (
+                                  <Text style={{ fontSize: 12, fontWeight: '500', color: theme.muted, textAlign: 'right', marginTop: 2 }}>
+                                    شرح 5 فقرات بالـ AI + سبورة رموز تفاعلية + تدريبات فورية
+                                  </Text>
+                                )}
+                              </View>
+                            </View>
+
+                            {/* Right Vertical Rail & Node Circle */}
+                            <View style={styles.tlRailCol}>
+                              {idx > 0 && <View style={[styles.tlRailTop, { backgroundColor: theme.tealBorder || theme.border }]} />}
+                              <View
+                                style={[
+                                  styles.tlNodeCircle,
+                                  isDone || isCurrent
+                                    ? { backgroundColor: theme.tealSolid || theme.brand }
+                                    : { backgroundColor: theme.cardSoft, borderWidth: 1.5, borderColor: theme.border },
+                                ]}
+                              >
+                                {isDone ? (
+                                  <AppIcon name="check" size={12} color="#FFFFFF" />
+                                ) : isCurrent ? (
+                                  <AppIcon name="play" size={10} color="#FFFFFF" />
+                                ) : (
+                                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>{idx + 1}</Text>
+                                )}
+                              </View>
+                              {idx < previewLessons.length - 1 && (
+                                <View style={[styles.tlRailBottom, { backgroundColor: theme.tealBorder || theme.border }]} />
+                              )}
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* Bottom Unit Exam Pill + AI Study Shortcut */}
+                    <View style={[styles.pathFooter, { borderTopColor: theme.border }]}>
+                      <TouchableOpacity
+                        style={[styles.unitExamPill, { backgroundColor: theme.goldSoft, borderColor: theme.goldAccent }]}
+                        onPress={() =>
+                          onStartMatch({
+                            unitFilter: primaryRegion?.unitTitle || null,
+                            isUnitExam: true,
+                            stageTitle: `امتحان الوحدة — ${currentSubjName}`,
+                          })
+                        }
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.amber }}>
+                          امتحان الوحدة (20 سؤال بالشرح)
+                        </Text>
+                        <AppIcon name="trophy" size={15} color={theme.amber} />
+                      </TouchableOpacity>
+
+                      {onOpenTutor ? (
+                        <TouchableOpacity
+                          style={[styles.linkPill, { backgroundColor: theme.tealSoft, paddingHorizontal: 14, paddingVertical: 8 }]}
+                          onPress={onOpenTutor}
+                        >
+                          <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.teal || theme.primary }}>
+                            اشرحلي الدرس بالـ AI ‹
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+
+                {/* Clean Daily & Weekly Missions Card */}
+                <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <View style={styles.sectionHead}>
+                    <View style={[styles.miniSeg, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+                      <TouchableOpacity
+                        style={[
+                          styles.miniSegBtn,
+                          missionTab === 'weekly' && { backgroundColor: theme.tealSolid || theme.brand },
+                        ]}
+                        onPress={() => setMissionTab('weekly')}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: missionTab === 'weekly' ? '#fff' : theme.muted }}>
+                          الأسبوعية
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.miniSegBtn,
+                          missionTab === 'daily' && { backgroundColor: theme.tealSolid || theme.brand },
+                        ]}
+                        onPress={() => setMissionTab('daily')}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: missionTab === 'daily' ? '#fff' : theme.muted }}>
+                          اليومية
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                      <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                        {missionTab === 'daily' ? 'مهام اليوم' : 'مهام الأسبوع'}
+                      </Text>
+                      <AppIcon name="target" size={18} color={theme.teal || theme.primary} />
+                    </View>
+                  </View>
+
+                  <View style={{ gap: 10 }}>
+                    {(missionTab === 'daily' ? dailyMissions : weeklyMissions).map((m) => {
+                      const pct = Math.min(100, Math.round((m.current / m.target) * 100));
+                      const isDone = m.current >= m.target;
+                      const claimedArr = missionTab === 'daily' ? (dailyStats.claimedIds || []) : (weeklyStats.claimedIds || []);
+                      const isClaimed = claimedArr.includes(m.id);
+                      return (
+                        <View
+                          key={m.id}
+                          style={[
+                            styles.missionRow,
+                            {
+                              backgroundColor: isClaimed ? (theme.tealSoft || '#ecfdf5') : theme.cardSoft,
+                              borderColor: isDone && !isClaimed ? (theme.teal || theme.primaryBright) : theme.border,
+                            },
+                          ]}
+                        >
+                          <View style={styles.missionTop}>
+                            {isClaimed ? (
+                              <View style={[styles.missionBadge, { backgroundColor: theme.tealSoft || '#dcfce7' }]}>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || '#15803d' }}>مكتملة ✓</Text>
+                              </View>
+                            ) : isDone ? (
+                              <TouchableOpacity
+                                style={[styles.missionBadge, { backgroundColor: theme.brand }]}
+                                onPress={() =>
+                                  missionTab === 'daily'
+                                    ? onClaimDailyMission && onClaimDailyMission(m)
+                                    : onClaimWeeklyMission && onClaimWeeklyMission(m)
+                                }
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>
+                                  استلم +{m.rewardXp} XP
+                                </Text>
+                              </TouchableOpacity>
+                            ) : (
+                              <TouchableOpacity
+                                style={[styles.missionBadge, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }]}
+                                onPress={m.onGo}
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }}>ابدأ</Text>
+                              </TouchableOpacity>
+                            )}
+                            <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
+                              <Text style={{ fontSize: 13.5, fontWeight: '700', color: theme.text, textAlign: 'right' }}>
+                                {m.title}
+                              </Text>
+                              <Text style={{ fontSize: 12, fontWeight: '500', color: theme.muted, textAlign: 'right' }}>
+                                {m.desc}
+                              </Text>
+                            </View>
+                            <AppIcon name={m.icon} size={17} color={theme.teal || theme.primary} />
+                          </View>
+                          <View style={styles.missionProgressRow}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                              {m.current} / {m.target}
+                            </Text>
+                            <View style={[styles.trackBar, { flex: 1, backgroundColor: theme.border, height: 6 }]}>
+                              <View
+                                style={[
+                                  styles.trackFill,
+                                  { width: `${pct}%`, backgroundColor: isDone ? '#10B981' : (theme.tealSolid || theme.primaryBright) },
+                                ]}
+                              />
+                            </View>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+
+              {/* LEFT UTILITY SIDEBAR (5-Min Challenge + Unified Quick Tools + Progress & Trust) */}
+              <View style={[styles.bentoSide, isWide && { flex: 4 }]}>
+                {/* 5-Minute Challenge Ring Card */}
+                <TouchableOpacity
+                  style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center', gap: 12 }]}
+                  onPress={() => onStartMatch({ isDailyChallenge: true })}
+                >
+                  <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={[styles.linkPill, { backgroundColor: theme.goldSoft }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.amber }}>+200 XP</Text>
+                    </View>
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: theme.text }}>تحدّي اليوم السريع (5 دقايق)</Text>
+                  </View>
+
+                  <View style={[styles.ringCircle, { borderColor: theme.teal || '#0F766E', backgroundColor: theme.tealSoft || theme.cardSoft }]}>
+                    <Text style={{ fontSize: 20, fontWeight: '800', color: theme.text }}>05:00</Text>
+                    <AppIcon name="play" size={14} color={theme.teal || '#0F766E'} />
+                  </View>
+
+                  <Text style={{ fontSize: 12.5, fontWeight: '500', color: theme.muted, textAlign: 'center' }}>
+                    10 أسئلة سريعة تحفظ سلسلة التزامك بالشرح الفوري
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Unified 2x2 Study Tools Card (Replaces 4 cluttered separate strips!) */}
+                <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>أدوات المذاكرة</Text>
+                  <View style={styles.toolsGrid2x2}>
+                    <TouchableOpacity
+                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      onPress={onOpenMistakes}
+                    >
+                      <View style={[styles.toolIconBox, { backgroundColor: theme.infoSoft }]}>
+                        <AppIcon name="bookmark" size={17} color={theme.blue} />
+                      </View>
+                      <Text style={[styles.toolTitle, { color: theme.text }]}>دفتر أخطائي</Text>
+                      <Text style={[styles.toolSub, { color: theme.muted }]}>{mistakesCount} للمراجعة</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      onPress={onOpenStudyPlan}
+                    >
+                      <View style={[styles.toolIconBox, { backgroundColor: theme.tealSoft }]}>
+                        <AppIcon name="calendar" size={17} color={theme.teal || theme.primary} />
+                      </View>
+                      <Text style={[styles.toolTitle, { color: theme.text }]}>جدول مذاكرتي</Text>
+                      <Text style={[styles.toolSub, { color: theme.muted }]}>{studyPlan?.reminderTime || '6:00 مساءً'}</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      onPress={onOpenBoss}
+                    >
+                      <View style={[styles.toolIconBox, { backgroundColor: theme.goldSoft }]}>
+                        <AppIcon name="zap" size={17} color={theme.amber} />
+                      </View>
+                      <Text style={[styles.toolTitle, { color: theme.text }]}>الامتحان الشامل</Text>
+                      <Text style={[styles.toolSub, { color: theme.muted }]}>تحدّي مباشر</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      onPress={onOpenStory}
+                    >
+                      <View style={[styles.toolIconBox, { backgroundColor: theme.primarySoft }]}>
+                        <AppIcon name="share" size={17} color={theme.primary} />
+                      </View>
+                      <Text style={[styles.toolTitle, { color: theme.text }]}>شارك إنجازك</Text>
+                      <Text style={[styles.toolSub, { color: theme.muted }]}>كارت الستوري</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Progress Summary + Friends/Share + Safe Environment Card */}
+                <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+                  <View style={styles.twoStatsRow}>
+                    <View style={[styles.softBox, { backgroundColor: theme.cardSoft }]}>
+                      <Text style={[styles.softLbl, { color: theme.muted }]}>مواد غطّيتها</Text>
+                      <Text style={[styles.softVal, { color: theme.text }]}>
+                        {coveredCount} من {trackObj.subjects.length}
+                      </Text>
+                    </View>
+                    <View style={[styles.softBox, { backgroundColor: theme.cardSoft }]}>
+                      <Text style={[styles.softLbl, { color: theme.muted }]}>أسئلة حلّيتها</Text>
+                      <Text style={[styles.softVal, { color: theme.teal || theme.text }]}>{totalQuestions} سؤال</Text>
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={[styles.headerActionBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                      onPress={onOpenFriends}
+                    >
+                      <Text style={[styles.pillBtnText, { color: theme.text }]}>أصدقائي ({friendsCount})</Text>
+                      <AppIcon name="student" size={14} color={theme.teal || theme.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.headerActionBtn, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}
+                      onPress={onShareApp}
+                    >
+                      <Text style={[styles.pillBtnText, { color: theme.teal || theme.primary }]}>دعوة صديق</Text>
+                      <AppIcon name="share" size={14} color={theme.teal || theme.primary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {!isWide && (user.role === 'teacher' || isOwnerUser(user)) && (
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.headerActionBtn, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
+                        onPress={onOpenTeacher}
+                      >
+                        <Text style={[styles.pillBtnText, { color: theme.amber }]}>لوحة المعلم</Text>
+                        <AppIcon name="teacher" size={14} color={theme.amber} />
+                      </TouchableOpacity>
+                      {isOwnerUser(user) && (
+                        <TouchableOpacity
+                          style={[styles.headerActionBtn, { backgroundColor: '#082922', borderColor: 'rgba(52,211,153,0.45)' }]}
+                          onPress={onOpenAdmin}
+                        >
+                          <Text style={[styles.pillBtnText, { color: '#6EE7B7' }]}>لوحة الإدارة</Text>
+                          <AppIcon name="barChart" size={14} color="#6EE7B7" />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.border }}>
+                    <View style={[styles.toolIconBox, { backgroundColor: theme.tealSoft, width: 32, height: 32 }]}>
+                      <AppIcon name="shield" size={15} color={theme.teal || theme.primary} />
+                    </View>
+                    <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.muted }}>
+                      بيئة آمنة للطلاب • المنهج المصري المعتمد
+                    </Text>
+                  </View>
+                </View>
               </View>
             </View>
           </>
@@ -682,21 +956,21 @@ export default function HubScreen({
           <>
             {onOpenTutor ? (
               <TouchableOpacity
-                style={[styles.card, { backgroundColor: '#0F172A', borderColor: '#10B981', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
+                style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
                 onPress={onOpenTutor}
               >
-                <View style={{ backgroundColor: '#10B981', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>ابدأ الحصة</Text>
+                <View style={{ backgroundColor: '#7C3AED', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>ابدأ الحصة</Text>
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#FFFFFF' }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#F5F3FF' }}>
                     حصة الأسبوع مع المعلّم الذكي ({currentSubjName})
                   </Text>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#34D399' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: '#C4B5FD' }}>
                     شرح صوتي + سبورة ذكية + مناقشة وحل أسئلة الدرس
                   </Text>
                 </View>
-                <AppIcon name="teacher" size={24} color="#34D399" />
+                <AppIcon name="teacher" size={24} color="#C4B5FD" />
               </TouchableOpacity>
             ) : null}
 
@@ -961,13 +1235,13 @@ export default function HubScreen({
                               region.unitExam.status === 'done'
                                 ? '#ecfdf5'
                                 : region.unitExam.status === 'current'
-                                ? '#0F172A'
+                                ? (theme.chalkboardBg || '#141736')
                                 : theme.cardSoft,
                             borderColor:
                               region.unitExam.status === 'done'
                                 ? '#10b981'
                                 : region.unitExam.status === 'current'
-                                ? '#f97316'
+                                ? (theme.brandAccent || '#8B5CF6')
                                 : theme.border,
                             borderWidth: 2,
                           },
@@ -995,7 +1269,7 @@ export default function HubScreen({
                             region.unitExam.status === 'done'
                               ? '#059669'
                               : region.unitExam.status === 'current'
-                              ? '#fb923c'
+                              ? '#C4B5FD'
                               : theme.muted
                           }
                         />
@@ -1030,7 +1304,7 @@ export default function HubScreen({
                 ))}
 
                 {/* Final World Goal Monument */}
-                <View style={[styles.goalBanner, { backgroundColor: '#0F172A', borderColor: theme.primaryBright }]}>
+                <View style={[styles.goalBanner, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || theme.primaryBright }]}>
                   <AppIcon name="trophy" size={28} color="#fbbf24" />
                   <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 10 }}>
                     <Text style={{ fontSize: 15, fontWeight: '900', color: '#ffffff' }}>
@@ -1060,13 +1334,13 @@ export default function HubScreen({
                   style={[styles.primaryCtaRow, { flex: 1, backgroundColor: theme.brand, marginTop: 0 }]}
                   onPress={onCreateRoom}
                 >
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>إنشاء غرفة خاصة</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>إنشاء غرفة خاصة</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.primaryCtaRow, { flex: 1, backgroundColor: theme.info, marginTop: 0 }]}
+                  style={[styles.primaryCtaRow, { flex: 1, backgroundColor: theme.tealSoft || theme.cardSoft, borderWidth: 1, borderColor: theme.tealBorder || theme.border, marginTop: 0 }]}
                   onPress={onOpenFriends}
                 >
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
+                  <Text style={{ color: theme.teal || theme.primary, fontSize: 13.5, fontWeight: '700' }}>
                     أصدقائي ({friendsCount})
                   </Text>
                 </TouchableOpacity>
@@ -1075,14 +1349,14 @@ export default function HubScreen({
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity
                   style={{
-                    backgroundColor: theme.success,
+                    backgroundColor: theme.brand,
                     borderRadius: 12,
-                    paddingHorizontal: 16,
+                    paddingHorizontal: 18,
                     justifyContent: 'center',
                   }}
                   onPress={handleJoinCode}
                 >
-                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>دخول</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' }}>دخول</Text>
                 </TouchableOpacity>
                 <TextInput
                   style={{
@@ -1127,11 +1401,11 @@ export default function HubScreen({
                 <TouchableOpacity
                   style={[
                     styles.actionRow,
-                    { backgroundColor: '#0F172A', borderWidth: 1, borderColor: theme.primaryBright },
+                    { backgroundColor: '#14122B', borderWidth: 1, borderColor: theme.primaryBright },
                   ]}
                   onPress={onOpenAdmin}
                 >
-                  <AppIcon name="barChart" size={18} color="#f97316" />
+                  <AppIcon name="barChart" size={18} color="#7C3AED" />
                   <Text style={{ fontWeight: '900', color: '#ffffff' }}>
                     لوحة إحصائيات الإدارة (عدد المستخدمين والزوار)
                   </Text>
@@ -1252,43 +1526,82 @@ export default function HubScreen({
         )}
       </ScrollView>
 
-      {/* 5-Tab Bottom Navigation Bar (Phase 4) */}
-      <View style={[styles.bottomNav, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
-        <View style={styles.bottomNavInner}>
-          {[
-            { key: 'home', label: 'الرئيسية', icon: 'home' },
-            { key: 'learn', label: 'تعلّم', icon: 'compass' },
-            { key: 'community', label: 'المجتمع', icon: 'share' },
-            { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
-            { key: 'me', label: 'أنا', icon: 'student' },
-          ].map((tab) => {
-            const active = bottomTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={styles.navItem}
-                onPress={() => setBottomTab(tab.key)}
-              >
-                <AppIcon
-                  name={tab.icon}
-                  size={18}
-                  color={active ? theme.primary : theme.muted}
-                />
-                <Text
+      {/* Bottom Navigation Bar with Elevated Glowing Center "دروس أونلاين" Button */}
+      {!isWide && (
+        <View style={[styles.bottomNav, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+          <View style={styles.bottomNavInner}>
+            {[
+              { key: 'home', label: 'الرئيسية', icon: 'home' },
+              { key: 'learn', label: 'تعلّم', icon: 'compass' },
+              { key: 'online', label: 'دروس أونلاين', icon: 'teacher', special: true },
+              { key: 'community', label: 'المجتمع', icon: 'share' },
+              { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
+              { key: 'me', label: 'أنا', icon: 'student' },
+            ].map((tab) => {
+              if (tab.special) {
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    accessibilityRole="button"
+                    accessibilityLabel="دروس أونلاين مع المعلّم الذكي"
+                    style={styles.centerOnlineWrap}
+                    onPress={() => (onOpenTutor ? onOpenTutor() : setBottomTab('learn'))}
+                  >
+                    <View
+                      style={[
+                        styles.centerOnlineCircle,
+                        { backgroundColor: theme.brand, borderColor: theme.card },
+                        Platform.OS === 'web'
+                          ? {
+                              backgroundImage: 'linear-gradient(135deg, #7C3AED 0%, #5B21B6 55%, #0891B2 100%)',
+                              boxShadow: '0 8px 22px rgba(124, 58, 237, 0.48)',
+                            }
+                          : null,
+                      ]}
+                    >
+                      <AppIcon name="teacher" size={20} color="#FFFFFF" />
+                    </View>
+                    <Text style={[styles.centerOnlineLbl, { color: theme.teal || theme.brand }]}>
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }
+              const active = bottomTab === tab.key;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   style={[
-                    styles.navLbl,
-                    { color: active ? theme.primary : theme.muted, fontWeight: active ? '900' : '700' },
+                    styles.navItem,
+                    active && {
+                      backgroundColor: theme.tealSoft || theme.primarySoft,
+                      borderRadius: 999,
+                      paddingVertical: 6,
+                    },
                   ]}
+                  onPress={() => setBottomTab(tab.key)}
                 >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <AppIcon
+                    name={tab.icon}
+                    size={17}
+                    color={active ? (theme.teal || theme.primary) : theme.muted}
+                  />
+                  <Text
+                    style={[
+                      styles.navLbl,
+                      { color: active ? (theme.teal || theme.primary) : theme.muted, fontWeight: active ? '800' : '600' },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      )}
     </View>
   );
 }
@@ -1300,10 +1613,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    marginTop: 12,
+    height: 46,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    marginTop: 14,
   },
   dailyChallengeRow: {
     flexDirection: 'row',
@@ -1311,14 +1624,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderRadius: 14,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     marginTop: 10,
   },
-  container: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 14, paddingBottom: 24, gap: 12 },
+  container: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 16, paddingBottom: 28, gap: 14 },
   card: {
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOpacity: 0.04,
@@ -1349,14 +1662,14 @@ const styles = StyleSheet.create({
   headerLeftBtns: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pillBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
   pillBtnText: { fontSize: 12, fontWeight: '800' },
-  iconPill: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  iconPill: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
   headerBrand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   welcomeSub: { fontSize: 12, fontWeight: '600' },
-  appTitle: { fontSize: 18, fontWeight: '900' },
-  greenCircle: { width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  appTitle: { fontSize: 17.5, fontWeight: '800' },
+  greenCircle: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
   goldRing: { borderWidth: 2.5, borderColor: '#f59e0b' },
   statPillsRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  statPill: { flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' },
+  statPill: { flex: 1, borderRadius: 14, borderWidth: 1, paddingVertical: 9, paddingHorizontal: 8, alignItems: 'center' },
   statPillLbl: { fontSize: 12, fontWeight: '700' },
   inlineVal: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   statPillVal: { fontSize: 13, fontWeight: '900' },
@@ -1463,5 +1776,164 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1.5,
     padding: 16,
+  },
+  topBarWrap: {
+    borderBottomWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  topBarInner: {
+    width: '100%',
+    maxWidth: 1140,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  topBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' },
+  topStatChip: {
+    height: 34,
+    paddingHorizontal: 11,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  topStatVal: { fontSize: 12.5, fontWeight: '700' },
+  topNavPill: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 4,
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  topNavBtn: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  topNavOnlineBtn: {
+    height: 34,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  centerOnlineWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -22,
+    paddingHorizontal: 6,
+  },
+  centerOnlineCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 6,
+  },
+  centerOnlineLbl: {
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  topNavText: { fontSize: 13, fontWeight: '700' },
+  heroBtnsRow: { gap: 10, marginTop: 10, width: '100%', flexWrap: 'wrap' },
+  heroMainCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+  },
+  heroAltCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  bentoLayout: { gap: 18, alignItems: 'flex-start' },
+  bentoMain: { width: '100%', gap: 16 },
+  bentoSide: { width: '100%', gap: 16 },
+  linkPill: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999 },
+  subjIconWrap: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  miniSeg: { flexDirection: 'row', padding: 3, borderRadius: 999, borderWidth: 1, gap: 3 },
+  miniSegBtn: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 999 },
+  ringCircle: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  toolsGrid2x2: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' },
+  toolTile: {
+    width: '48%',
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  toolIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  toolTitle: { fontSize: 13, fontWeight: '800', textAlign: 'right' },
+  toolSub: { fontSize: 12, fontWeight: '500', textAlign: 'right' },
+  heroMascotWrap: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
+  heroMascotHalo: { position: 'absolute', width: 150, height: 150, borderRadius: 75 },
+  pathTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  subjPillsRow: { flexDirection: 'row-reverse', gap: 8, paddingVertical: 2 },
+  homeSubjPill: { height: 36, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  homeSubjPillTxt: { fontSize: 13, fontWeight: '700' },
+  pathDivider: { borderTopWidth: 1, paddingTop: 16, gap: 12 },
+  timelineWrap: { gap: 4 },
+  tlRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  tlCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  tlRailCol: { width: 26, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  tlRailTop: { position: 'absolute', top: 0, bottom: '50%', width: 2 },
+  tlRailBottom: { position: 'absolute', top: '50%', bottom: 0, width: 2 },
+  tlNodeCircle: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  pathFooter: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderTopWidth: 1,
+    paddingTop: 14,
+    marginTop: 4,
+  },
+  unitExamPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
   },
 });

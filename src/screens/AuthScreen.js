@@ -8,21 +8,44 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
+  Image,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { SYSTEM_CONFIG, CATEGORY_AVATARS, GOVERNORATES, getTracksForGrade } from '../data/curriculum';
 import { registerAccount, loginAccount, enterAsGuest } from '../services/appBackend';
 
+const COUNTRY_CODES = [
+  { code: '+20', label: 'مصر', short: 'EG' },
+  { code: '+966', label: 'السعودية', short: 'SA' },
+  { code: '+971', label: 'الإمارات', short: 'AE' },
+  { code: '+965', label: 'الكويت', short: 'KW' },
+  { code: '+974', label: 'قطر', short: 'QA' },
+  { code: '+962', label: 'الأردن', short: 'JO' },
+  { code: '+973', label: 'البحرين', short: 'BH' },
+  { code: '+968', label: 'عُمان', short: 'OM' },
+  { code: '+964', label: 'العراق', short: 'IQ' },
+  { code: '+212', label: 'المغرب', short: 'MA' },
+  { code: '+213', label: 'الجزائر', short: 'DZ' },
+  { code: '+216', label: 'تونس', short: 'TN' },
+  { code: '+249', label: 'السودان', short: 'SD' },
+  { code: '+218', label: 'ليبيا', short: 'LY' },
+];
+
 export default function AuthScreen({ theme, onLogin, initialTab = 'login', initialRole = 'student', onBack }) {
   const [tab, setTab] = useState(initialTab);
   const [role, setRole] = useState(initialRole);
   const [identifier, setIdentifier] = useState('');
+  const [countryCode, setCountryCode] = useState('+20');
+  const [showCountryMenu, setShowCountryMenu] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [system, setSystem] = useState('thanawiya');
   const [grade, setGrade] = useState('3sec');
   const [track, setTrack] = useState('sci_bio');
   const [gov, setGov] = useState('القاهرة');
+  const [showGovMenu, setShowGovMenu] = useState(false);
   const [avatarType, setAvatarType] = useState('science');
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +55,9 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
   const activeSys = SYSTEM_CONFIG[system];
   const availableTracks = getTracksForGrade(system, grade);
   const isNoSplit = availableTracks.length === 1 && availableTracks[0].noSplit;
+  const activeCountry = COUNTRY_CODES.find((c) => c.code === countryCode) || COUNTRY_CODES[0];
+  const autoAvatarKey = role === 'teacher' ? 'teacher' : avatarType;
+  const autoAvatar = CATEGORY_AVATARS[autoAvatarKey] || CATEGORY_AVATARS.science;
 
   const handleSystemChange = (sysKey) => {
     setSystem(sysKey);
@@ -77,17 +103,37 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
 
   const handleSubmitSignup = async () => {
     setErrorMsg('');
+    const digitsOnly = String(phoneNumber || '').replace(/[^\d]/g, '');
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    let formattedPhone = '';
+    if (digitsOnly) {
+      if (countryCode === '+20') {
+        const localEg = digitsOnly.startsWith('0') ? digitsOnly : `0${digitsOnly}`;
+        formattedPhone = localEg;
+      } else {
+        const trimmed = digitsOnly.replace(/^0+/, '');
+        formattedPhone = `${countryCode}${trimmed}`;
+      }
+    }
+    const primaryIdentifier = formattedPhone || cleanEmail;
+    if (!primaryIdentifier) {
+      setErrorMsg('يرجى إدخال رقم الموبايل أو البريد الإلكتروني.');
+      return;
+    }
+
     setSubmitting(true);
     const res = await registerAccount({
       name,
-      identifier,
+      identifier: primaryIdentifier,
+      phone: formattedPhone,
+      email: cleanEmail,
       password,
       role,
       system,
       grade,
       track,
       gov,
-      avatarType,
+      avatarType: role === 'teacher' ? 'teacher' : avatarType,
     });
     setSubmitting(false);
     if (!res.ok) {
@@ -122,6 +168,14 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
             backgroundColor: theme.card,
             borderColor: theme.border,
           },
+          Platform.OS === 'web'
+            ? {
+                boxShadow:
+                  theme.mode === 'light'
+                    ? '0 14px 36px rgba(19, 34, 41, 0.06), 0 1px 3px rgba(19, 34, 41, 0.03)'
+                    : '0 20px 48px rgba(0, 0, 0, 0.45)',
+              }
+            : null,
         ]}
       >
         {onBack ? (
@@ -137,18 +191,22 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
         ) : null}
 
         <View style={styles.brandBox}>
-          <View style={[styles.logoBadge, { backgroundColor: '#0F172A', borderColor: theme.brandAccent || '#F97316' }]}>
-            <AppIcon name="vault" size={30} color="#F97316" />
+          <View style={[styles.logoBadge, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.logoImg}
+              resizeMode="cover"
+            />
           </View>
           <Text style={[styles.title, { color: theme.text }]}>شنطة التفوق</Text>
           <Text style={[styles.subtitle, { color: theme.muted }]}>
-            مذاكرتك لعبة.. وتحدّيك للمجموع النهائي • المنهج المصري
+            تعلّم بذكاء مع الذكاء الاصطناعي (AI) • طريقك للتفوق في المنهج المصري
           </Text>
         </View>
 
         <View style={[styles.tabs, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
           <TouchableOpacity
-            style={[styles.tabBtn, tab === 'login' && { backgroundColor: theme.brand || theme.primaryBright }]}
+            style={[styles.tabBtn, tab === 'login' && { backgroundColor: theme.tealSolid || theme.brand }]}
             onPress={() => {
               setTab('login');
               setErrorMsg('');
@@ -295,15 +353,81 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: theme.text }]}>رقم الموبايل أو البريد الإلكتروني</Text>
+              <Text style={[styles.label, { color: theme.text }]}>رقم الموبايل</Text>
+              <View style={styles.phoneRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.countryBtn,
+                    {
+                      backgroundColor: theme.cardSoft,
+                      borderColor: showCountryMenu ? (theme.teal || theme.brand) : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setShowCountryMenu((v) => !v);
+                    setShowGovMenu(false);
+                  }}
+                >
+                  <Text style={[styles.countryBtnText, { color: theme.text }]}>
+                    {activeCountry.code} ({activeCountry.label})
+                  </Text>
+                  <AppIcon name="chevronDown" size={14} color={theme.muted} />
+                </TouchableOpacity>
+                <TextInput
+                  style={[inputStyle('signup_phone'), { flex: 1 }]}
+                  placeholder={countryCode === '+20' ? '10xxxxxxxx' : 'رقم الموبايل بدون كود الدولة'}
+                  placeholderTextColor={theme.muted}
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  onFocus={() => setFocusedField('signup_phone')}
+                  onBlur={() => setFocusedField(null)}
+                  keyboardType="phone-pad"
+                  autoCapitalize="none"
+                  textAlign="right"
+                />
+              </View>
+              {showCountryMenu && (
+                <View style={[styles.dropdownList, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <ScrollView style={{ maxHeight: 190 }} nestedScrollEnabled>
+                    {COUNTRY_CODES.map((c) => {
+                      const active = c.code === countryCode;
+                      return (
+                        <TouchableOpacity
+                          key={c.code}
+                          style={[
+                            styles.dropdownItem,
+                            active && { backgroundColor: theme.tealSoft || theme.primarySoft },
+                          ]}
+                          onPress={() => {
+                            setCountryCode(c.code);
+                            setShowCountryMenu(false);
+                          }}
+                        >
+                          <Text style={[styles.dropdownCode, { color: active ? (theme.teal || theme.primary) : theme.muted }]}>
+                            {c.code}
+                          </Text>
+                          <Text style={[styles.dropdownText, { color: active ? (theme.teal || theme.primary) : theme.text }]}>
+                            {c.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: theme.text }]}>البريد الإلكتروني (الإيميل)</Text>
               <TextInput
-                style={inputStyle('signup_id')}
-                placeholder="010xxxxxxxx أو example@mail.com"
+                style={inputStyle('signup_email')}
+                placeholder="example@mail.com"
                 placeholderTextColor={theme.muted}
-                value={identifier}
-                onChangeText={setIdentifier}
-                onFocus={() => setFocusedField('signup_id')}
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedField('signup_email')}
                 onBlur={() => setFocusedField(null)}
+                keyboardType="email-address"
                 autoCapitalize="none"
                 textAlign="right"
               />
@@ -408,46 +532,67 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
                   </View>
                 )}
 
-                <Text style={[styles.label, { color: theme.text }]}>المحافظة</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hScroll}>
-                  {GOVERNORATES.map((gName) => {
-                    const active = gov === gName;
-                    return (
-                      <TouchableOpacity
-                        key={gName}
-                        style={[
-                          styles.chip,
-                          { backgroundColor: theme.cardSoft, borderColor: theme.border },
-                          active && { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright },
-                        ]}
-                        onPress={() => setGov(gName)}
-                      >
-                        <Text style={[styles.chipText, { color: active ? theme.primary : theme.muted }]}>{gName}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.label, { color: theme.text }]}>المحافظة (كل محافظات مصر)</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.selectTrigger,
+                      {
+                        backgroundColor: theme.cardSoft,
+                        borderColor: showGovMenu ? (theme.teal || theme.brand) : theme.border,
+                      },
+                    ]}
+                    onPress={() => {
+                      setShowGovMenu((v) => !v);
+                      setShowCountryMenu(false);
+                    }}
+                  >
+                    <AppIcon name="chevronDown" size={16} color={theme.muted} />
+                    <Text style={[styles.selectTriggerText, { color: theme.text }]}>{gov}</Text>
+                  </TouchableOpacity>
 
-                <Text style={[styles.label, { color: theme.text }]}>أيقونة الفئة الدراسية</Text>
-                <View style={styles.avatarGrid}>
-                  {['science', 'math', 'arts', 'bac', 'prep'].map((k) => {
-                    const av = CATEGORY_AVATARS[k];
-                    const selected = avatarType === k;
-                    return (
-                      <TouchableOpacity
-                        key={k}
-                        style={[
-                          styles.avatarBox,
-                          { backgroundColor: theme.cardSoft, borderColor: theme.border },
-                          selected && { borderColor: theme.primaryBright, backgroundColor: theme.primarySoft },
-                        ]}
-                        onPress={() => setAvatarType(k)}
-                      >
-                        <AppIcon name={av.iconName} size={22} color={selected ? theme.primary : theme.muted} />
-                        <Text style={[styles.avatarLabel, { color: theme.text }]}>{av.label}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                  {showGovMenu && (
+                    <View style={[styles.dropdownList, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                      <ScrollView style={{ maxHeight: 210 }} nestedScrollEnabled>
+                        {GOVERNORATES.map((gName) => {
+                          const active = gov === gName;
+                          return (
+                            <TouchableOpacity
+                              key={gName}
+                              style={[
+                                styles.dropdownItem,
+                                active && { backgroundColor: theme.tealSoft || theme.primarySoft },
+                              ]}
+                              onPress={() => {
+                                setGov(gName);
+                                setShowGovMenu(false);
+                              }}
+                            >
+                              {active ? <AppIcon name="checkCircle" size={15} color={theme.teal || theme.primary} /> : <View style={{ width: 15 }} />}
+                              <Text style={[styles.dropdownText, { color: active ? (theme.teal || theme.primary) : theme.text }]}>
+                                {gName}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
+
+                {/* Auto-Assigned Category Icon Badge based on Track */}
+                <View style={[styles.autoAvatarRow, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}>
+                  <View style={[styles.autoAvatarIcon, { backgroundColor: theme.card }]}>
+                    <AppIcon name={autoAvatar.iconName} size={20} color={theme.teal || theme.primary} />
+                  </View>
+                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                    <Text style={[styles.autoAvatarTitle, { color: theme.text }]}>
+                      أيقونة الفئة: {autoAvatar.label}
+                    </Text>
+                    <Text style={[styles.autoAvatarSub, { color: theme.muted }]}>
+                      تُحدَّد تلقائيًا حسب المسار أو الشعبة المختارة
+                    </Text>
+                  </View>
                 </View>
               </>
             )}
@@ -644,4 +789,59 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   avatarLabel: { fontSize: 12, fontWeight: '800' },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  countryBtn: {
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderRadius: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  countryBtnText: { fontSize: 13, fontWeight: '700' },
+  selectTrigger: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderWidth: 1.5,
+    borderRadius: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  selectTriggerText: { fontSize: 14.5, fontWeight: '700', textAlign: 'right' },
+  dropdownList: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  dropdownText: { fontSize: 14, fontWeight: '700', textAlign: 'right' },
+  dropdownCode: { fontSize: 13, fontWeight: '700' },
+  autoAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  autoAvatarIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  autoAvatarTitle: { fontSize: 13.5, fontWeight: '800', textAlign: 'right' },
+  autoAvatarSub: { fontSize: 12, fontWeight: '600', textAlign: 'right' },
+  logoImg: { width: 58, height: 58, borderRadius: 16 },
 });

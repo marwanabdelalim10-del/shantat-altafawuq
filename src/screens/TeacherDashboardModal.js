@@ -122,13 +122,13 @@ export default function TeacherDashboardModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.safe, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { backgroundColor: '#0F172A' }]}>
+        <View style={[styles.header, { backgroundColor: '#14122B' }]}>
           <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
             <AppIcon name="close" size={18} color="#fff" />
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={{ fontSize: 16, fontWeight: '900', color: '#fff' }}>لوحة المعلم — الواجبات والغرف والتقارير</Text>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#fb923c' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#C4B5FD' }}>
               أ. {user?.name || 'المعلم'} • إدارة طلابك بذكاء
             </Text>
           </View>
@@ -336,14 +336,14 @@ export default function TeacherDashboardModal({
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: '#0F172A' }]}
+                    style={[styles.primaryBtn, { backgroundColor: '#14122B' }]}
                     onPress={() => {
                       onClose();
                       if (onCreateTeacherRoom) onCreateTeacherRoom({ system: sysKey, grade: gradeId, subject: subjId });
                     }}
                   >
-                    <AppIcon name="rocket" size={16} color="#fb923c" />
-                    <Text style={[styles.primaryBtnText, { color: '#fb923c' }]}>
+                    <AppIcon name="rocket" size={16} color="#C4B5FD" />
+                    <Text style={[styles.primaryBtnText, { color: '#C4B5FD' }]}>
                       فتح غرفة اختبار حية مباشرة الآن لطلابي
                     </Text>
                   </TouchableOpacity>

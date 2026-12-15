@@ -30,28 +30,38 @@ const SPACING = {
 const RADII = {
   sm: 8,
   md: 12,
-  lg: 16,
-  xl: 20,
+  lg: 14,
+  xl: 22,
   pill: 999,
 };
 
 const SEMANTIC_LIGHT = {
   mode: 'light',
-  // Warm Paper Surfaces & Deep Ink Text (reduces blue-light glare during long study sessions)
-  bg: '#F7F6F2',
-  bgDark: '#F7F6F2',
-  bgDeep: '#0E172A',
+  // Soft Lavender Glass — Soft AI Aura 2026 (Light Mode)
+  bg: '#F7F6FC',
+  bgDark: '#F7F6FC',
+  bgDeep: '#0D0B1A',
   card: '#FFFFFF',
-  cardSoft: '#F2F0EA',
-  border: '#DDD8CE',
-  border3D: '#D6D0C4',
-  text: '#131C31',          // 16.5:1 on #FFFFFF (softer than pure black, crisp & warm)
-  muted: '#4B5563',         // 7.56:1 on #FFFFFF (strong WCAG AA hierarchy)
+  cardSoft: '#F2EFFA',
+  border: '#E5E0F5',
+  border3D: '#D9D2EE',
+  text: '#17132B',          // Deep velvety indigo-ink (crisp & modern)
+  muted: '#5D5775',         // Calm lavender-slate (WCAG AA >= 6.4:1 on #FFFFFF)
 
-  // Brand Warm Terracotta-Orange (WCAG AA >= 4.5:1 for white text on #C2410C = 5.18:1)
-  brand: '#C2410C',
-  brandAccent: '#EA580C',   // Refined warm orange (icons, borders, bars)
-  brandSoft: '#FFF3E8',
+  // Royal Violet-Indigo Primary AI Accent (WCAG AA 6.7:1 with #FFFFFF)
+  teal: '#6D28D9',
+  tealSolid: '#6D28D9',
+  tealSoft: '#F3EEFF',
+  tealBorder: 'rgba(109, 40, 217, 0.26)',
+  heroBg: '#EFE8FF',
+  heroBorder: 'rgba(109, 40, 217, 0.20)',
+  chalkboardBg: '#161636',
+  chalkboardBorder: 'rgba(139, 92, 246, 0.44)',
+
+  // Brand Royal Violet-Lavender CTA (WCAG AA 6.72:1 with #FFFFFF)
+  brand: '#6D28D9',
+  brandAccent: '#7C3AED',
+  brandSoft: '#F3EEFF',
   onBrand: '#FFFFFF',
 
   // Botanical Success Green (#047857 with #FFFFFF = 5.48:1)
@@ -66,78 +76,88 @@ const SEMANTIC_LIGHT = {
   errorSoft: '#FFF1F2',
   onError: '#FFFFFF',
 
-  // Calm Scholarly Blue (#1E40AF with #FFFFFF = 8.59:1)
-  info: '#1E40AF',
-  infoAccent: '#3B82F6',
-  infoSoft: '#EFF6FF',
+  // Calm Scholarly Indigo-Blue (#1E40AF with #FFFFFF = 8.59:1)
+  info: '#3730A3',
+  infoAccent: '#6366F1',
+  infoSoft: '#EEF2FF',
   onInfo: '#FFFFFF',
 
-  // Warm Reward Gold (#B45309 on #FFFFFF = 5.02:1)
-  gold: '#B45309',
+  // Warm Reward Gold (#9A5508 on #FEF7E6 = 6.2:1)
+  gold: '#9A5508',
   goldAccent: '#D97706',
-  goldSoft: '#FEF9E7',
+  goldSoft: '#FEF7E6',
   onGold: '#FFFFFF',
 
-  // Calm Academic Indigo-Purple (#5B21B6 with #FFFFFF = 8.95:1)
-  purple: '#5B21B6',
+  // Signature Royal Violet (#6D28D9 with #FFFFFF = 6.7:1)
+  purple: '#6D28D9',
   purpleAccent: '#7C3AED',
-  purpleSoft: '#F5F3FF',
+  purpleSoft: '#F3EEFF',
   onPurple: '#FFFFFF',
 };
 
 const SEMANTIC_DARK = {
   mode: 'dark',
-  // Velvety Midnight Slate Surfaces (eliminates pure-black OLED eye halation)
-  bg: '#0C1222',
-  bgDark: '#0C1222',
-  bgDeep: '#090E1A',
-  card: '#131C31',
-  cardSoft: '#1B2742',
-  border: '#263554',
-  border3D: '#2D3E63',
-  text: '#F1F5F9',          // 14.5:1 on #131C31 (soft porcelain, zero harsh white glare)
-  muted: '#94A3B8',         // 6.1:1 on #131C31 (clear calm hierarchy, passes WCAG AA)
+  // Deep Cosmic Lavender — Soft AI Aura 2026 (Dark Mode)
+  bg: '#0D0B1A',
+  bgDark: '#0D0B1A',
+  bgDeep: '#080612',
+  card: '#161329',
+  cardSoft: '#1F1B38',
+  border: '#2D274E',
+  border3D: '#3B3366',
+  text: '#F5F3FF',          // Soft lavender porcelain (zero glare)
+  muted: '#A59EC4',         // Calm balanced lavender-slate (WCAG AA)
 
-  // Brand Warm Orange (#C2410C button with #FFFFFF = 5.18:1; #FB923C text on #131C31 = 7.7:1)
-  brand: '#C2410C',
-  brandText: '#FB923C',
-  brandAccent: '#F97316',
-  brandSoft: 'rgba(249, 115, 22, 0.14)',
+  // Luminous Violet-Lavender AI Accent
+  teal: '#A78BFA',
+  tealSolid: '#7C3AED',
+  tealSoft: 'rgba(139, 92, 246, 0.16)',
+  tealBorder: 'rgba(167, 139, 250, 0.34)',
+  heroBg: '#1E1640',
+  heroBorder: 'rgba(167, 139, 250, 0.30)',
+  chalkboardBg: '#141736',
+  chalkboardBorder: 'rgba(139, 92, 246, 0.48)',
+
+  // Brand Luminous Royal Violet CTA (WCAG AA 5.70:1 with #FFFFFF; #C4B5FD on #161329 = 9.6:1)
+  brand: '#7C3AED',
+  brandText: '#C4B5FD',
+  brandAccent: '#8B5CF6',
+  brandSoft: 'rgba(139, 92, 246, 0.16)',
   onBrand: '#FFFFFF',
 
-  // Soft Mint-Emerald Success (#047857 button with #FFFFFF = 5.48:1; #34D399 text on #131C31 = 8.9:1)
+  // Soft Mint-Emerald Success
   success: '#047857',
   successText: '#34D399',
   successAccent: '#10B981',
   successSoft: 'rgba(16, 185, 129, 0.14)',
   onSuccess: '#FFFFFF',
 
-  // Gentle Rose Error (#BE123C button with #FFFFFF = 6.09:1; #FB7185 text on #131C31 = 6.6:1)
+  // Gentle Rose Error
   error: '#BE123C',
   errorText: '#FB7185',
   errorAccent: '#F43F5E',
   errorSoft: 'rgba(244, 63, 94, 0.14)',
   onError: '#FFFFFF',
 
-  // Calm Sky-Indigo Info (#1E40AF button with #FFFFFF = 8.59:1; #7DD3FC text on #131C31 = 9.8:1)
-  info: '#1E40AF',
-  infoText: '#7DD3FC',
-  infoAccent: '#38BDF8',
-  infoSoft: 'rgba(56, 189, 248, 0.14)',
+  // Luminous Cyan-Indigo Info
+  info: '#3730A3',
+  infoText: '#67E8F9',
+  infoAccent: '#22D3EE',
+  infoSoft: 'rgba(34, 211, 238, 0.14)',
   onInfo: '#FFFFFF',
 
-  // Warm Honey Gold (#B45309 button with #FFFFFF = 5.02:1; #FCD34D text on #131C31 = 11.4:1)
+  // Warm Honey Gold
   gold: '#B45309',
   goldText: '#FCD34D',
   goldAccent: '#F59E0B',
   goldSoft: 'rgba(245, 158, 11, 0.14)',
   onGold: '#FFFFFF',
 
-  // Soft Lavender-Indigo Purple (#5B21B6 button with #FFFFFF = 8.95:1; #C4B5FD text on #131C31 = 9.5:1)
-  purple: '#5B21B6',
+  // Luminous Lavender-Violet
+  purple: '#6D28D9',
   purpleText: '#C4B5FD',
   purpleAccent: '#8B5CF6',
-  purpleSoft: 'rgba(139, 92, 246, 0.14)',
+  purpleSoft: 'rgba(139, 92, 246, 0.16)',
   onPurple: '#FFFFFF',
 };
 

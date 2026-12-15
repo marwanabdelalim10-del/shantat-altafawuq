@@ -190,7 +190,7 @@ export function VictoryModal({ theme, visible, winTime, earnedXp, standings = []
 }
 
 const WHEEL_REWARDS = [
-  { key: 'xp150', label: '+150 XP إضافية', short: '+150 XP', color: '#f97316' },
+  { key: 'xp150', label: '+150 XP إضافية', short: '+150 XP', color: '#7C3AED' },
   { key: 'hint', label: 'تلميح مجاني للتحدي القادم', short: 'تلميح', color: '#0284c7' },
   { key: 'freeze', label: 'بطاقة تجميد وقت إضافية', short: 'تجميد وقت', color: '#7c3aed' },
   { key: 'goldFrame', label: 'إطار ذهبي مميز لحسابك', short: 'إطار ذهبي', color: '#d97706' },
@@ -262,7 +262,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
                   width: 156,
                   height: 156,
                   borderRadius: 78,
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#14122B',
                   borderColor: theme.primaryBright,
                   borderWidth: 5,
                   transform: [{ rotate }],
@@ -270,7 +270,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
               ]}
             >
               <View style={{ alignItems: 'center', gap: 4 }}>
-                <AppIcon name="gift" size={38} color="#fb923c" />
+                <AppIcon name="gift" size={38} color="#C4B5FD" />
                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>
                   {spinning ? 'حظ سعيد!' : wonReward ? wonReward.short : 'شنطة التفوق'}
                 </Text>
@@ -361,22 +361,22 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         canvas.height = 1920;
         const ctx = canvas.getContext('2d');
 
-        // Background gradient (#0F172A -> #1E293B)
+        // Background gradient (#14122B -> #1E293B)
         const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-        grad.addColorStop(0, '#0F172A');
+        grad.addColorStop(0, '#14122B');
         grad.addColorStop(1, '#1E293B');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 1080, 1920);
 
         // Outer orange frame
-        ctx.strokeStyle = '#F97316';
+        ctx.strokeStyle = '#7C3AED';
         ctx.lineWidth = 14;
         ctx.strokeRect(48, 48, 984, 1824);
 
         // Top Brand Pill
         ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
         ctx.fillRect(250, 150, 580, 84);
-        ctx.fillStyle = '#FB923C';
+        ctx.fillStyle = '#C4B5FD';
         ctx.font = 'bold 42px Cairo, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('شنطة التفوق • حصاد 2026', 540, 206);
@@ -384,7 +384,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         // Avatar Circle
         ctx.beginPath();
         ctx.arc(540, 460, 130, 0, Math.PI * 2);
-        ctx.fillStyle = '#F97316';
+        ctx.fillStyle = '#7C3AED';
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 96px Cairo, sans-serif';
@@ -414,7 +414,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
           ctx.strokeStyle = 'rgba(249,115,22,0.5)';
           ctx.lineWidth = 3;
           ctx.strokeRect(st.x - 135, 960, 270, 220);
-          ctx.fillStyle = '#FB923C';
+          ctx.fillStyle = '#C4B5FD';
           ctx.font = 'bold 62px Cairo, sans-serif';
           ctx.fillText(st.val, st.x, 1065);
           ctx.fillStyle = '#E2E8F0';
@@ -423,7 +423,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         });
 
         // Achievement Badge (real student stats only — zero hardcoded percentages)
-        ctx.fillStyle = '#F97316';
+        ctx.fillStyle = '#7C3AED';
         ctx.fillRect(140, 1320, 800, 110);
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 38px Cairo, sans-serif';
@@ -474,7 +474,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
             </View>
           </View>
 
-          <View style={[styles.storyCard, { backgroundColor: '#0f172a', borderColor: theme.primaryBright }]}>
+          <View style={[styles.storyCard, { backgroundColor: '#14122B', borderColor: theme.primaryBright }]}>
             <Text style={styles.storyDeco}>أ ب ج • ∑ π √ • 1 2 3</Text>
             <View style={styles.storyTag}>
               <Text style={[styles.storyTagText, { color: theme.primaryBright }]}>شنطة التفوق • حصاد 2026</Text>

@@ -10,6 +10,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
@@ -41,6 +42,8 @@ const TIER_META = {
 };
 
 export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, onClose }) {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
   const gradeObj = sys.grades.find((g) => g.id === user?.grade) || sys.grades[0];
   const tracksList = getTracksForGrade(user?.system, gradeObj.id);
@@ -545,7 +548,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     key={l.id || l.title}
                     style={[
                       styles.lessonPill,
-                      isCurr && { backgroundColor: '#F97316', borderColor: '#FB923C' },
+                      isCurr && { backgroundColor: theme.brand || '#7C3AED', borderColor: '#A78BFA' },
                     ]}
                     onPress={() => {
                       stopTutorSpeech();
@@ -585,89 +588,129 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {/* Animated Mascot + Voice Control Stage */}
-          <View style={[styles.stageCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={styles.stageRow}>
-              <View style={styles.voiceCol}>
-                <TouchableOpacity
-                  style={[
-                    styles.voiceBtn,
-                    { backgroundColor: mascotState === 'talking' ? theme.errorSoft : theme.successSoft, borderColor: mascotState === 'talking' ? theme.rose : theme.emerald },
-                  ]}
-                  onPress={() => {
-                    if (mascotState === 'talking') {
-                      stopTutorSpeech();
-                      setMascotState('idle');
-                    } else if (stepTab === 'explain' && currentSegment?.speechText) {
-                      setLessonStarted(true);
-                      playVoice(currentSegment.speechText);
-                    } else if (chatHistory.length > 0) {
-                      const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
-                      if (lastTutor) playVoice(lastTutor.text);
+          <View style={[styles.studioSplit, { flexDirection: isWide ? 'row' : 'column' }]}>
+            {/* LEFT 35%: 3D AI Tutor Panel (Exact Match to Approved Cosmic Lavender Studio!) */}
+            <View
+              style={[
+                styles.tutorPanel,
+                {
+                  width: isWide ? 330 : '100%',
+                  backgroundColor: theme.card,
+                  borderColor: theme.border,
+                },
+                Platform.OS === 'web'
+                  ? {
+                      boxShadow:
+                        theme.mode === 'light'
+                          ? '0 12px 32px rgba(45, 27, 105, 0.06)'
+                          : '0 20px 44px rgba(0, 0, 0, 0.45)',
                     }
-                  }}
-                >
-                  <AppIcon
-                    name={mascotState === 'talking' ? 'xCircle' : 'zap'}
-                    size={16}
-                    color={mascotState === 'talking' ? theme.rose : theme.emerald}
-                  />
-                  <Text style={{ fontSize: 13, fontWeight: '900', color: mascotState === 'talking' ? theme.rose : theme.emerald }}>
-                    {mascotState === 'talking' ? 'إيقاف الصوت' : 'اسمع الشرح بالصوت'}
-                  </Text>
-                </TouchableOpacity>
+                  : null,
+              ]}
+            >
+              <Text style={[styles.tutorPanelTitle, { color: theme.text }]}>
+                المرافق الذكي • بروفيسور شنطة
+              </Text>
 
-                <View style={styles.controlsMiniRow}>
-                  <TouchableOpacity
-                    style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                    onPress={() => setVoicePersona((v) => (v === 'shakir' ? 'salma' : 'shakir'))}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: theme.primary }}>
-                      {voicePersona === 'shakir' ? 'أ. شاكر (مصري)' : 'أ. سلمى (مصري)'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                    onPress={cycleRate}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: theme.text }}>السرعة {speechRate}x</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.miniBtn,
-                      {
-                        backgroundColor: voiceEnabled ? theme.primarySoft : theme.cardSoft,
-                        borderColor: voiceEnabled ? theme.primaryBright : theme.border,
-                      },
-                    ]}
-                    onPress={() => {
-                      if (voiceEnabled) {
-                        stopTutorSpeech();
-                        setMascotState('idle');
+              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.06} />
+
+              <TouchableOpacity
+                style={[
+                  styles.voiceMainBtn,
+                  {
+                    backgroundColor: mascotState === 'talking' ? theme.error : (theme.brand || '#7C3AED'),
+                  },
+                  Platform.OS === 'web' && mascotState !== 'talking'
+                    ? {
+                        backgroundImage: 'linear-gradient(90deg, #7C3AED 0%, #6D28D9 55%, #0891B2 100%)',
+                        boxShadow: '0 8px 22px rgba(124, 58, 237, 0.35)',
                       }
-                      setVoiceEnabled((v) => !v);
-                    }}
-                  >
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: voiceEnabled ? theme.primary : theme.muted }}>
-                      {voiceEnabled ? 'الصوت مفعّل' : 'صامت'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                    : null,
+                ]}
+                onPress={() => {
+                  if (mascotState === 'talking') {
+                    stopTutorSpeech();
+                    setMascotState('idle');
+                  } else if (stepTab === 'explain' && currentSegment?.speechText) {
+                    setLessonStarted(true);
+                    playVoice(currentSegment.speechText);
+                  } else if (chatHistory.length > 0) {
+                    const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
+                    if (lastTutor) playVoice(lastTutor.text);
+                  }
+                }}
+              >
+                <AppIcon name={mascotState === 'talking' ? 'xCircle' : 'zap'} size={17} color="#FFFFFF" />
+                <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#FFFFFF' }}>
+                  {mascotState === 'talking' ? 'إيقاف الشرح الصوتي' : 'ابدأ الشرح بالصوت'}
+                </Text>
+              </TouchableOpacity>
 
-                {voiceProvider === 'azure-ar-EG' || voiceProvider === 'gemini-tts' || voiceProvider === 'elevenlabs' ? (
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#10B981', textAlign: 'right' }}>
-                    صوت بشري مصري طبيعي مفعّل 🎙️
-                  </Text>
-                ) : voiceProvider === 'browser-local' ? (
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right' }}>
-                    ملاحظة: شغّال بصوت الجهاز مؤقتًا — لتفعيل الصوت البشري المصري 100% أضف مفتاح Azure أو Gemini في Vercel.
-                  </Text>
-                ) : null}
+              {/* Quick Photo & Voice Question Shortcuts (Frosted Glass Pair) */}
+              <View style={styles.controlsMiniRow}>
+                <TouchableOpacity
+                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={() => setStepTab('chat')}
+                >
+                  <AppIcon name="help" size={14} color={theme.teal || theme.primary} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>اسأل بالصوت</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={() => setStepTab('chat')}
+                >
+                  <AppIcon name="compass" size={14} color={theme.teal || theme.primary} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>صورة سؤال</Text>
+                </TouchableOpacity>
               </View>
 
-              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={0.98} />
+              {/* Voice Persona / Speed / Mute Mini Controls */}
+              <View style={styles.controlsMiniRow}>
+                <TouchableOpacity
+                  style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={() => setVoicePersona((v) => (v === 'shakir' ? 'salma' : 'shakir'))}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                    {voicePersona === 'shakir' ? 'أ. شاكر' : 'أ. سلمى'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={cycleRate}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }}>{speechRate}x</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.miniBtn,
+                    {
+                      backgroundColor: voiceEnabled ? (theme.tealSoft || theme.primarySoft) : theme.cardSoft,
+                      borderColor: voiceEnabled ? (theme.tealBorder || theme.primaryBright) : theme.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    if (voiceEnabled) {
+                      stopTutorSpeech();
+                      setMascotState('idle');
+                    }
+                    setVoiceEnabled((v) => !v);
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: voiceEnabled ? (theme.teal || theme.primary) : theme.muted }}>
+                    {voiceEnabled ? 'الصوت ✓' : 'صامت'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {voiceProvider === 'azure-ar-EG' || voiceProvider === 'gemini-tts' || voiceProvider === 'elevenlabs' ? (
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#10B981', textAlign: 'center' }}>
+                  صوت بشري مصري طبيعي مفعّل ✓
+                </Text>
+              ) : null}
             </View>
-          </View>
+
+            {/* RIGHT 65%: Interactive Graph-Paper Chalkboard + Glass Keycap Cards + Discussion/Practice */}
+            <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
 
           {/* TAB 1: EXPLAIN + CHALKBOARD */}
           {stepTab === 'explain' && (
@@ -681,179 +724,185 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 </View>
               ) : (
                 <>
-                  {/* Canonical Master Lesson Badge + Chapter Stepper */}
-                  <View style={styles.stepperWrap}>
-                    <View style={styles.segHeader}>
-                      <View style={[styles.canonicalBadge, { backgroundColor: lessonCanonical ? theme.successSoft : theme.primarySoft, borderColor: lessonCanonical ? theme.emerald : theme.primaryBright }]}>
-                        <Text style={{ fontSize: 12, fontWeight: '900', color: lessonCanonical ? theme.emerald : theme.primary }}>
-                          {lessonCanonical ? 'شرح كامل وموحّد للدرس ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
-                        </Text>
-                      </View>
-                      <Text style={{ fontSize: 15, fontWeight: '900', color: theme.text, textAlign: 'right', flex: 1 }}>
-                        {currentSegment.title}
-                      </Text>
-                    </View>
-
+                  {/* Compact 1-Row Connected 5-Step Bar (Zero Clutter Above Chalkboard!) */}
+                  <View style={styles.compactTopBar}>
                     {segments.length > 1 && (
-                      <View style={styles.chapterBar}>
+                      <View style={styles.connectedStepper}>
                         {segments.map((s, idx) => {
                           const isCurr = idx === segIdx;
                           const isDone = idx < segIdx;
                           return (
-                            <TouchableOpacity
-                              key={idx}
-                              onPress={() => handleSelectSegment(idx)}
-                              style={[
-                                styles.chapterDot,
-                                {
-                                  backgroundColor: isCurr
-                                    ? theme.brand || '#C2410C'
-                                    : isDone
-                                      ? '#10B981'
-                                      : theme.cardSoft,
-                                  borderColor: isCurr
-                                    ? '#FB923C'
-                                    : isDone
-                                      ? '#10B981'
-                                      : theme.border,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: '900',
-                                  color: isCurr || isDone ? '#FFFFFF' : theme.muted,
-                                }}
+                            <React.Fragment key={idx}>
+                              <TouchableOpacity
+                                onPress={() => handleSelectSegment(idx)}
+                                style={[
+                                  styles.stepCircleNode,
+                                  {
+                                    backgroundColor: isCurr
+                                      ? theme.brand
+                                      : isDone
+                                        ? '#10B981'
+                                        : theme.cardSoft,
+                                    borderColor: isCurr
+                                      ? '#A78BFA'
+                                      : isDone
+                                        ? '#10B981'
+                                        : theme.border,
+                                  },
+                                ]}
                               >
-                                {idx + 1}
-                              </Text>
-                            </TouchableOpacity>
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: isCurr || isDone ? '#FFFFFF' : theme.muted }}>
+                                  {idx + 1}
+                                </Text>
+                              </TouchableOpacity>
+                              {idx < segments.length - 1 && (
+                                <View
+                                  style={[
+                                    styles.stepConnector,
+                                    { backgroundColor: idx < segIdx ? '#10B981' : theme.border },
+                                  ]}
+                                />
+                              )}
+                            </React.Fragment>
                           );
                         })}
                       </View>
                     )}
+
+                    <View style={[styles.canonicalBadge, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                        {lessonCanonical ? 'شرح موحّد معتمد ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
+                      </Text>
+                    </View>
                   </View>
 
-                  {/* Gentle Ready-to-Start Banner (no intrusive popup, guarantees mobile audio works!) */}
-                  {!lessonStarted && (
-                    <View style={[styles.startBanner, { backgroundColor: theme.successSoft, borderColor: theme.emerald }]}>
-                      <View style={{ flex: 1, alignItems: 'flex-end', gap: 2 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '900', color: theme.emerald, textAlign: 'right' }}>
-                          الحصة جاهزة يا بطل! 🎙️
-                        </Text>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text, textAlign: 'right' }}>
-                          اضغط «ابدأ الشرح الآن» لما تكون مستعد عشان يبدأ الصوت والسبورة معًا.
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[styles.startBannerBtn, { backgroundColor: '#059669' }]}
-                        onPress={handleStartLesson}
-                      >
-                        <AppIcon name="zap" size={15} color="#FFFFFF" />
-                        <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>ابدأ الشرح الآن</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {/* Interactive Step-by-Step Chalkboard */}
+                  {/* 1-to-1 APPROVED COSMIC GRAPH-PAPER CHALKBOARD + EXTERNAL 4-CARD KEYCAP ROW + SLIM TRAP BAR */}
                   {(() => {
                     const meta = BLOCK_META[currentSegment.blockType] || BLOCK_META.concept;
-                    const tier = TIER_META[currentSegment.difficultyTier] || null;
                     const pts = currentSegment.boardPoints || [];
                     const visiblePts = pts.slice(0, Math.max(1, revealedCount));
                     const isExample = currentSegment.blockType === 'example';
                     const keywords = Array.isArray(currentSegment.examKeywords) ? currentSegment.examKeywords : [];
                     const segGlossary = extractGlossaryForSegment(currentSegment);
+                    // Extract a clean centerpiece equation (e.g. R = ρe × L / A) to showcase HUGE in the middle of the chalkboard
+                    let formulaDisplay = null;
+                    for (const p of pts) {
+                      const m = String(p).match(/([A-Za-zρΩΔλσθμ][A-Za-z0-9ρΩΔλσθμ\s]*=\s*[A-Za-z0-9ρΩΔλσθμπ()×·/+\-^²³\s]{2,34})/);
+                      if (m && m[1]) {
+                        formulaDisplay = m[1].trim();
+                        break;
+                      }
+                    }
+                    const bodyPts = visiblePts;
+
                     return (
-                      <View style={[styles.chalkboard, { borderColor: meta.border }]}>
-                        <View style={styles.chalkHeaderRow}>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                            <View style={[styles.chalkTypeBadge, { backgroundColor: meta.badgeBg, borderColor: meta.border }]}>
-                              <Text style={{ fontSize: 12, fontWeight: '900', color: meta.badgeText }}>{meta.label}</Text>
-                            </View>
-                            {tier && (
-                              <View style={[styles.chalkTypeBadge, { backgroundColor: tier.bg, borderColor: tier.border }]}>
-                                <Text style={{ fontSize: 12, fontWeight: '900', color: tier.color }}>{tier.label}</Text>
-                              </View>
-                            )}
+                      <View style={{ gap: 14 }}>
+                        {/* PURE GRAPH-PAPER CHALKBOARD (Matches Approved Mockup!) */}
+                        <View style={styles.chalkboard}>
+                          {/* Centered Frosted-Glass Title Pill */}
+                          <View style={styles.chalkTitlePill}>
+                            <Text style={styles.chalkTitlePillTxt}>
+                              {formatFormulaText(currentSegment.boardTitle || currentSegment.title)}
+                            </Text>
                           </View>
-                          <Text style={[styles.chalkTitle, { flex: 1 }]}>{formatFormulaText(currentSegment.boardTitle)}</Text>
-                        </View>
 
-                        <View style={{ gap: 9, marginTop: 10 }}>
-                          {visiblePts.map((pt, i) => {
-                            const isNewest = i === visiblePts.length - 1 && visiblePts.length < pts.length;
-                            return (
-                              <View
-                                key={i}
+                          {/* Luminous Centerpiece Formula (when present) */}
+                          {formulaDisplay ? (
+                            <View style={styles.centerFormulaWrap}>
+                              <Text
                                 style={[
-                                  styles.chalkPointRow,
-                                  isNewest && styles.chalkPointActive,
+                                  styles.centerFormulaTxt,
+                                  Platform.OS === 'web'
+                                    ? {
+                                        fontFamily: "'STIX Two Text', Georgia, serif",
+                                        fontStyle: 'italic',
+                                        textShadow: '0 0 24px rgba(103, 232, 249, 0.35)',
+                                      }
+                                    : null,
                                 ]}
+                                selectable
                               >
-                                {renderInteractiveLine(pt, styles.chalkPointText)}
-                                {isExample ? (
-                                  <View style={styles.stepNumBadge}>
-                                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#064E3B' }}>{i + 1}</Text>
-                                  </View>
-                                ) : (
-                                  <View style={[styles.chalkDot, { backgroundColor: meta.border }]} />
-                                )}
-                              </View>
-                            );
-                          })}
+                                {formulaDisplay}
+                              </Text>
+                            </View>
+                          ) : null}
+
+                          {/* Clean Board Points */}
+                          <View style={{ gap: 8, width: '100%', marginTop: formulaDisplay ? 6 : 14 }}>
+                            {bodyPts.map((pt, i) => {
+                              const isNewest = i === bodyPts.length - 1 && visiblePts.length < pts.length;
+                              return (
+                                <View
+                                  key={i}
+                                  style={[
+                                    styles.chalkPointRow,
+                                    isNewest && styles.chalkPointActive,
+                                  ]}
+                                >
+                                  {renderInteractiveLine(pt, styles.chalkPointText)}
+                                  {isExample ? (
+                                    <View style={styles.stepNumBadge}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#2E1065' }}>{i + 1}</Text>
+                                    </View>
+                                  ) : (
+                                    <View style={[styles.chalkDot, { backgroundColor: meta.border }]} />
+                                  )}
+                                </View>
+                              );
+                            })}
+                          </View>
+
+                          {visiblePts.length < pts.length && (
+                            <TouchableOpacity
+                              onPress={() => setRevealedCount(pts.length)}
+                              style={styles.revealAllBtn}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#E9D5FF' }}>
+                                إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </View>
 
-                        {visiblePts.length < pts.length && (
-                          <TouchableOpacity
-                            onPress={() => setRevealedCount(pts.length)}
-                            style={styles.revealAllBtn}
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#FDE68A' }}>
-                              إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
-                            </Text>
-                          </TouchableOpacity>
-                        )}
-
+                        {/* 4 LARGE ALTERNATING GOLD & LAVENDER GLASS KEYCAP CARDS (DIRECTLY BELOW CHALKBOARD!) */}
                         {segGlossary.length > 0 && (
-                          <View style={styles.glossaryStrip}>
-                            <Text style={styles.glossaryStripTitle}>
-                              💡 اضغط على أي رمز أو مصطلح لتوضيح معناه فورًا:
-                            </Text>
-                            <View style={styles.glossaryChipsWrap}>
-                              {segGlossary.map((g) => {
-                                const isSel = activeTerm?.key === g.key;
-                                return (
-                                  <TouchableOpacity
-                                    key={g.key}
-                                    onPress={() => setActiveTerm(isSel ? null : g)}
-                                    style={[
-                                      styles.glossaryChip,
-                                      isSel && styles.glossaryChipActive,
-                                    ]}
-                                  >
-                                    <Text style={[styles.glossaryChipText, isSel && { color: '#0F172A' }]}>
+                          <View style={styles.keycapRow4}>
+                            {segGlossary.slice(0, 4).map((g, gIdx) => {
+                              const isSel = activeTerm?.key === g.key;
+                              const isGold = gIdx % 2 === 0;
+                              return (
+                                <TouchableOpacity
+                                  key={g.key}
+                                  onPress={() => setActiveTerm(isSel ? null : g)}
+                                  style={[
+                                    styles.keycapCard,
+                                    isGold
+                                      ? (theme.mode === 'light' ? styles.keycapCardGoldLight : styles.keycapCardGold)
+                                      : (theme.mode === 'light' ? styles.keycapCardLavLight : styles.keycapCardLav),
+                                    isSel && styles.keycapCardActive,
+                                  ]}
+                                >
+                                  <View style={[styles.keycapSquare, isGold ? styles.keycapSquareGold : styles.keycapSquareLav]}>
+                                    <Text
+                                      style={[
+                                        styles.keycapSquareTxt,
+                                        { color: isGold ? '#451A03' : '#2E1065', fontSize: String(g.key).length > 5 ? 12 : 17 },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
                                       {g.key}
                                     </Text>
-                                  </TouchableOpacity>
-                                );
-                              })}
-                              <TouchableOpacity
-                                onPress={() => {
-                                  setStepTab('chat');
-                                  setChatInput('إيه معنى الرمز أو المصطلح: ');
-                                }}
-                                style={[styles.glossaryChip, { borderColor: '#38BDF8', backgroundColor: 'rgba(14,116,144,0.45)' }]}
-                              >
-                                <Text style={[styles.glossaryChipText, { color: '#BAE6FD' }]}>
-                                  رمز أو كلمة أخرى؟ 🔍
-                                </Text>
-                              </TouchableOpacity>
-                            </View>
+                                  </View>
+                                  <Text style={[styles.keycapCardTitle, { color: theme.text }]} numberOfLines={1}>
+                                    {g.title}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
                           </View>
                         )}
 
+                        {/* Floating Glossary Definition Box (when a keycap is tapped) */}
                         {activeTerm && (
                           <View style={styles.glossaryPopover}>
                             <View style={styles.glossaryPopHeader}>
@@ -878,7 +927,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                                 onPress={() => playVoice(`${activeTerm.title}. ${activeTerm.meaning}`)}
                                 style={styles.glossaryActionBtn}
                               >
-                                <Text style={styles.glossaryActionText}>اسمع معناه 🔊</Text>
+                                <Text style={styles.glossaryActionText}>اسمع معناه</Text>
                               </TouchableOpacity>
                               <TouchableOpacity
                                 onPress={() => {
@@ -887,34 +936,35 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                                   setStepTab('chat');
                                   handleSendChat(`اشرحلي معنى «${termTitle}» بمثال بسيط`);
                                 }}
-                                style={[styles.glossaryActionBtn, { backgroundColor: '#1E3A8A', borderColor: '#60A5FA' }]}
+                                style={[styles.glossaryActionBtn, { backgroundColor: '#4C1D95', borderColor: '#A78BFA' }]}
                               >
-                                <Text style={[styles.glossaryActionText, { color: '#DBEAFE' }]}>اسأل المدرس عنه</Text>
+                                <Text style={[styles.glossaryActionText, { color: '#F5F3FF' }]}>اسأل المدرس عنه</Text>
                               </TouchableOpacity>
                             </View>
                           </View>
                         )}
 
-                        {keywords.length > 0 && visiblePts.length >= pts.length && (
-                          <View style={styles.keywordsBox}>
-                            <Text style={styles.keywordsTitle}>🔑 مفاتيح أسئلة النظام الجديد:</Text>
-                            {keywords.map((kw, ki) => (
-                              <View key={ki}>
-                                {renderInteractiveLine(
-                                  `• لو شفت «${kw.clue}» ← ${kw.action}`,
-                                  styles.keywordItem
-                                )}
-                              </View>
-                            ))}
+                        {/* SLIM FROSTED BOTTOM EXAM-TRAP BAR (Matches Approved Mockup!) */}
+                        {(currentSegment.trapWrong && currentSegment.trapRight) ? (
+                          <View style={[styles.slimTrapBar, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+                            <Text style={[styles.slimTrapTxt, { color: theme.text }]}>
+                              <Text style={{ color: '#F59E0B', fontWeight: '800' }}>فخ الامتحان: </Text>
+                              {formatFormulaText(currentSegment.trapWrong)} —{' '}
+                              <Text style={{ color: theme.teal || '#10B981', fontWeight: '800' }}>
+                                الصح: {formatFormulaText(currentSegment.trapRight)}
+                              </Text>
+                            </Text>
+                            <AppIcon name="award" size={16} color="#F59E0B" />
                           </View>
-                        )}
-
-                        {currentSegment.trapWrong && currentSegment.trapRight && visiblePts.length >= pts.length && (
-                          <View style={styles.trapBox}>
-                            {renderInteractiveLine(`❌ فخ شائع: ${currentSegment.trapWrong}`, styles.trapWrongText)}
-                            {renderInteractiveLine(`✅ الصح: ${currentSegment.trapRight}`, styles.trapRightText)}
+                        ) : keywords.length > 0 ? (
+                          <View style={[styles.slimTrapBar, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+                            <Text style={[styles.slimTrapTxt, { color: theme.text }]}>
+                              <Text style={{ color: theme.teal || '#8B5CF6', fontWeight: '800' }}>مفتاح الامتحان: </Text>
+                              لو شفت «{keywords[0].clue}» ← {keywords[0].action}
+                            </Text>
+                            <AppIcon name="zap" size={16} color={theme.teal || '#8B5CF6'} />
                           </View>
-                        )}
+                        ) : null}
                       </View>
                     );
                   })()}
@@ -1255,6 +1305,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               )}
             </View>
           )}
+            </View>
+          </View>
         </ScrollView>
       </View>
     </Modal>
@@ -1264,12 +1316,12 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   header: {
-    backgroundColor: '#0E172A',
+    backgroundColor: '#120F24',
     paddingTop: 14,
     paddingBottom: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 18,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2D4A',
+    borderBottomColor: '#2D274E',
     gap: 10,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -1281,8 +1333,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontSize: 16, fontWeight: '900', color: '#F8FAFC' },
-  headerSub: { fontSize: 12, fontWeight: '700', color: '#FDBA74' },
+  headerTitle: { fontSize: 16.5, fontWeight: '800', color: '#F5F3FF' },
+  headerSub: { fontSize: 12, fontWeight: '700', color: '#C4B5FD' },
   modeSwitchRow: { flexDirection: 'row', gap: 8 },
   modeBtn: {
     flex: 1,
@@ -1290,23 +1342,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#263554',
-    backgroundColor: '#162038',
+    borderColor: '#2D274E',
+    backgroundColor: '#1D1836',
     alignItems: 'center',
   },
-  modeBtnActiveLesson: { backgroundColor: '#0F766E', borderColor: '#2DD4BF' },
+  modeBtnActiveLesson: { backgroundColor: '#7C3AED', borderColor: '#A78BFA' },
   modeBtnActiveReview: { backgroundColor: '#4F46E5', borderColor: '#818CF8' },
-  modeBtnText: { fontSize: 12, fontWeight: '900', color: '#CBD5E1' },
+  modeBtnText: { fontSize: 12.5, fontWeight: '700', color: '#CBD5E1' },
   lessonStrip: { gap: 8, paddingVertical: 2 },
   lessonPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#263554',
-    backgroundColor: '#162038',
+    borderColor: '#2D274E',
+    backgroundColor: '#1D1836',
   },
-  lessonPillText: { fontSize: 12, fontWeight: '800', color: '#CBD5E1' },
+  lessonPillText: { fontSize: 12, fontWeight: '700', color: '#CBD5E1' },
   tabsRow: { flexDirection: 'row', gap: 6 },
   tabBtn: {
     flex: 1,
@@ -1315,10 +1367,147 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
   },
-  tabText: { fontSize: 12, fontWeight: '900', color: '#CBD5E1' },
-  scroll: { width: '100%', maxWidth: 820, alignSelf: 'center', padding: 14, gap: 12, paddingBottom: 32 },
-  stageCard: { borderRadius: 20, borderWidth: 1, padding: 14 },
-  stageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  tabText: { fontSize: 12.5, fontWeight: '700', color: '#CBD5E1' },
+  scroll: { width: '100%', maxWidth: 1180, alignSelf: 'center', padding: 18, gap: 16, paddingBottom: 36 },
+  studioSplit: { width: '100%', gap: 18, alignItems: 'flex-start' },
+  tutorPanel: {
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    alignItems: 'center',
+    gap: 12,
+  },
+  tutorPanelTitle: { fontSize: 14.5, fontWeight: '800', textAlign: 'center' },
+  voiceMainBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  studioGlassBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 11,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  keycapCardsGrid: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  keycapCard: {
+    minWidth: 118,
+    flexGrow: 1,
+    maxWidth: 165,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    gap: 7,
+  },
+  keycapCardGold: {
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+  },
+  keycapCardLav: {
+    backgroundColor: 'rgba(139, 92, 246, 0.15)',
+    borderColor: 'rgba(167, 139, 250, 0.48)',
+  },
+  keycapCardActive: {
+    borderWidth: 2,
+    borderColor: '#FEF08A',
+  },
+  keycapSquare: {
+    minWidth: 38,
+    minHeight: 34,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keycapSquareGold: { backgroundColor: '#FDE68A' },
+  keycapSquareLav: { backgroundColor: '#DDD6FE' },
+  keycapSquareTxt: { fontSize: 16, fontWeight: '800' },
+  keycapCardTitle: { fontSize: 12, fontWeight: '700', color: '#F5F3FF', textAlign: 'center' },
+  compactTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  connectedStepper: { flexDirection: 'row-reverse', alignItems: 'center' },
+  stepCircleNode: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepConnector: { width: 20, height: 2 },
+  chalkTitlePill: {
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.35)',
+    marginBottom: 12,
+  },
+  chalkTitlePillTxt: { fontSize: 15, fontWeight: '800', color: '#F5F3FF', textAlign: 'center' },
+  centerFormulaWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+  },
+  centerFormulaTxt: {
+    fontSize: 34,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    letterSpacing: 1,
+  },
+  keycapRow4: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  keycapCardGoldLight: {
+    backgroundColor: '#FEF7E6',
+    borderColor: 'rgba(217, 119, 6, 0.35)',
+  },
+  keycapCardLavLight: {
+    backgroundColor: '#F3EEFF',
+    borderColor: 'rgba(109, 40, 217, 0.28)',
+  },
+  slimTrapBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  slimTrapTxt: { flex: 1, fontSize: 13, fontWeight: '600', textAlign: 'right', lineHeight: 20 },
+  stageCard: { borderRadius: 22, borderWidth: 1, padding: 16 },
+  stageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
   voiceCol: { flex: 1, gap: 10, alignItems: 'flex-end' },
   voiceBtn: {
     flexDirection: 'row',
@@ -1327,7 +1516,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    borderRadius: 13,
+    borderRadius: 12,
     borderWidth: 1.5,
     width: '100%',
   },
@@ -1335,12 +1524,12 @@ const styles = StyleSheet.create({
   miniBtn: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
   },
-  card: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 12 },
-  secTitle: { fontSize: 15, fontWeight: '900', textAlign: 'right' },
+  card: { borderRadius: 22, borderWidth: 1, padding: 18, gap: 13 },
+  secTitle: { fontSize: 15.5, fontWeight: '800', textAlign: 'right' },
   segHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   startBanner: {
     flexDirection: 'row',
@@ -1380,11 +1569,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chalkboard: {
-    backgroundColor: '#072E28',
-    borderColor: '#10B981',
+    backgroundColor: '#131630',
+    borderColor: 'rgba(167, 139, 250, 0.45)',
     borderWidth: 1.5,
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 20,
+    padding: 22,
+    minHeight: 240,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web'
+      ? {
+          backgroundImage:
+            'radial-gradient(circle at 20% 25%, rgba(6, 182, 212, 0.16), transparent 55%), radial-gradient(circle at 82% 75%, rgba(139, 92, 246, 0.22), transparent 58%), linear-gradient(rgba(196, 181, 253, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(196, 181, 253, 0.055) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 100% 100%, 24px 24px, 24px 24px',
+          boxShadow: 'inset 0 0 44px rgba(8, 6, 18, 0.45), 0 14px 36px rgba(13, 11, 26, 0.30)',
+        }
+      : null),
   },
   chalkHeaderRow: {
     flexDirection: 'row',
@@ -1465,25 +1665,25 @@ const styles = StyleSheet.create({
   glossaryStripTitle: { fontSize: 12, fontWeight: '800', color: '#A7F3D0', textAlign: 'right' },
   glossaryChipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
   glossaryChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15,23,42,0.55)',
-    borderWidth: 1,
-    borderColor: '#FDE047',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 11,
+    backgroundColor: 'rgba(245, 158, 11, 0.13)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(251, 191, 36, 0.62)',
   },
   glossaryChipActive: {
-    backgroundColor: '#FDE047',
+    backgroundColor: 'rgba(251, 191, 36, 0.28)',
     borderColor: '#FEF08A',
   },
-  glossaryChipText: { fontSize: 12, fontWeight: '900', color: '#FEF08A' },
+  glossaryChipText: { fontSize: 13, fontWeight: '800', color: '#FDE68A' },
   glossaryPopover: {
     marginTop: 10,
-    padding: 12,
+    padding: 14,
     borderRadius: 14,
-    backgroundColor: '#0F172A',
-    borderWidth: 1.5,
-    borderColor: '#FDE047',
+    backgroundColor: 'rgba(2, 6, 23, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
     gap: 8,
   },
   glossaryPopHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

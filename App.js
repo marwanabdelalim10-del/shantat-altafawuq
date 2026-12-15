@@ -85,13 +85,41 @@ export default function App() {
     });
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'شنطة التفوق';
+      if (!document.getElementById('shantat-google-fonts')) {
+        const link = document.createElement('link');
+        link.id = 'shantat-google-fonts';
+        link.rel = 'stylesheet';
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,600;1,600;1,700&display=swap';
+        document.head.appendChild(link);
+      }
       if (!document.getElementById('cairo-font-style')) {
         const style = document.createElement('style');
         style.id = 'cairo-font-style';
         style.textContent = `
-          body, input, textarea, button, [dir="auto"] {
-            font-family: 'Cairo_500Medium', 'Cairo', system-ui, -apple-system, sans-serif;
+          html {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
           }
+          body, input, textarea, button {
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Cairo_600SemiBold', system-ui, -apple-system, sans-serif;
+            font-feature-settings: "tnum" on;
+          }
+          [dir="auto"]:not([style*="font-family"]),
+          .css-text-146c3p1:not([style*="font-family"]) {
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Cairo_600SemiBold', system-ui, -apple-system, sans-serif !important;
+            font-feature-settings: "tnum" on;
+          }
+          [role="button"], button {
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, border-color 0.18s ease !important;
+          }
+          [role="button"]:hover {
+            filter: brightness(0.985);
+          }
+          ::-webkit-scrollbar { width: 8px; height: 8px; }
+          ::-webkit-scrollbar-track { background: transparent; }
+          ::-webkit-scrollbar-thumb { background: rgba(109, 40, 217, 0.28); border-radius: 999px; }
+          ::-webkit-scrollbar-thumb:hover { background: rgba(109, 40, 217, 0.5); }
         `;
         document.head.appendChild(style);
       }
