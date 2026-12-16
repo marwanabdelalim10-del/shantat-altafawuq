@@ -16,7 +16,13 @@ import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
 import { PUBLIC_APP_URL } from '../services/appBackend';
-import { speakTutorText, stopTutorSpeech, unlockTutorAudio, prefetchTutorAudio } from '../services/tutorVoice';
+import {
+  speakTutorText,
+  stopTutorSpeech,
+  unlockTutorAudio,
+  prefetchTutorAudio,
+  normalizeArabicMathSpeech,
+} from '../services/tutorVoice';
 import {
   SYSTEM_CONFIG,
   getTracksForGrade,
@@ -67,7 +73,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
-  const [revealedCount, setRevealedCount] = useState(1);
+  const [revealedCount, setRevealedCount] = useState(0);
   const [lessonStarted, setLessonStarted] = useState(false);
   const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro, setLoadingIntro] = useState(true);
@@ -89,6 +95,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [activeBeatKind, setActiveBeatKind] = useState('idle');
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [beatProgress, setBeatProgress] = useState(1);
+  const [beatWriteRatio, setBeatWriteRatio] = useState(0.5);
   const [isPreparingVoice, setIsPreparingVoice] = useState(false);
   const [isLessonPlaying, setIsLessonPlaying] = useState(false);
   const [pausedBeatIdx, setPausedBeatIdx] = useState(0);
@@ -206,7 +213,10 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setSegments(segs);
         setLessonCanonical(Boolean(data?.canonical));
         setSegIdx(0);
-        setRevealedCount(1);
+        setRevealedCount(0);
+        setActiveBeatKind('idle');
+        setActiveStepIndex(-1);
+        setPausedBeatIdx(0);
         setLessonStarted(false);
         setPracticeIdx(0);
         setPracticeSelected(null);
@@ -224,7 +234,10 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setSegments(fallbackSegs);
         setLessonCanonical(false);
         setSegIdx(0);
-        setRevealedCount(1);
+        setRevealedCount(0);
+        setActiveBeatKind('idle');
+        setActiveStepIndex(-1);
+        setPausedBeatIdx(0);
         setLoadingIntro(false);
       });
 
@@ -262,7 +275,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     unlockTutorAudio();
     stopSyncedLesson();
     setSegIdx(idx);
-    setRevealedCount(1);
+    setRevealedCount(0);
     setPausedBeatIdx(0);
     setActiveBeatKind('idle');
     setActiveStepIndex(-1);
@@ -523,19 +536,27 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
     pts.forEach((pt, idx) => {
       const written = String(pt || '').trim();
-      let detailed = '';
+      let elaboration = '';
       if (customExpl[idx] && String(customExpl[idx]).trim().length > 12) {
-        detailed = String(customExpl[idx]).trim();
+        elaboration = String(customExpl[idx]).trim();
       } else {
         const chunk = remainingSentences.slice(idx * perStep, (idx + 1) * perStep).join(' ').trim();
-        detailed = chunk
-          ? `خلينا نكتب ونفهم الخطوة رقم ${idx + 1}: ${written}. ${chunk}`
-          : `خلينا نكتب ونفهم الخطوة رقم ${idx + 1} على السبورة: ${written}. ركّز فيها كويس لأنها أساسية في حل مسائل الامتحان.`;
+        elaboration = chunk || 'ركّز في العلاقة دي كويس لأنها مفتاح أساسي في أسئلة الامتحان.';
       }
+      // Speak the exact board note FIRST (so word 1 spoken = word 1 written on the board!), then elaborate deeply!
+      const avoidDuplicate = elaboration.startsWith(written.slice(0, Math.min(18, written.length)));
+      const fullSpoken = avoidDuplicate ? elaboration : `${written}. ${elaboration}`;
+      const spokenWrittenLen = Math.max(8, normalizeArabicMathSpeech(written).length);
+      const spokenTotalLen = Math.max(spokenWrittenLen + 4, normalizeArabicMathSpeech(fullSpoken).length);
+      const writeRatio = avoidDuplicate
+        ? 0.52
+        : Math.max(0.28, Math.min(0.86, spokenWrittenLen / spokenTotalLen));
+
       beats.push({
         kind: 'step',
         stepIndex: idx,
-        text: detailed,
+        writeRatio,
+        text: fullSpoken,
       });
     });
 
@@ -574,6 +595,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setActiveBeat(idx);
       setActiveBeatKind(beat.kind);
       setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
+      setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.55);
       setBeatProgress(0.02);
       setMascotState(beat.kind === 'welcome' ? 'waving' : 'talking');
       if (beat.kind === 'step') {
@@ -1003,21 +1025,43 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     subjectId={subjObj.id}
                     segment={currentSegment}
                     revealedCount={revealedCount}
-                    activeBeat={activeBeat}
                     isTalking={isLessonPlaying || mascotState === 'talking'}
                     activeBeatKind={activeBeatKind}
                     activeStepIndex={activeStepIndex}
                     beatProgress={beatProgress}
+                    beatWriteRatio={beatWriteRatio}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
                     onSelectTerm={setActiveTerm}
+                    onStartLesson={handleToggleStartPauseLesson}
                     onRevealAll={() => setRevealedCount((currentSegment.boardPoints || []).length)}
                     onSpeakLine={(line, idx) => {
                       unlockTutorAudio();
                       stopSyncedLesson();
-                      setActiveBeatKind('step');
-                      setActiveStepIndex(typeof idx === 'number' ? idx : -1);
-                      if (voiceEnabled) playVoice(line);
+                      const stepIdx = typeof idx === 'number' ? idx : -1;
+                      if (!voiceEnabled) {
+                        setActiveBeatKind('step');
+                        setActiveStepIndex(stepIdx);
+                        setBeatProgress(1);
+                        return;
+                      }
+                      speakTutorText(line, {
+                        voice: voicePersona,
+                        rate: speechRate,
+                        onProvider: (p) => setVoiceProvider(p),
+                        onStart: () => {
+                          setMascotState('talking');
+                          setActiveBeatKind('step');
+                          setActiveStepIndex(stepIdx);
+                          setBeatWriteRatio(0.92);
+                          setBeatProgress(0.02);
+                        },
+                        onProgress: (p) => setBeatProgress(p),
+                        onEnd: () => {
+                          setBeatProgress(1);
+                          setMascotState('idle');
+                        },
+                      });
                     }}
                     renderInteractiveLine={renderInteractiveLine}
                   />
