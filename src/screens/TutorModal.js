@@ -16,7 +16,7 @@ import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
 import { PUBLIC_APP_URL } from '../services/appBackend';
-import { speakTutorText, stopTutorSpeech } from '../services/tutorVoice';
+import { speakTutorText, stopTutorSpeech, unlockTutorAudio } from '../services/tutorVoice';
 import {
   SYSTEM_CONFIG,
   getTracksForGrade,
@@ -258,6 +258,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
   // Step reveal is now 100% synchronized with real spoken beats in playBeatAt()
   const handleSelectSegment = (idx) => {
+    unlockTutorAudio();
     stopSyncedLesson();
     setSegIdx(idx);
     setRevealedCount(1);
@@ -571,6 +572,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   };
 
   const handleToggleStartPauseLesson = () => {
+    unlockTutorAudio();
     if (isLessonPlaying) {
       stopSyncedLesson();
       return;
@@ -950,6 +952,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     onSelectTerm={setActiveTerm}
                     onRevealAll={() => setRevealedCount((currentSegment.boardPoints || []).length)}
                     onSpeakLine={(line, idx) => {
+                      unlockTutorAudio();
                       stopSyncedLesson();
                       setActiveBeatKind('step');
                       setActiveStepIndex(typeof idx === 'number' ? idx : -1);

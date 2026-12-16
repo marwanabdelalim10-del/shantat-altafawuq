@@ -8,10 +8,52 @@ import { PUBLIC_APP_URL } from './appBackend';
 
 let activeFallbackTimer = null;
 let activeAudioEl = null;
+let sharedAudioEl = null;
+let activeUtteranceRef = null;
+let activeSpeakDelayTimer = null;
 let activeSessionId = 0;
 
 export function isSpeechSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+}
+
+// Call synchronously inside user click handler ("ابدأ الدرس") to unlock Chrome/Edge audio & speechSynthesis
+export function unlockTutorAudio() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof window.Audio === 'function') {
+      if (!sharedAudioEl) {
+        sharedAudioEl = new window.Audio();
+        sharedAudioEl.preload = 'auto';
+      }
+      // Prime audio element silently during the user gesture so subsequent Beats play without autoplay block
+      sharedAudioEl.muted = true;
+      sharedAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const p = sharedAudioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          sharedAudioEl.pause();
+          sharedAudioEl.muted = false;
+        }).catch(() => {
+          sharedAudioEl.muted = false;
+        });
+      } else {
+        sharedAudioEl.muted = false;
+      }
+    }
+  } catch {
+    // Ignore audio prime errors
+  }
+  try {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }
+  } catch {
+    // Ignore speechSynthesis prime errors
+  }
 }
 
 export function stopTutorSpeech() {
@@ -20,16 +62,26 @@ export function stopTutorSpeech() {
     clearTimeout(activeFallbackTimer);
     activeFallbackTimer = null;
   }
+  if (activeSpeakDelayTimer) {
+    clearTimeout(activeSpeakDelayTimer);
+    activeSpeakDelayTimer = null;
+  }
+  activeUtteranceRef = null;
   if (activeAudioEl) {
     try {
+      activeAudioEl.onplay = null;
+      activeAudioEl.onended = null;
+      activeAudioEl.onerror = null;
       activeAudioEl.pause();
-      activeAudioEl.src = '';
+      activeAudioEl.currentTime = 0;
     } catch {}
     activeAudioEl = null;
   }
   try {
     if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     }
   } catch {
     // Ignore browser speech cancel errors
@@ -102,19 +154,30 @@ export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart
     return;
   }
 
-  // 1. Try Cloud Human Egyptian Arabic TTS first (/api/tts)
+  // 1. Try Cloud Human Egyptian Arabic TTS first (/api/tts) with a fast 4.5s timeout so audio NEVER hangs silently
   if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
+    let abortTimer = null;
     try {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      if (controller) {
+        abortTimer = setTimeout(() => controller.abort(), 4500);
+      }
       const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: cleanText, voice, rate }),
+        signal: controller ? controller.signal : undefined,
       });
+      if (abortTimer) clearTimeout(abortTimer);
       if (mySession !== activeSessionId) return;
       if (res.ok) {
         const data = await res.json();
         if (data?.ok && data?.audioBase64) {
-          const audio = new window.Audio(`data:${data.mimeType || 'audio/mpeg'};base64,${data.audioBase64}`);
+          const audio = sharedAudioEl || new window.Audio();
+          sharedAudioEl = audio;
+          audio.muted = false;
+          audio.volume = 1;
+          audio.src = `data:${data.mimeType || 'audio/mpeg'};base64,${data.audioBase64}`;
           audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
           activeAudioEl = audio;
           if (onProvider) onProvider(data.provider || 'cloud-egyptian');
@@ -138,52 +201,65 @@ export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart
         }
       }
     } catch {
+      if (abortTimer) clearTimeout(abortTimer);
       // Fall through cleanly to browser voice
     }
   }
 
   if (mySession !== activeSessionId) return;
 
-  // 2. Browser Natural Arabic Voice Fallback
+  // 2. Browser Natural Arabic Voice Fallback (with Chromium GC + cancel-race protection)
   if (isSpeechSupported()) {
     try {
-      const utter = new window.SpeechSynthesisUtterance(cleanText);
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const chosen = pickBestEgyptianVoice(voices, voice);
-      if (chosen) {
-        utter.voice = chosen;
-        utter.lang = chosen.lang;
-        const isNatural = /natural|online|neural|google/i.test(chosen.name || '');
-        if (onProvider) onProvider(isNatural ? 'browser-natural' : 'browser-local');
-      } else {
-        utter.lang = 'ar-EG';
-        if (onProvider) onProvider('browser-local');
-      }
-      utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-      utter.pitch = voice === 'salma' ? 1.08 : 0.98;
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
 
-      let finished = false;
-      const done = () => {
-        if (finished || mySession !== activeSessionId) return;
-        finished = true;
-        if (activeFallbackTimer) {
-          clearTimeout(activeFallbackTimer);
-          activeFallbackTimer = null;
+      const speakNow = () => {
+        if (mySession !== activeSessionId) return;
+        const utter = new window.SpeechSynthesisUtterance(cleanText);
+        activeUtteranceRef = utter; // Prevent Chrome GC mid-speech!
+        const voices = synth.getVoices ? synth.getVoices() : [];
+        const chosen = pickBestEgyptianVoice(voices, voice);
+        if (chosen) {
+          utter.voice = chosen;
+          utter.lang = chosen.lang;
+          const isNatural = /natural|online|neural|google/i.test(chosen.name || '');
+          if (onProvider) onProvider(isNatural ? 'browser-natural' : 'browser-local');
+        } else {
+          utter.lang = 'ar-EG';
+          if (onProvider) onProvider('browser-local');
         }
-        if (onEnd) onEnd();
+        utter.volume = 1;
+        utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+        utter.pitch = voice === 'salma' ? 1.08 : 0.98;
+
+        let finished = false;
+        const done = () => {
+          if (finished || mySession !== activeSessionId) return;
+          finished = true;
+          activeUtteranceRef = null;
+          if (activeFallbackTimer) {
+            clearTimeout(activeFallbackTimer);
+            activeFallbackTimer = null;
+          }
+          if (onEnd) onEnd();
+        };
+
+        utter.onstart = () => {
+          if (mySession === activeSessionId && onStart) onStart();
+        };
+        utter.onend = done;
+        utter.onerror = done;
+
+        const estMs = Math.max(3000, Math.min(28000, Math.round((cleanText.length * 85) / (utter.rate || 1))));
+        activeFallbackTimer = setTimeout(done, estMs + 3000);
+
+        if (onStart) onStart();
+        synth.speak(utter);
       };
 
-      utter.onstart = () => {
-        if (mySession === activeSessionId && onStart) onStart();
-      };
-      utter.onend = done;
-      utter.onerror = done;
-
-      const estMs = Math.max(2500, Math.min(25000, Math.round((cleanText.length * 75) / (utter.rate || 1))));
-      activeFallbackTimer = setTimeout(done, estMs + 2500);
-
-      if (onStart) onStart();
-      window.speechSynthesis.speak(utter);
+      // Small 55ms delay avoids Chromium's cancel()+speak() race condition where speech gets swallowed silently
+      activeSpeakDelayTimer = setTimeout(speakNow, 55);
       return;
     } catch {
       // Fall through to timed reading fallback
