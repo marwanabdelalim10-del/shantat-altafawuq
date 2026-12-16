@@ -190,6 +190,9 @@ export function stopTutorSpeech() {
   }
 }
 
+// STRICT HUMAN-ONLY VOICE PICKER:
+// Only accepts Online Neural / Natural voices (e.g. Microsoft Shakir/Salma Online Natural in Edge, Google العربية).
+// STRICTLY REJECTS offline robotic desktop SAPI voices so a robotic voice NEVER plays again!
 function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   if (!Array.isArray(voices) || voices.length === 0) return null;
   const wantFemale = voicePref === 'salma';
@@ -206,15 +209,12 @@ function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   });
   if (neuralEg) return neuralEg;
 
-  // 2. Any Neural/Online Arabic voice
+  // 2. Any Online Neural/Natural or Google Arabic voice (still human-sounding)
   const anyNatural = arVoices.find((v) => /natural|online|neural|google/i.test(v.name || ''));
   if (anyNatural) return anyNatural;
 
-  // 3. Any ar-EG voice
-  const anyEg = arVoices.find((v) => /ar[-_]eg/i.test(v.lang || ''));
-  if (anyEg) return anyEg;
-
-  return arVoices[0];
+  // 3. NEVER fall back to offline robotic desktop voices! Return null so silent visual mode runs cleanly instead.
+  return null;
 }
 
 // Normalize scientific formulas & symbols into natural spoken Egyptian Arabic
@@ -326,111 +326,123 @@ export async function speakTutorText(
       const voices = await getLoadedVoices(synth);
       if (mySession !== activeSessionId) return;
 
-      const speakNow = () => {
-        if (mySession !== activeSessionId) return;
-        const utter = new window.SpeechSynthesisUtterance(cleanText);
-        activeUtteranceRef = utter; // Prevent Chrome GC mid-speech!
-        const chosen = pickBestEgyptianVoice(voices, voice);
-        if (chosen) {
+      const chosen = pickBestEgyptianVoice(voices, voice);
+      // STRICT HUMAN VOICE POLICY: if no Online Neural/Natural voice exists on this browser,
+      // skip speechSynthesis completely (NEVER play robotic desktop SAPI voice!) and run smooth visual mode.
+      if (chosen) {
+        const speakNow = () => {
+          if (mySession !== activeSessionId) return;
+          const utter = new window.SpeechSynthesisUtterance(cleanText);
+          activeUtteranceRef = utter; // Prevent Chrome GC mid-speech!
           utter.voice = chosen;
           utter.lang = chosen.lang;
-          const isNatural = /natural|online|neural|google/i.test(chosen.name || '');
-          if (onProvider) onProvider(isNatural ? 'browser-natural' : 'browser-local');
-        } else {
-          utter.lang = 'ar-EG';
-          if (onProvider) onProvider('browser-local');
-        }
-        utter.volume = 1;
-        utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-        utter.pitch = voice === 'salma' ? 1.06 : 0.98;
+          if (onProvider) onProvider('browser-natural');
+          utter.volume = 1;
+          utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+          utter.pitch = voice === 'salma' ? 1.04 : 0.98;
 
-        let finished = false;
-        let started = false;
-        let startTs = 0;
-        const estMs = Math.max(2800, Math.min(28000, Math.round((cleanText.length * 76) / (utter.rate || 1))));
+          let finished = false;
+          let started = false;
+          let startTs = 0;
+          const estMs = Math.max(2800, Math.min(28000, Math.round((cleanText.length * 76) / (utter.rate || 1))));
 
-        const fireStartOnce = () => {
-          if (started || mySession !== activeSessionId) return;
-          started = true;
-          startTs = Date.now();
-          if (onStart) onStart();
-          if (onProgress) onProgress(0.02);
-          const pumpSpeech = () => {
-            if (finished || mySession !== activeSessionId) return;
-            const elapsed = Date.now() - startTs;
-            const estP = Math.max(0.02, Math.min(0.96, elapsed / estMs));
-            if (onProgress) onProgress(estP);
+          const fireStartOnce = () => {
+            if (started || mySession !== activeSessionId) return;
+            started = true;
+            startTs = Date.now();
+            if (onStart) onStart();
+            if (onProgress) onProgress(0.02);
+            const pumpSpeech = () => {
+              if (finished || mySession !== activeSessionId) return;
+              const elapsed = Date.now() - startTs;
+              const estP = Math.max(0.02, Math.min(0.96, elapsed / estMs));
+              if (onProgress) onProgress(estP);
+              if (typeof requestAnimationFrame === 'function') {
+                activeProgressRaf = requestAnimationFrame(pumpSpeech);
+              }
+            };
             if (typeof requestAnimationFrame === 'function') {
               activeProgressRaf = requestAnimationFrame(pumpSpeech);
             }
           };
-          if (typeof requestAnimationFrame === 'function') {
-            activeProgressRaf = requestAnimationFrame(pumpSpeech);
-          }
+
+          const done = () => {
+            if (finished || mySession !== activeSessionId) return;
+            finished = true;
+            stopProgressLoop();
+            activeUtteranceRef = null;
+            if (activeFallbackTimer) {
+              clearTimeout(activeFallbackTimer);
+              activeFallbackTimer = null;
+            }
+            if (onProgress) onProgress(1);
+            if (onEnd) onEnd();
+          };
+
+          const handleEndOrError = () => {
+            if (mySession !== activeSessionId || finished) return;
+            if (!started || Date.now() - startTs < 500) {
+              fireStartOnce();
+              if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
+              const safeMs = Math.min(8500, Math.max(3000, estMs));
+              activeFallbackTimer = setTimeout(done, safeMs);
+            } else {
+              done();
+            }
+          };
+
+          utter.onstart = fireStartOnce;
+          utter.onboundary = (ev) => {
+            if (mySession !== activeSessionId || finished) return;
+            if (!started) fireStartOnce();
+            if (typeof ev?.charIndex === 'number' && cleanText.length > 0 && onProgress) {
+              onProgress(Math.max(0.02, Math.min(0.98, ev.charIndex / cleanText.length)));
+            }
+          };
+          utter.onend = handleEndOrError;
+          utter.onerror = handleEndOrError;
+
+          setTimeout(() => {
+            if (!started && !finished && mySession === activeSessionId) {
+              fireStartOnce();
+            }
+          }, 220);
+
+          activeFallbackTimer = setTimeout(done, estMs + 3500);
+          synth.speak(utter);
         };
 
-        const done = () => {
-          if (finished || mySession !== activeSessionId) return;
-          finished = true;
-          stopProgressLoop();
-          activeUtteranceRef = null;
-          if (activeFallbackTimer) {
-            clearTimeout(activeFallbackTimer);
-            activeFallbackTimer = null;
-          }
-          if (onProgress) onProgress(1);
-          if (onEnd) onEnd();
-        };
-
-        const handleEndOrError = () => {
-          // CRITICAL: If Chromium fires onend OR onerror immediately (before onstart or < 500ms after start),
-          // NEVER skip the beat! Run fireStartOnce() + timed visual progression so the lesson ALWAYS plays!
-          if (mySession !== activeSessionId || finished) return;
-          if (!started || Date.now() - startTs < 500) {
-            fireStartOnce();
-            if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
-            const safeMs = Math.min(8500, Math.max(3000, estMs));
-            activeFallbackTimer = setTimeout(done, safeMs);
-          } else {
-            done();
-          }
-        };
-
-        utter.onstart = fireStartOnce;
-        utter.onboundary = (ev) => {
-          if (mySession !== activeSessionId || finished) return;
-          if (!started) fireStartOnce();
-          if (typeof ev?.charIndex === 'number' && cleanText.length > 0 && onProgress) {
-            onProgress(Math.max(0.02, Math.min(0.98, ev.charIndex / cleanText.length)));
-          }
-        };
-        utter.onend = handleEndOrError;
-        utter.onerror = handleEndOrError;
-
-        // Safety start: if browser doesn't emit onstart within 220ms, activate visuals smoothly anyway
-        setTimeout(() => {
-          if (!started && !finished && mySession === activeSessionId) {
-            fireStartOnce();
-          }
-        }, 220);
-
-        activeFallbackTimer = setTimeout(done, estMs + 3500);
-        synth.speak(utter);
-      };
-
-      activeSpeakDelayTimer = setTimeout(speakNow, 45);
-      return;
+        activeSpeakDelayTimer = setTimeout(speakNow, 45);
+        return;
+      }
     } catch {
       // Fall through to timed reading fallback
     }
   }
 
-  // 3. Timed reading animation fallback
+  // 3. Timed visual animation fallback (ZERO robotic SAPI voice ever!)
   if (onProvider) onProvider('silent-timer');
+  const startTs = Date.now();
+  const estMs = Math.max(2600, Math.min(11000, Math.round((cleanText.length * 60) / (Number(rate) || 1))));
   if (onStart) onStart();
-  const estMs = Math.max(2200, Math.min(12000, Math.round((cleanText.length * 60) / (Number(rate) || 1))));
+  if (onProgress) onProgress(0.02);
+  const pumpSilent = () => {
+    if (mySession !== activeSessionId) return;
+    const p = Math.max(0.02, Math.min(0.98, (Date.now() - startTs) / estMs));
+    if (onProgress) onProgress(p);
+    if (p < 0.98 && typeof requestAnimationFrame === 'function') {
+      activeProgressRaf = requestAnimationFrame(pumpSilent);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    activeProgressRaf = requestAnimationFrame(pumpSilent);
+  }
   activeFallbackTimer = setTimeout(() => {
+    stopProgressLoop();
     activeFallbackTimer = null;
-    if (mySession === activeSessionId && onEnd) onEnd();
+    if (mySession === activeSessionId) {
+      if (onProgress) onProgress(1);
+      if (onEnd) onEnd();
+    }
   }, estMs);
 }

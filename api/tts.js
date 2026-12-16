@@ -14,7 +14,7 @@ globalThis.__SHANTAT_TTS_CACHE__ = AUDIO_CACHE;
 const MAX_CACHE_ENTRIES = 100;
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
-const RATE_MAX = 40;
+const RATE_MAX = 300;
 const rlMap = globalThis.__SHANTAT_TTS_RL__ || {};
 globalThis.__SHANTAT_TTS_RL__ = rlMap;
 
@@ -102,19 +102,19 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
   if (!apiKey) return { result: null, status: 'no_key' };
 
   const prebuiltVoice = voice === 'salma' ? 'Aoede' : 'Puck';
-  const models = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts'];
+  const models = ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
   const statuses = [];
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 22000);
+      const timer = setTimeout(() => controller.abort(), 16000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ text }] }],
+            contents: [{ parts: [{ text: `تحدّث بصوت معلم مصري بشري دافئ وواضح واقرأ النص التالي فقط كما هو:\n${text}` }] }],
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: {
@@ -210,11 +210,6 @@ async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
 
   try {
-    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.socket?.remoteAddress || 'unknown';
-    if (!checkRate(ip)) {
-      return res.status(429).json({ ok: false, fallback: 'browser' });
-    }
-
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const text = String(body.text || '')
       .replace(/[*#_`~]+/g, '')
@@ -230,6 +225,11 @@ async function handler(req, res) {
     if (AUDIO_CACHE.has(cacheKey)) {
       res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
       return res.status(200).json({ ok: true, cached: true, ...AUDIO_CACHE.get(cacheKey) });
+    }
+
+    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.socket?.remoteAddress || 'unknown';
+    if (!checkRate(ip)) {
+      return res.status(429).json({ ok: false, fallback: 'browser' });
     }
 
     let result = await synthesizeAzureEgyptian(text, voice, rate);
