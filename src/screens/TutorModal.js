@@ -1114,21 +1114,21 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
                     {segIdx + 1 < segments.length ? (
                       <TouchableOpacity
-                        style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.brand || '#C2410C' }]}
+                        style={[styles.primaryBtn, { flex: 1, backgroundColor: theme.brand || '#7C3AED' }]}
                         onPress={() => handleSelectSegment(segIdx + 1)}
                       >
-                        <Text style={styles.primaryBtnText}>فهمت — الفقرة التالية ({segIdx + 2}/{segments.length})</Text>
+                        <Text style={styles.primaryBtnText}>الفقرة التالية ({segIdx + 2}/{segments.length})</Text>
                         <AppIcon name="arrowLeft" size={16} color="#FFFFFF" />
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
                         style={[styles.primaryBtn, { flex: 1, backgroundColor: '#059669' }]}
                         onPress={() => {
-                          stopTutorSpeech();
+                          stopSyncedLesson();
                           setStepTab('practice');
                         }}
                       >
-                        <Text style={styles.primaryBtnText}>يلا نحل أسئلة الدرس مع بعض!</Text>
+                        <Text style={styles.primaryBtnText}>حل أسئلة الدرس</Text>
                         <AppIcon name="rocket" size={16} color="#FFFFFF" />
                       </TouchableOpacity>
                     )}
