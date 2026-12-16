@@ -17,6 +17,8 @@ let activeSessionId = 0;
 // In-memory cache & in-flight deduplication for Cloud Human TTS (enables 0ms beat transitions!)
 const CLOUD_AUDIO_CACHE = new Map();
 const CLOUD_AUDIO_INFLIGHT = new Map();
+let cloudTtsCooldownUntil = 0;
+let voicesWaitDone = false;
 
 function makeCacheKey(cleanText, voice, rate) {
   return `${voice || 'shakir'}|${Number(rate) || 1}|${cleanText}`;
@@ -40,6 +42,7 @@ export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, 
   if (!cleanText) return null;
   const key = makeCacheKey(cleanText, voice, rate);
   if (CLOUD_AUDIO_CACHE.has(key)) return CLOUD_AUDIO_CACHE.get(key);
+  if (Date.now() < cloudTtsCooldownUntil) return null;
   if (CLOUD_AUDIO_INFLIGHT.has(key)) return CLOUD_AUDIO_INFLIGHT.get(key);
 
   const reqPromise = (async () => {
@@ -71,6 +74,9 @@ export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, 
           CLOUD_AUDIO_CACHE.set(key, entry);
           return entry;
         }
+        if (data?.fallback === 'browser') {
+          cloudTtsCooldownUntil = Date.now() + 45000;
+        }
       }
     } catch {
       if (abortTimer) clearTimeout(abortTimer);
@@ -84,19 +90,20 @@ export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, 
   return reqPromise;
 }
 
-// Wait briefly for Chrome/Edge Online Natural Arabic voices to load (prevents robotic default voice!)
+// Wait briefly (max 350ms, once) for Chrome/Edge Online Natural Arabic voices to load
 async function getLoadedVoices(synth) {
   if (!synth || typeof synth.getVoices !== 'function') return [];
-  let list = synth.getVoices();
-  if (list && list.length > 0) return list;
+  const list = synth.getVoices();
+  if ((list && list.length > 0) || voicesWaitDone) return list || [];
   return new Promise((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
+      voicesWaitDone = true;
       resolve(synth.getVoices ? synth.getVoices() : []);
     };
-    const t = setTimeout(finish, 1000);
+    const t = setTimeout(finish, 350);
     try {
       const prev = synth.onvoiceschanged;
       synth.onvoiceschanged = () => {
@@ -375,6 +382,20 @@ export async function speakTutorText(
           if (onEnd) onEnd();
         };
 
+        const handleEndOrError = () => {
+          // CRITICAL: If Chromium fires onend OR onerror immediately (before onstart or < 500ms after start),
+          // NEVER skip the beat! Run fireStartOnce() + timed visual progression so the lesson ALWAYS plays!
+          if (mySession !== activeSessionId || finished) return;
+          if (!started || Date.now() - startTs < 500) {
+            fireStartOnce();
+            if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
+            const safeMs = Math.min(8500, Math.max(3000, estMs));
+            activeFallbackTimer = setTimeout(done, safeMs);
+          } else {
+            done();
+          }
+        };
+
         utter.onstart = fireStartOnce;
         utter.onboundary = (ev) => {
           if (mySession !== activeSessionId || finished) return;
@@ -383,19 +404,8 @@ export async function speakTutorText(
             onProgress(Math.max(0.02, Math.min(0.98, ev.charIndex / cleanText.length)));
           }
         };
-        utter.onend = done;
-        utter.onerror = () => {
-          // If speechSynthesis errors immediately (e.g. not-allowed / no local voice), DO NOT skip the beat!
-          // Seamlessly continue with timed visual progression so the whiteboard ALWAYS runs!
-          if (mySession !== activeSessionId || finished) return;
-          if (!started || Date.now() - startTs < 500) {
-            fireStartOnce();
-            if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
-            activeFallbackTimer = setTimeout(done, Math.min(9000, Math.max(3200, estMs)));
-          } else {
-            done();
-          }
-        };
+        utter.onend = handleEndOrError;
+        utter.onerror = handleEndOrError;
 
         // Safety start: if browser doesn't emit onstart within 220ms, activate visuals smoothly anyway
         setTimeout(() => {
