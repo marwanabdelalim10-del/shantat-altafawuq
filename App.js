@@ -24,6 +24,7 @@ import {
   StoryModal,
   MistakesModal,
   ProfileModal,
+  ShareInviteModal,
 } from './src/screens/Modals';
 import { AR_STRINGS } from './src/i18n/strings.ar';
 import {
@@ -168,6 +169,7 @@ export default function App() {
   const [showFriends, setShowFriends] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
   const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
   const [studyPlan, setStudyPlan] = useState(null);
   const [completedNodes, setCompletedNodes] = useState([]);
   const stateHydratedForRef = useRef(null);
@@ -361,6 +363,7 @@ export default function App() {
   };
 
   const handleClaimDailyMission = (mission) => {
+    if (!requireAuth()) return;
     if (!mission) return;
     if ((dailyStats.claimedIds || []).includes(mission.id)) return;
     addXp(mission.rewardXp);
@@ -373,6 +376,7 @@ export default function App() {
   };
 
   const handleClaimWeeklyMission = (mission) => {
+    if (!requireAuth()) return;
     if (!mission) return;
     if ((weeklyStats.claimedIds || []).includes(mission.id)) return;
     addXp(mission.rewardXp);
@@ -392,7 +396,11 @@ export default function App() {
     return true;
   };
 
-  const handleShareApp = async () => {
+  const handleShareApp = () => {
+    setShowShareModal(true);
+  };
+
+  const handleNativeShareFallback = async () => {
     const res = await shareAppWithFriends(APK_INSTALL_URL);
     if (res?.copied) {
       showToast('تم نسخ رابط «شنطة التفوق» للحافظة — أرسله لأصدقائك الآن!', 'ok');
@@ -616,10 +624,14 @@ export default function App() {
           onOpenAdmin={() => setShowAdmin(true)}
           onOpenTeacher={() => setShowTeacher(true)}
           onOpenStudyPlan={() => {
+            if (!requireAuth()) return;
             setStudyPlanOnboarding(false);
             setShowStudyPlan(true);
           }}
-          onOpenTutor={() => setShowTutor(true)}
+          onOpenTutor={() => {
+            if (!requireAuth()) return;
+            setShowTutor(true);
+          }}
           onOpenFriends={() => {
             if (!requireAuth()) return;
             setShowFriends(true);
@@ -628,7 +640,10 @@ export default function App() {
             if (!requireAuth()) return;
             setShowWheel(true);
           }}
-          onOpenStory={() => setShowStory(true)}
+          onOpenStory={() => {
+            if (!requireAuth()) return;
+            setShowStory(true);
+          }}
           onOpenBoss={() => {
             if (!requireAuth()) return;
             setScreen('boss');
@@ -637,7 +652,10 @@ export default function App() {
             if (!requireAuth()) return;
             setShowMistakes(true);
           }}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => {
+            if (!requireAuth()) return;
+            setShowProfile(true);
+          }}
           onOpenStreak={() => {
             if (!requireAuth()) return;
             setShowStreak(true);
@@ -855,6 +873,14 @@ export default function App() {
           onClose={() => setShowProfile(false)}
         />
       )}
+
+      <ShareInviteModal
+        theme={theme}
+        visible={showShareModal}
+        shareUrl={APK_INSTALL_URL}
+        onNativeShare={handleNativeShareFallback}
+        onClose={() => setShowShareModal(false)}
+      />
 
       <LoginRequiredModal
         theme={theme}

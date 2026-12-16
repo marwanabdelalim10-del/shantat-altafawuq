@@ -56,9 +56,9 @@ export function LoginRequiredModal({ theme, visible, onGoToLogin, onClose }) {
           <View style={[styles.iconCircle, { backgroundColor: theme.primarySoft }]}>
             <AppIcon name="lock" size={28} color={theme.primary} />
           </View>
-          <Text style={[styles.title, { color: theme.text }]}>سجّل دخولك يا بطل عشان تبدأ التحدّي!</Text>
+          <Text style={[styles.title, { color: theme.text }]}>سجّل دخولك لاستخدام المنصة بالكامل</Text>
           <Text style={[styles.sub, { color: theme.muted }]}>
-            أنت تتصفح المنصة الآن كزائر. للدخول إلى الأسئلة والتحديات والامتحان الشامل والغرف الخاصة وحفظ نقاطك، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
+            أنت تتصفّح «شنطة التفوق» الآن كزائر للمعاينة فقط. لفتح «سَند AI» والسبورة التفاعلية والدروس والأسئلة والغرف الخاصة، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
           </Text>
 
           <TouchableOpacity

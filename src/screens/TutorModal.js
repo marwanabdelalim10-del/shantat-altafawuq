@@ -645,7 +645,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   {contentMode === 'review' ? `مراجعة: ${unitTitle || lessonTitle}` : lessonTitle}
                 </Text>
                 <Text style={styles.headerSub} numberOfLines={1}>
-                  {subjObj.name} • المعلّم الذكي (AI)
+                  {subjObj.name} • سَند AI
                 </Text>
               </View>
             </TouchableOpacity>

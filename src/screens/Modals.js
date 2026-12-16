@@ -9,6 +9,7 @@ import {
   Animated,
   Easing,
   Share,
+  Linking,
   StyleSheet,
   Alert,
   Platform,
@@ -844,6 +845,180 @@ export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDele
               </View>
             ) : null}
           </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const url = shareUrl || 'https://shantat-altafawuq.vercel.app';
+  const shareText =
+    `جرّب منصة «شنطة التفوق» لطلاب الثانوية العامة والبكالوريا — شرح تفاعلي بالذكاء الاصطناعي مع سَند AI وسبورة ذكية وأسئلة المنهج المصري المعتمد:\n${url}`;
+
+  const openLink = (targetUrl) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      Linking.openURL(targetUrl).catch(() => {});
+    }
+  };
+
+  const handleCopy = async () => {
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        await Share.share({ message: shareText, url });
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2400);
+    } catch {
+      if (onNativeShare) onNativeShare();
+    }
+  };
+
+  const channels = [
+    {
+      id: 'whatsapp',
+      label: 'واتساب',
+      bg: '#16A34A',
+      icon: 'messageCircle',
+      onPress: () => openLink(`https://wa.me/?text=${encodeURIComponent(shareText)}`),
+    },
+    {
+      id: 'telegram',
+      label: 'تيليجرام',
+      bg: '#0284C7',
+      icon: 'send',
+      onPress: () =>
+        openLink(
+          `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(
+            'جرّب منصة «شنطة التفوق» — شرح تفاعلي مع سَند AI للمنهج المصري!'
+          )}`
+        ),
+    },
+    {
+      id: 'facebook',
+      label: 'فيسبوك',
+      bg: '#1D4ED8',
+      icon: 'share',
+      onPress: () =>
+        openLink(
+          `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(
+            'جرّب منصة شنطة التفوق — شرح تفاعلي بالذكاء الاصطناعي لطلاب الثانوي والبكالوريا'
+          )}`
+        ),
+    },
+    {
+      id: 'x',
+      label: 'إكس (X)',
+      bg: '#18181B',
+      icon: 'globe',
+      onPress: () =>
+        openLink(
+          `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+            'جرّب منصة «شنطة التفوق» لطلاب الثانوي والبكالوريا مع سَند AI:'
+          )}&url=${encodeURIComponent(url)}`
+        ),
+    },
+    {
+      id: 'email',
+      label: 'الإيميل',
+      bg: '#7C3AED',
+      icon: 'mail',
+      onPress: () =>
+        openLink(
+          `mailto:?subject=${encodeURIComponent('دعوة لمنصة شنطة التفوق — سَند AI')}&body=${encodeURIComponent(shareText)}`
+        ),
+    },
+    {
+      id: 'native',
+      label: 'مشاركة أخرى',
+      bg: '#0D9488',
+      icon: 'share',
+      onPress: () => {
+        if (onNativeShare) onNativeShare();
+      },
+    },
+  ];
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border, gap: 14 }]}>
+          <View style={[styles.modalHead, { borderBottomColor: theme.border, marginBottom: 0 }]}>
+            <TouchableOpacity onPress={onClose} accessibilityLabel="إغلاق">
+              <AppIcon name="x" size={20} color={theme.muted} />
+            </TouchableOpacity>
+            <View style={styles.inlineRow}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>دعوة صديق لشنطة التفوق</Text>
+              <AppIcon name="share" size={18} color={theme.brand || theme.primary} />
+            </View>
+          </View>
+
+          <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 20 }}>
+            شارك رابط المنصة مع زمايلك على واتساب أو السوشيال ميديا أو الإيميل، وتنافسوا معًا في غرف التحدّي.
+          </Text>
+
+          {/* 2x3 Channel Grid */}
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
+            {channels.map((ch) => (
+              <TouchableOpacity
+                key={ch.id}
+                style={{
+                  width: '48%',
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 12,
+                  paddingHorizontal: 10,
+                  borderRadius: 14,
+                  backgroundColor: ch.bg,
+                }}
+                onPress={ch.onPress}
+              >
+                <AppIcon name={ch.icon} size={16} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>{ch.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Copy Link Row */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: theme.cardSoft,
+              borderColor: theme.border,
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 8,
+            }}
+          >
+            <TouchableOpacity
+              style={{
+                backgroundColor: copied ? '#059669' : (theme.brand || theme.primaryBright),
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+              onPress={handleCopy}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                {copied ? 'تم النسخ ✓' : 'نسخ الرابط'}
+              </Text>
+            </TouchableOpacity>
+            <Text
+              numberOfLines={1}
+              style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.muted, textAlign: 'left' }}
+            >
+              {url}
+            </Text>
+          </View>
         </View>
       </View>
     </Modal>
