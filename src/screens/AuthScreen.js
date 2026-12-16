@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { SYSTEM_CONFIG, CATEGORY_AVATARS, GOVERNORATES, getTracksForGrade } from '../data/curriculum';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { registerAccount, loginAccount, enterAsGuest } from '../services/appBackend';
 
 const COUNTRY_CODES = [
@@ -309,34 +310,36 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
           </View>
         ) : (
           <View style={styles.form}>
-            <View style={styles.roleRow}>
-              <TouchableOpacity
-                style={[
-                  styles.roleBtn,
-                  { backgroundColor: theme.cardSoft, borderColor: theme.border },
-                  role === 'student' && { borderColor: theme.brand || theme.primaryBright, backgroundColor: theme.primarySoft },
-                ]}
-                onPress={() => setRole('student')}
-              >
-                <AppIcon name="student" size={17} color={role === 'student' ? theme.primary : theme.muted} />
-                <Text style={[styles.roleText, { color: role === 'student' ? theme.primary : theme.muted }]}>
-                  طالب
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.roleBtn,
-                  { backgroundColor: theme.cardSoft, borderColor: theme.border },
-                  role === 'teacher' && { borderColor: theme.brand || theme.primaryBright, backgroundColor: theme.primarySoft },
-                ]}
-                onPress={() => setRole('teacher')}
-              >
-                <AppIcon name="teacher" size={17} color={role === 'teacher' ? theme.primary : theme.muted} />
-                <Text style={[styles.roleText, { color: role === 'teacher' ? theme.primary : theme.muted }]}>
-                  معلم
-                </Text>
-              </TouchableOpacity>
-            </View>
+            {FEATURE_FLAGS.ENABLE_TEACHER_FLOW && (
+              <View style={styles.roleRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.roleBtn,
+                    { backgroundColor: theme.cardSoft, borderColor: theme.border },
+                    role === 'student' && { borderColor: theme.brand || theme.primaryBright, backgroundColor: theme.primarySoft },
+                  ]}
+                  onPress={() => setRole('student')}
+                >
+                  <AppIcon name="student" size={17} color={role === 'student' ? theme.primary : theme.muted} />
+                  <Text style={[styles.roleText, { color: role === 'student' ? theme.primary : theme.muted }]}>
+                    طالب
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.roleBtn,
+                    { backgroundColor: theme.cardSoft, borderColor: theme.border },
+                    role === 'teacher' && { borderColor: theme.brand || theme.primaryBright, backgroundColor: theme.primarySoft },
+                  ]}
+                  onPress={() => setRole('teacher')}
+                >
+                  <AppIcon name="teacher" size={17} color={role === 'teacher' ? theme.primary : theme.muted} />
+                  <Text style={[styles.roleText, { color: role === 'teacher' ? theme.primary : theme.muted }]}>
+                    معلم
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: theme.text }]}>الاسم الكامل</Text>
@@ -459,24 +462,26 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
               <>
                 <Text style={[styles.label, { color: theme.text }]}>النظام الدراسي</Text>
                 <View style={styles.chipRow}>
-                  {Object.keys(SYSTEM_CONFIG).map((key) => {
-                    const active = system === key;
-                    return (
-                      <TouchableOpacity
-                        key={key}
-                        style={[
-                          styles.chip,
-                          { backgroundColor: theme.cardSoft, borderColor: theme.border },
-                          active && { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright },
-                        ]}
-                        onPress={() => handleSystemChange(key)}
-                      >
-                        <Text style={[styles.chipText, { color: active ? theme.primary : theme.muted }]}>
-                          {SYSTEM_CONFIG[key].label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                  {Object.keys(SYSTEM_CONFIG)
+                    .filter((key) => FEATURE_FLAGS.ENABLE_PREP_STAGE || key !== 'prep')
+                    .map((key) => {
+                      const active = system === key;
+                      return (
+                        <TouchableOpacity
+                          key={key}
+                          style={[
+                            styles.chip,
+                            { backgroundColor: theme.cardSoft, borderColor: theme.border },
+                            active && { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright },
+                          ]}
+                          onPress={() => handleSystemChange(key)}
+                        >
+                          <Text style={[styles.chipText, { color: active ? theme.primary : theme.muted }]}>
+                            {SYSTEM_CONFIG[key].label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                 </View>
 
                 <Text style={[styles.label, { color: theme.text }]}>الصف الدراسي</Text>

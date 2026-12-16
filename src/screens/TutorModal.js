@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
+import SmartWhiteboard from '../components/SmartWhiteboard';
 import { PUBLIC_APP_URL } from '../services/appBackend';
 import { speakTutorText, stopTutorSpeech } from '../services/tutorVoice';
 import {
@@ -41,9 +42,14 @@ const TIER_META = {
   advanced: { label: '🔴 مستويات عليا (تقفيل)', bg: 'rgba(244,63,94,0.22)', color: '#FDA4AF', border: '#FB7185' },
 };
 
-export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, onClose }) {
+export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, initialQuestion = null, onClose }) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const isWide = width >= 840;
+  const [showLessonPicker, setShowLessonPicker] = useState(false);
+  const [activeBeat, setActiveBeat] = useState(0);
+  const [isHoldingTalk, setIsHoldingTalk] = useState(false);
+  const pttTranscriptRef = useRef('');
+  const pttRecRef = useRef(null);
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
   const gradeObj = sys.grades.find((g) => g.id === user?.grade) || sys.grades[0];
   const tracksList = getTracksForGrade(user?.system, gradeObj.id);
@@ -481,120 +487,210 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setSpeechRate((r) => (r === 1 ? 1.25 : r === 1.25 ? 1.5 : 1));
   };
 
+  // Voice-synced whiteboard beat highlighter while talking
+  useEffect(() => {
+    if (mascotState !== 'talking') return undefined;
+    const iv = setInterval(() => {
+      setActiveBeat((b) => b + 1);
+    }, 3200);
+    return () => clearInterval(iv);
+  }, [mascotState]);
+
+  // Auto-open initialQuestion (from "اشرحلي غلطتي على السبورة")
+  useEffect(() => {
+    if (!visible || !initialQuestion) return undefined;
+    const t = setTimeout(() => {
+      setStepTab('chat');
+      handleSendChat(initialQuestion);
+    }, 60);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, initialQuestion]);
+
+  // GoPrep-style Push-to-Talk (Hold Spacebar on Desktop OR Press-and-Hold Mic on Mobile)
+  const startPushToTalk = () => {
+    if (isHoldingTalk) return;
+    stopTutorSpeech();
+    setIsHoldingTalk(true);
+    setMascotState('listening');
+    pttTranscriptRef.current = '';
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          const rec = new SR();
+          rec.lang = 'ar-EG';
+          rec.interimResults = true;
+          rec.continuous = true;
+          rec.onresult = (ev) => {
+            let txt = '';
+            for (let i = 0; i < ev.results.length; i++) {
+              txt += ev.results[i][0]?.transcript || '';
+            }
+            pttTranscriptRef.current = txt.trim();
+          };
+          rec.onerror = () => {};
+          rec.start();
+          pttRecRef.current = rec;
+        } catch {}
+      }
+    }
+  };
+
+  const endPushToTalk = () => {
+    if (!isHoldingTalk) return;
+    setIsHoldingTalk(false);
+    try {
+      if (pttRecRef.current) {
+        pttRecRef.current.stop();
+        pttRecRef.current = null;
+      }
+    } catch {}
+    setTimeout(() => {
+      const spoken = pttTranscriptRef.current;
+      pttTranscriptRef.current = '';
+      if (spoken && spoken.length >= 2) {
+        setStepTab('chat');
+        handleSendChat(spoken);
+      } else {
+        setMascotState('idle');
+      }
+    }, 260);
+  };
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const onKeyDown = (e) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      startPushToTalk();
+    };
+    const onKeyUp = (e) => {
+      if (e.code !== 'Space') return;
+      const tag = String(e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      endPushToTalk();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, isHoldingTalk]);
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.wrap, { backgroundColor: theme.bg }]}>
-        {/* Top Navy Header */}
+        {/* ULTRA-SLIM 1-ROW CALM STUDIO HEADER (Zero Clutter!) */}
         <View style={styles.header}>
           <View style={styles.headerRow}>
-            <TouchableOpacity
-              onPress={() => {
-                stopTutorSpeech();
-                onClose();
-              }}
-              style={styles.closeBtn}
-            >
-              <AppIcon name="close" size={17} color="#FFFFFF" />
-            </TouchableOpacity>
-            <View style={{ alignItems: 'flex-end', flex: 1 }}>
-              <Text style={styles.headerTitle}>معلّم شنطة التفوق الذكي</Text>
-              <Text style={styles.headerSub} numberOfLines={1}>
-                {subjObj.name} • {contentMode === 'review' ? `المراجعة الشهرية: ${unitTitle || lessonTitle}` : lessonTitle}
-              </Text>
+            {/* Left: Icon-First Utility Controls */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                onPress={() => {
+                  stopTutorSpeech();
+                  onClose();
+                }}
+                style={styles.closeBtn}
+                accessibilityLabel="إغلاق"
+              >
+                <AppIcon name="close" size={16} color="#F5F3FF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => {
+                  if (voiceEnabled) {
+                    stopTutorSpeech();
+                    setMascotState('idle');
+                  }
+                  setVoiceEnabled((v) => !v);
+                }}
+                accessibilityLabel="تبديل الصوت"
+              >
+                <AppIcon name={voiceEnabled ? 'pulse' : 'xCircle'} size={15} color={voiceEnabled ? '#C4B5FD' : '#94A3B8'} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.speedPill} onPress={cycleRate}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#E9D5FF' }}>{speechRate}x</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.speedPill, contentMode === 'review' && { backgroundColor: '#7C3AED', borderColor: '#A78BFA' }]}
+                onPress={() => {
+                  stopTutorSpeech();
+                  setMascotState('idle');
+                  setLoadingIntro(true);
+                  setStepTab('explain');
+                  setContentMode((m) => (m === 'lesson' ? 'review' : 'lesson'));
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#F5F3FF' }}>
+                  {contentMode === 'review' ? 'مراجعة' : 'شرح'}
+                </Text>
+              </TouchableOpacity>
             </View>
-          </View>
 
-          {/* Lesson vs Monthly Unit Review Switch */}
-          <View style={styles.modeSwitchRow}>
+            {/* Right: Lesson Title + Clean Dropdown Trigger */}
             <TouchableOpacity
-              style={[styles.modeBtn, contentMode === 'review' && styles.modeBtnActiveReview]}
-              onPress={() => {
-                if (contentMode === 'review') return;
-                stopTutorSpeech();
-                setMascotState('idle');
-                setLoadingIntro(true);
-                setStepTab('explain');
-                setContentMode('review');
-              }}
+              style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}
+              onPress={() => lessonsList.length > 1 && setShowLessonPicker((v) => !v)}
             >
-              <Text style={[styles.modeBtnText, contentMode === 'review' && { color: '#FFFFFF' }]}>
-                المراجعة الشهرية للوحدة ⭐
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modeBtn, contentMode === 'lesson' && styles.modeBtnActiveLesson]}
-              onPress={() => {
-                if (contentMode === 'lesson') return;
-                stopTutorSpeech();
-                setMascotState('idle');
-                setLoadingIntro(true);
-                setStepTab('explain');
-                setContentMode('lesson');
-              }}
-            >
-              <Text style={[styles.modeBtnText, contentMode === 'lesson' && { color: '#FFFFFF' }]}>
-                شرح الدرس الكامل 📘
-              </Text>
+              {lessonsList.length > 1 && <AppIcon name="chevronDown" size={15} color="#C4B5FD" />}
+              <View style={{ alignItems: 'flex-end', flexShrink: 1, minWidth: 0 }}>
+                <Text style={styles.headerTitle} numberOfLines={1}>
+                  {contentMode === 'review' ? `مراجعة: ${unitTitle || lessonTitle}` : lessonTitle}
+                </Text>
+                <Text style={styles.headerSub} numberOfLines={1}>
+                  {subjObj.name} • المعلّم الذكي (AI)
+                </Text>
+              </View>
             </TouchableOpacity>
           </View>
 
-          {/* Lesson Picker Strip */}
-          {lessonsList.length > 1 && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lessonStrip}>
-              {lessonsList.map((l) => {
-                const isCurr = (activeLesson?.id || activeLesson?.lessonTitle) === (l.id || l.lessonTitle);
-                return (
-                  <TouchableOpacity
-                    key={l.id || l.title}
-                    style={[
-                      styles.lessonPill,
-                      isCurr && { backgroundColor: theme.brand || '#7C3AED', borderColor: '#A78BFA' },
-                    ]}
-                    onPress={() => {
-                      stopTutorSpeech();
-                      setMascotState('idle');
-                      setLoadingIntro(true);
-                      setPickedLesson(l);
-                    }}
-                  >
-                    <Text style={[styles.lessonPillText, isCurr && { color: '#FFFFFF' }]}>
-                      {l.lessonTitle || l.title}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+          {/* Collapsible Lesson Picker Dropdown (Hidden until tapped!) */}
+          {showLessonPicker && lessonsList.length > 1 && (
+            <View style={styles.lessonDropdown}>
+              <ScrollView style={{ maxHeight: 190 }} nestedScrollEnabled>
+                {lessonsList.map((l) => {
+                  const isCurr = (activeLesson?.id || activeLesson?.lessonTitle) === (l.id || l.lessonTitle);
+                  return (
+                    <TouchableOpacity
+                      key={l.id || l.title}
+                      style={[
+                        styles.lessonDropItem,
+                        isCurr && { backgroundColor: 'rgba(124, 58, 237, 0.28)' },
+                      ]}
+                      onPress={() => {
+                        stopTutorSpeech();
+                        setMascotState('idle');
+                        setLoadingIntro(true);
+                        setPickedLesson(l);
+                        setShowLessonPicker(false);
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: isCurr ? '800' : '600', color: '#F5F3FF', textAlign: 'right' }}>
+                        {l.lessonTitle || l.title}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
           )}
-
-          {/* 3-Step Tabs */}
-          <View style={styles.tabsRow}>
-            {[
-              { key: 'practice', label: '3. حل مع المدرّس' },
-              { key: 'chat', label: '2. اسأل وناقش' },
-              { key: 'explain', label: '1. الشرح والصوت' },
-            ].map((t) => {
-              const active = stepTab === t.key;
-              return (
-                <TouchableOpacity
-                  key={t.key}
-                  style={[styles.tabBtn, active && { backgroundColor: theme.brand || '#C2410C' }]}
-                  onPress={() => setStepTab(t.key)}
-                >
-                  <Text style={[styles.tabText, active && { color: '#FFFFFF' }]}>{t.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={[styles.studioSplit, { flexDirection: isWide ? 'row' : 'column' }]}>
-            {/* LEFT 35%: 3D AI Tutor Panel (Exact Match to Approved Cosmic Lavender Studio!) */}
+            {/* LEFT 35%: Calm 3D Tutor Panel (Original Animated 3D Mascot + ONLY 3 Clean Controls!) */}
             <View
               style={[
                 styles.tutorPanel,
                 {
-                  width: isWide ? 330 : '100%',
+                  width: isWide ? 310 : '100%',
                   backgroundColor: theme.card,
                   borderColor: theme.border,
                 },
@@ -602,115 +698,91 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   ? {
                       boxShadow:
                         theme.mode === 'light'
-                          ? '0 12px 32px rgba(45, 27, 105, 0.06)'
-                          : '0 20px 44px rgba(0, 0, 0, 0.45)',
+                          ? '0 10px 28px rgba(45, 27, 105, 0.055)'
+                          : '0 18px 42px rgba(0, 0, 0, 0.42)',
                     }
                   : null,
               ]}
             >
-              <Text style={[styles.tutorPanelTitle, { color: theme.text }]}>
-                المرافق الذكي • بروفيسور شنطة
-              </Text>
+              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.0} />
 
-              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.06} />
-
+              {/* Control 1: Push-to-Talk (Spacebar / Press-and-Hold Mic) */}
               <TouchableOpacity
+                activeOpacity={0.85}
+                onPressIn={startPushToTalk}
+                onPressOut={endPushToTalk}
                 style={[
                   styles.voiceMainBtn,
                   {
-                    backgroundColor: mascotState === 'talking' ? theme.error : (theme.brand || '#7C3AED'),
+                    backgroundColor: isHoldingTalk ? '#0891B2' : (theme.brand || '#7C3AED'),
                   },
-                  Platform.OS === 'web' && mascotState !== 'talking'
+                  Platform.OS === 'web' && !isHoldingTalk
                     ? {
                         backgroundImage: 'linear-gradient(90deg, #7C3AED 0%, #6D28D9 55%, #0891B2 100%)',
-                        boxShadow: '0 8px 22px rgba(124, 58, 237, 0.35)',
+                        boxShadow: '0 6px 20px rgba(124, 58, 237, 0.34)',
                       }
                     : null,
                 ]}
-                onPress={() => {
-                  if (mascotState === 'talking') {
-                    stopTutorSpeech();
-                    setMascotState('idle');
-                  } else if (stepTab === 'explain' && currentSegment?.speechText) {
-                    setLessonStarted(true);
-                    playVoice(currentSegment.speechText);
-                  } else if (chatHistory.length > 0) {
-                    const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
-                    if (lastTutor) playVoice(lastTutor.text);
-                  }
-                }}
               >
-                <AppIcon name={mascotState === 'talking' ? 'xCircle' : 'zap'} size={17} color="#FFFFFF" />
-                <Text style={{ fontSize: 14.5, fontWeight: '800', color: '#FFFFFF' }}>
-                  {mascotState === 'talking' ? 'إيقاف الشرح الصوتي' : 'ابدأ الشرح بالصوت'}
+                <AppIcon name="pulse" size={16} color="#FFFFFF" />
+                <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
+                  {isHoldingTalk ? 'اتكلم الآن... شيل إيدك للإرسال' : 'اضغط المسطرة أو هنا للتحدث'}
                 </Text>
               </TouchableOpacity>
 
-              {/* Quick Photo & Voice Question Shortcuts (Frosted Glass Pair) */}
+              {/* Play/Pause Lesson Voice + Compact Icon Pair (Photo + Practice) */}
               <View style={styles.controlsMiniRow}>
-                <TouchableOpacity
-                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                  onPress={() => setStepTab('chat')}
-                >
-                  <AppIcon name="help" size={14} color={theme.teal || theme.primary} />
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>اسأل بالصوت</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                  onPress={() => setStepTab('chat')}
-                >
-                  <AppIcon name="compass" size={14} color={theme.teal || theme.primary} />
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>صورة سؤال</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Voice Persona / Speed / Mute Mini Controls */}
-              <View style={styles.controlsMiniRow}>
-                <TouchableOpacity
-                  style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                  onPress={() => setVoicePersona((v) => (v === 'shakir' ? 'salma' : 'shakir'))}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
-                    {voicePersona === 'shakir' ? 'أ. شاكر' : 'أ. سلمى'}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.miniBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                  onPress={cycleRate}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }}>{speechRate}x</Text>
-                </TouchableOpacity>
                 <TouchableOpacity
                   style={[
-                    styles.miniBtn,
+                    styles.studioGlassBtn,
                     {
-                      backgroundColor: voiceEnabled ? (theme.tealSoft || theme.primarySoft) : theme.cardSoft,
-                      borderColor: voiceEnabled ? (theme.tealBorder || theme.primaryBright) : theme.border,
+                      backgroundColor: mascotState === 'talking' ? theme.errorSoft : theme.tealSoft,
+                      borderColor: mascotState === 'talking' ? theme.rose : theme.tealBorder,
                     },
                   ]}
                   onPress={() => {
-                    if (voiceEnabled) {
+                    if (mascotState === 'talking') {
                       stopTutorSpeech();
                       setMascotState('idle');
+                    } else if (stepTab === 'explain' && currentSegment?.speechText) {
+                      setLessonStarted(true);
+                      playVoice(currentSegment.speechText);
+                    } else if (chatHistory.length > 0) {
+                      const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
+                      if (lastTutor) playVoice(lastTutor.text);
                     }
-                    setVoiceEnabled((v) => !v);
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: voiceEnabled ? (theme.teal || theme.primary) : theme.muted }}>
-                    {voiceEnabled ? 'الصوت ✓' : 'صامت'}
+                  <AppIcon name={mascotState === 'talking' ? 'xCircle' : 'play'} size={14} color={mascotState === 'talking' ? theme.rose : (theme.teal || theme.primary)} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: mascotState === 'talking' ? theme.rose : theme.text }}>
+                    {mascotState === 'talking' ? 'إيقاف' : 'اسمع'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={() => setStepTab(stepTab === 'chat' ? 'explain' : 'chat')}
+                >
+                  <AppIcon name="compass" size={14} color={theme.teal || theme.primary} />
+                  <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>
+                    {stepTab === 'chat' ? 'السبورة' : 'سؤال'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                  onPress={() => setStepTab(stepTab === 'practice' ? 'explain' : 'practice')}
+                >
+                  <AppIcon name="zap" size={14} color={theme.teal || theme.primary} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>
+                    {stepTab === 'practice' ? 'الشرح' : 'اختبر'}
                   </Text>
                 </TouchableOpacity>
               </View>
-
-              {voiceProvider === 'azure-ar-EG' || voiceProvider === 'gemini-tts' || voiceProvider === 'elevenlabs' ? (
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#10B981', textAlign: 'center' }}>
-                  صوت بشري مصري طبيعي مفعّل ✓
-                </Text>
-              ) : null}
             </View>
 
-            {/* RIGHT 65%: Interactive Graph-Paper Chalkboard + Glass Keycap Cards + Discussion/Practice */}
-            <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
+            {/* RIGHT 65%: Live Synced SmartWhiteboard + Discussion / Practice */}
+            <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
 
           {/* TAB 1: EXPLAIN + CHALKBOARD */}
           {stepTab === 'explain' && (
@@ -776,198 +848,58 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     </View>
                   </View>
 
-                  {/* 1-to-1 APPROVED COSMIC GRAPH-PAPER CHALKBOARD + EXTERNAL 4-CARD KEYCAP ROW + SLIM TRAP BAR */}
-                  {(() => {
-                    const meta = BLOCK_META[currentSegment.blockType] || BLOCK_META.concept;
-                    const pts = currentSegment.boardPoints || [];
-                    const visiblePts = pts.slice(0, Math.max(1, revealedCount));
-                    const isExample = currentSegment.blockType === 'example';
-                    const keywords = Array.isArray(currentSegment.examKeywords) ? currentSegment.examKeywords : [];
-                    const segGlossary = extractGlossaryForSegment(currentSegment);
-                    // Extract a clean centerpiece equation (e.g. R = ρe × L / A) to showcase HUGE in the middle of the chalkboard
-                    let formulaDisplay = null;
-                    for (const p of pts) {
-                      const m = String(p).match(/([A-Za-zρΩΔλσθμ][A-Za-z0-9ρΩΔλσθμ\s]*=\s*[A-Za-z0-9ρΩΔλσθμπ()×·/+\-^²³\s]{2,34})/);
-                      if (m && m[1]) {
-                        formulaDisplay = m[1].trim();
-                        break;
-                      }
-                    }
-                    const bodyPts = visiblePts;
+                  {/* LIVE SYNCED KNOWUNITY-STYLE SMART WHITEBOARD */}
+                  <SmartWhiteboard
+                    theme={theme}
+                    subjectId={subjObj.id}
+                    segment={currentSegment}
+                    revealedCount={revealedCount}
+                    activeBeat={activeBeat}
+                    isTalking={mascotState === 'talking'}
+                    glossary={extractGlossaryForSegment(currentSegment)}
+                    activeTerm={activeTerm}
+                    onSelectTerm={setActiveTerm}
+                    onRevealAll={() => setRevealedCount((currentSegment.boardPoints || []).length)}
+                    onSpeakLine={(line) => {
+                      if (voiceEnabled) playVoice(line);
+                    }}
+                    renderInteractiveLine={renderInteractiveLine}
+                  />
 
-                    return (
-                      <View style={{ gap: 14 }}>
-                        {/* PURE GRAPH-PAPER CHALKBOARD (Matches Approved Mockup!) */}
-                        <View style={styles.chalkboard}>
-                          {/* Centered Frosted-Glass Title Pill */}
-                          <View style={styles.chalkTitlePill}>
-                            <Text style={styles.chalkTitlePillTxt}>
-                              {formatFormulaText(currentSegment.boardTitle || currentSegment.title)}
-                            </Text>
-                          </View>
-
-                          {/* Luminous Centerpiece Formula (when present) */}
-                          {formulaDisplay ? (
-                            <View style={styles.centerFormulaWrap}>
-                              <Text
-                                style={[
-                                  styles.centerFormulaTxt,
-                                  Platform.OS === 'web'
-                                    ? {
-                                        fontFamily: "'STIX Two Text', Georgia, serif",
-                                        fontStyle: 'italic',
-                                        textShadow: '0 0 24px rgba(103, 232, 249, 0.35)',
-                                      }
-                                    : null,
-                                ]}
-                                selectable
-                              >
-                                {formulaDisplay}
-                              </Text>
-                            </View>
-                          ) : null}
-
-                          {/* Clean Board Points */}
-                          <View style={{ gap: 8, width: '100%', marginTop: formulaDisplay ? 6 : 14 }}>
-                            {bodyPts.map((pt, i) => {
-                              const isNewest = i === bodyPts.length - 1 && visiblePts.length < pts.length;
-                              return (
-                                <View
-                                  key={i}
-                                  style={[
-                                    styles.chalkPointRow,
-                                    isNewest && styles.chalkPointActive,
-                                  ]}
-                                >
-                                  {renderInteractiveLine(pt, styles.chalkPointText)}
-                                  {isExample ? (
-                                    <View style={styles.stepNumBadge}>
-                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#2E1065' }}>{i + 1}</Text>
-                                    </View>
-                                  ) : (
-                                    <View style={[styles.chalkDot, { backgroundColor: meta.border }]} />
-                                  )}
-                                </View>
-                              );
-                            })}
-                          </View>
-
-                          {visiblePts.length < pts.length && (
-                            <TouchableOpacity
-                              onPress={() => setRevealedCount(pts.length)}
-                              style={styles.revealAllBtn}
-                            >
-                              <Text style={{ fontSize: 12, fontWeight: '700', color: '#E9D5FF' }}>
-                                إظهار باقي السبورة ({pts.length - visiblePts.length} سطور) ↓
-                              </Text>
-                            </TouchableOpacity>
-                          )}
+                  {/* Floating Glossary Definition Box (when a keycap is tapped) */}
+                  {activeTerm && (
+                    <View style={styles.glossaryPopover}>
+                      <View style={styles.glossaryPopHeader}>
+                        <TouchableOpacity onPress={() => setActiveTerm(null)} style={styles.glossaryCloseBtn}>
+                          <AppIcon name="close" size={14} color="#CBD5E1" />
+                        </TouchableOpacity>
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <Text style={styles.glossaryPopTitle}>{activeTerm.title}</Text>
+                          {activeTerm.unit ? <Text style={styles.glossaryPopUnit}>{activeTerm.unit}</Text> : null}
                         </View>
-
-                        {/* 4 LARGE ALTERNATING GOLD & LAVENDER GLASS KEYCAP CARDS (DIRECTLY BELOW CHALKBOARD!) */}
-                        {segGlossary.length > 0 && (
-                          <View style={styles.keycapRow4}>
-                            {segGlossary.slice(0, 4).map((g, gIdx) => {
-                              const isSel = activeTerm?.key === g.key;
-                              const isGold = gIdx % 2 === 0;
-                              return (
-                                <TouchableOpacity
-                                  key={g.key}
-                                  onPress={() => setActiveTerm(isSel ? null : g)}
-                                  style={[
-                                    styles.keycapCard,
-                                    isGold
-                                      ? (theme.mode === 'light' ? styles.keycapCardGoldLight : styles.keycapCardGold)
-                                      : (theme.mode === 'light' ? styles.keycapCardLavLight : styles.keycapCardLav),
-                                    isSel && styles.keycapCardActive,
-                                  ]}
-                                >
-                                  <View style={[styles.keycapSquare, isGold ? styles.keycapSquareGold : styles.keycapSquareLav]}>
-                                    <Text
-                                      style={[
-                                        styles.keycapSquareTxt,
-                                        { color: isGold ? '#451A03' : '#2E1065', fontSize: String(g.key).length > 5 ? 12 : 17 },
-                                      ]}
-                                      numberOfLines={1}
-                                    >
-                                      {g.key}
-                                    </Text>
-                                  </View>
-                                  <Text style={[styles.keycapCardTitle, { color: theme.text }]} numberOfLines={1}>
-                                    {g.title}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
-                          </View>
-                        )}
-
-                        {/* Floating Glossary Definition Box (when a keycap is tapped) */}
-                        {activeTerm && (
-                          <View style={styles.glossaryPopover}>
-                            <View style={styles.glossaryPopHeader}>
-                              <TouchableOpacity
-                                onPress={() => setActiveTerm(null)}
-                                style={styles.glossaryCloseBtn}
-                              >
-                                <AppIcon name="close" size={14} color="#CBD5E1" />
-                              </TouchableOpacity>
-                              <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                                <Text style={styles.glossaryPopTitle}>{activeTerm.title}</Text>
-                                {activeTerm.unit ? (
-                                  <Text style={styles.glossaryPopUnit}>{activeTerm.unit}</Text>
-                                ) : null}
-                              </View>
-                            </View>
-                            <Text style={styles.glossaryPopMeaning}>
-                              {formatFormulaText(activeTerm.meaning)}
-                            </Text>
-                            <View style={styles.glossaryPopActions}>
-                              <TouchableOpacity
-                                onPress={() => playVoice(`${activeTerm.title}. ${activeTerm.meaning}`)}
-                                style={styles.glossaryActionBtn}
-                              >
-                                <Text style={styles.glossaryActionText}>اسمع معناه</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                onPress={() => {
-                                  const termTitle = activeTerm.title;
-                                  setActiveTerm(null);
-                                  setStepTab('chat');
-                                  handleSendChat(`اشرحلي معنى «${termTitle}» بمثال بسيط`);
-                                }}
-                                style={[styles.glossaryActionBtn, { backgroundColor: '#4C1D95', borderColor: '#A78BFA' }]}
-                              >
-                                <Text style={[styles.glossaryActionText, { color: '#F5F3FF' }]}>اسأل المدرس عنه</Text>
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-                        )}
-
-                        {/* SLIM FROSTED BOTTOM EXAM-TRAP BAR (Matches Approved Mockup!) */}
-                        {(currentSegment.trapWrong && currentSegment.trapRight) ? (
-                          <View style={[styles.slimTrapBar, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-                            <Text style={[styles.slimTrapTxt, { color: theme.text }]}>
-                              <Text style={{ color: '#F59E0B', fontWeight: '800' }}>فخ الامتحان: </Text>
-                              {formatFormulaText(currentSegment.trapWrong)} —{' '}
-                              <Text style={{ color: theme.teal || '#10B981', fontWeight: '800' }}>
-                                الصح: {formatFormulaText(currentSegment.trapRight)}
-                              </Text>
-                            </Text>
-                            <AppIcon name="award" size={16} color="#F59E0B" />
-                          </View>
-                        ) : keywords.length > 0 ? (
-                          <View style={[styles.slimTrapBar, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-                            <Text style={[styles.slimTrapTxt, { color: theme.text }]}>
-                              <Text style={{ color: theme.teal || '#8B5CF6', fontWeight: '800' }}>مفتاح الامتحان: </Text>
-                              لو شفت «{keywords[0].clue}» ← {keywords[0].action}
-                            </Text>
-                            <AppIcon name="zap" size={16} color={theme.teal || '#8B5CF6'} />
-                          </View>
-                        ) : null}
                       </View>
-                    );
-                  })()}
+                      <Text style={styles.glossaryPopMeaning}>{formatFormulaText(activeTerm.meaning)}</Text>
+                      <View style={styles.glossaryPopActions}>
+                        <TouchableOpacity
+                          onPress={() => playVoice(`${activeTerm.title}. ${activeTerm.meaning}`)}
+                          style={styles.glossaryActionBtn}
+                        >
+                          <Text style={styles.glossaryActionText}>اسمع معناه</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            const termTitle = activeTerm.title;
+                            setActiveTerm(null);
+                            setStepTab('chat');
+                            handleSendChat(`اشرحلي معنى «${termTitle}» بمثال بسيط`);
+                          }}
+                          style={[styles.glossaryActionBtn, { backgroundColor: '#4C1D95', borderColor: '#A78BFA' }]}
+                        >
+                          <Text style={[styles.glossaryActionText, { color: '#F5F3FF' }]}>اسأل المعلّم عنه</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
 
                   {/* Transcript / Speech Box */}
                   <View style={[styles.speechBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
@@ -1332,6 +1264,30 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.1)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  speedPill: {
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#2D274E',
+    backgroundColor: '#1D1836',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lessonDropdown: {
+    backgroundColor: '#1B1633',
+    borderWidth: 1,
+    borderColor: '#3B3366',
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  lessonDropItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
   },
   headerTitle: { fontSize: 16.5, fontWeight: '800', color: '#F5F3FF' },
   headerSub: { fontSize: 12, fontWeight: '700', color: '#C4B5FD' },

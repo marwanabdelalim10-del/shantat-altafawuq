@@ -167,6 +167,7 @@ export default function App() {
   const [showTeacher, setShowTeacher] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
+  const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
   const [studyPlan, setStudyPlan] = useState(null);
   const [completedNodes, setCompletedNodes] = useState([]);
   const stateHydratedForRef = useRef(null);
@@ -742,7 +743,11 @@ export default function App() {
           visible={showTutor}
           user={user}
           selectedSubject={selectedSubject}
-          onClose={() => setShowTutor(false)}
+          initialQuestion={tutorInitialQuestion}
+          onClose={() => {
+            setShowTutor(false);
+            setTutorInitialQuestion('');
+          }}
         />
       )}
 
@@ -806,6 +811,11 @@ export default function App() {
         visible={showMistakes}
         mistakes={mistakes}
         onRemove={(idx) => setMistakes((prev) => prev.filter((_, i) => i !== idx))}
+        onExplainMistake={(m) => {
+          setShowMistakes(false);
+          setTutorInitialQuestion(`اشرحلي سبب الخطأ في السؤال ده خطوة بخطوة: ${m.question}`);
+          setShowTutor(true);
+        }}
         onClose={() => setShowMistakes(false)}
       />
 

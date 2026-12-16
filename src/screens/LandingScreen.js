@@ -11,6 +11,8 @@ import {
   Platform,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import TutorMascot3D from '../components/TutorMascot3D';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { AR_STRINGS } from '../i18n/strings.ar';
 import { APK_INSTALL_URL } from '../services/appBackend';
 
@@ -48,10 +50,10 @@ const FEATURES = [
 ];
 
 const STATS = [
-  { val: 'شرح بالـ AI', label: 'معلّم ذكي بالصوت والسبورة التفاعلية' },
+  { val: 'شرح بالـ AI', label: 'معلّم ذكي بسبورة حية وصوت مصري' },
   { val: 'بنك ضخم', label: 'أسئلة متدرّجة تقودك بثقة للتفوق' },
-  { val: 'شامل ومعتمد', label: 'مطابق للمنهج المصري للإعدادي والثانوي' },
-  { val: 'غرف حية', label: 'تحدّيات جماعية لحظية حتى 4 طلاب' },
+  { val: 'ثانوي وبكالوريا', label: 'مطابق للمنهج المصري المعتمد 100%' },
+  { val: 'غرف تحدّي', label: 'تنافس لحظي مع صحابك حتى 4 طلاب' },
 ];
 
 export default function LandingScreen({
@@ -198,19 +200,21 @@ export default function LandingScreen({
                 <Text style={styles.heroPrimaryText}>أنا طالب — ابدأ المذاكرة</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.heroSecondaryBtn,
-                  {
-                    backgroundColor: isLight ? 'rgba(255,255,255,0.68)' : 'rgba(15,23,42,0.55)',
-                    borderColor: theme.tealBorder || theme.border,
-                  },
-                ]}
-                onPress={onGoSignupTeacher || onGoSignup}
-              >
-                <AppIcon name="teacher" size={17} color={theme.teal || theme.blue} />
-                <Text style={[styles.heroSecondaryText, { color: theme.text }]}>أنا مدرس — إدارة طلابي</Text>
-              </TouchableOpacity>
+              {FEATURE_FLAGS.ENABLE_TEACHER_FLOW && (
+                <TouchableOpacity
+                  style={[
+                    styles.heroSecondaryBtn,
+                    {
+                      backgroundColor: isLight ? 'rgba(255,255,255,0.68)' : 'rgba(15,23,42,0.55)',
+                      borderColor: theme.tealBorder || theme.border,
+                    },
+                  ]}
+                  onPress={onGoSignupTeacher || onGoSignup}
+                >
+                  <AppIcon name="teacher" size={17} color={theme.teal || theme.blue} />
+                  <Text style={[styles.heroSecondaryText, { color: theme.text }]}>أنا مدرس — إدارة طلابي</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             <TouchableOpacity
@@ -224,16 +228,17 @@ export default function LandingScreen({
             </TouchableOpacity>
           </View>
 
-          {/* Seamless Transparent Pixar 3D Mascot Column (NO heavy black box!) */}
-          <View style={[styles.heroVisual, { width: isWide ? 280 : '100%' }]}>
-            <Image
-              source={require('../../assets/mascot-3d.png')}
-              style={[
-                styles.heroMascotImg,
-                Platform.OS === 'web' ? { filter: 'drop-shadow(0 16px 22px rgba(10, 24, 30, 0.26))' } : null,
-              ]}
-              resizeMode="contain"
-            />
+          {/* Original Lightweight Animated 3D Mascot */}
+          <View style={[styles.heroVisual, { width: isWide ? 260 : '100%' }]}>
+            {Platform.OS === 'web' ? (
+              <TutorMascot3D state="idle" subjectId="physics" size={200} />
+            ) : (
+              <Image
+                source={require('../../assets/icon.png')}
+                style={{ width: 140, height: 140, borderRadius: 28 }}
+                resizeMode="cover"
+              />
+            )}
             <TouchableOpacity
               style={[
                 styles.downloadApkBtn,
@@ -245,7 +250,7 @@ export default function LandingScreen({
               onPress={handleDownloadApk}
             >
               <AppIcon name="rocket" size={15} color={theme.teal || theme.primary} />
-              <Text style={[styles.downloadApkText, { color: theme.text }]}>تحميل تطبيق الأندرويد (APK)</Text>
+              <Text style={[styles.downloadApkText, { color: theme.text }]}>تطبيق الأندرويد (APK)</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -359,9 +364,9 @@ export default function LandingScreen({
           <Text style={styles.stepsTitle}>ابدأ رحلة التفوق في 3 خطوات بسيطة</Text>
           <View style={[styles.stepsRow, { flexDirection: isTablet ? 'row-reverse' : 'column' }]}>
             {[
-              { n: '1', t: 'اختر صفك ومادتك', d: 'أولى / تانية / تالتة إعدادي أو ثانوي' },
-              { n: '2', t: 'سجّل حسابك أو أنشئ غرفة', d: 'نافس لوحدك أو بكود غرفة مع أصدقائك' },
-              { n: '3', t: 'افهم وتصدّر الجمهورية', d: 'اعرف سبب كل إجابة واجمع XP وتصدّر الترتيب' },
+              { n: '1', t: 'اختر صفك ومادتك', d: 'أولى / تانية / تالتة ثانوي عام أو بكالوريا' },
+              { n: '2', t: 'افهم على السبورة بالـ AI', d: 'شرح حي بالرسومات والصوت ومناقشة بالمسطرة' },
+              { n: '3', t: 'تدرّب وتصدّر الترتيب', d: 'حل أسئلة المنهج وتنافس مع صحابك في غرف حية' },
             ].map((s) => (
               <View key={s.n} style={styles.stepItem}>
                 <View style={[styles.stepNum, { backgroundColor: '#7C3AED' }]}>

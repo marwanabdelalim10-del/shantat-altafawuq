@@ -846,17 +846,21 @@ function escapeRegex(s) {
 }
 
 const ASCII_WORD_RE = /^[A-Za-z0-9\s/]+$/;
+const ARABIC_WORD_RE = /^[\u0600-\u06FF\s]+$/;
 
 // Tokenize a string into plain text chunks and clickable glossary term chunks
 export function tokenizeGlossaryText(text = '') {
   const input = String(text || '');
   if (!input) return [{ text: '', entry: null }];
 
-  // Match longer tokens first; enforce word boundaries for pure Latin/ASCII symbols like R, V, I, L, A, r
+  // Match longer tokens first; enforce word boundaries for Latin/ASCII AND Arabic tokens so "باي" never matches inside "الموبايل"
   const parts = ALL_TOKENS.map((tok) => {
     const esc = escapeRegex(tok);
     if (ASCII_WORD_RE.test(tok)) {
       return `(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])`;
+    }
+    if (ARABIC_WORD_RE.test(tok)) {
+      return `(?<![\\u0600-\\u06FF])${esc}(?![\\u0600-\\u06FF])`;
     }
     return esc;
   });

@@ -576,7 +576,7 @@ export function ShopModal({ theme, visible, coins, onBuy, onClose }) {
   );
 }
 
-export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
+export function MistakesModal({ theme, visible, mistakes, onRemove, onExplainMistake, onClose }) {
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
@@ -591,7 +591,7 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
             </View>
           </View>
 
-          <ScrollView style={{ maxHeight: 340 }}>
+          <ScrollView style={{ maxHeight: 360 }}>
             {mistakes.length === 0 ? (
               <Text style={[styles.mutedCenter, { color: theme.muted }]}>
                 ممتاز! لا توجد أخطاء مسجلة حالياً
@@ -604,12 +604,33 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
                 >
                   <View style={styles.mistakeTop}>
                     <TouchableOpacity onPress={() => onRemove(idx)}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>تمت المراجعة</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>تمت المراجعة ✓</Text>
                     </TouchableOpacity>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: theme.blue }}>{m.subject}</Text>
                   </View>
                   <Text style={[styles.mistakeQ, { color: theme.text }]}>{m.question}</Text>
                   <Text style={[styles.mistakeExp, { color: theme.muted }]}>{m.explain}</Text>
+                  {onExplainMistake ? (
+                    <TouchableOpacity
+                      style={{
+                        marginTop: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        paddingVertical: 8,
+                        paddingHorizontal: 12,
+                        borderRadius: 10,
+                        backgroundColor: theme.brand || theme.primaryBright,
+                      }}
+                      onPress={() => onExplainMistake(m)}
+                    >
+                      <AppIcon name="teacher" size={14} color="#FFFFFF" />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                        اشرحلي غلطتي على السبورة
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ))
             )}

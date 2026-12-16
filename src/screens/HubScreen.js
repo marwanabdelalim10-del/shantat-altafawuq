@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import TutorMascot3D from '../components/TutorMascot3D';
 import { FEATURE_FLAGS } from '../config/featureFlags';
 import {
   SYSTEM_CONFIG,
@@ -130,8 +131,8 @@ export default function HubScreen({
     },
     {
       id: 'daily_lesson1',
-      title: 'أكمل درسًا واحدًا على خريطة العالم',
-      desc: worldMap.nextTargetNode ? `المحطة القادمة: ${worldMap.nextTargetNode.title}` : 'افتح أول محطة على خريطتك',
+      title: 'أكمل درسًا واحدًا من مسار المادة',
+      desc: worldMap.nextTargetNode ? `الدرس القادم: ${worldMap.nextTargetNode.title}` : 'ابدأ أول درس في مادتك',
       current: Math.min(1, dailyStats.lessonsToday || 0),
       target: 1,
       rewardXp: 150,
@@ -166,8 +167,8 @@ export default function HubScreen({
     },
     {
       id: 'weekly_l3',
-      title: 'أكمل 3 دروس على خريطة العالم هذا الأسبوع',
-      desc: 'تقدّم أسبوعي منتظم نحو القمة',
+      title: 'أكمل 3 دروس هذا الأسبوع',
+      desc: 'تقدّم أسبوعي منتظم نحو الدرجة النهائية',
       current: Math.min(3, weeklyStats.lessonsWeek || 0),
       target: 3,
       rewardXp: 500,
@@ -296,7 +297,7 @@ export default function HubScreen({
               </View>
             )}
 
-            {isWide && (user.role === 'teacher' || isOwnerUser(user)) && (
+            {isWide && ((FEATURE_FLAGS.ENABLE_TEACHER_FLOW && user.role === 'teacher') || isOwnerUser(user)) && (
               <TouchableOpacity
                 style={[styles.topStatChip, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
                 onPress={onOpenTeacher}
@@ -316,18 +317,26 @@ export default function HubScreen({
             )}
           </View>
 
-          {/* Center: Clean Pill Switcher with Highlighted Center "دروس أونلاين" */}
+          {/* Center: Clean 4-Tab Pill Switcher with Highlighted Center "المعلّم الذكي" */}
           {isWide && (
             <View style={[styles.topNavPill, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-              {[
-                { key: 'home', label: 'الرئيسية' },
-                { key: 'learn', label: 'تعلّم' },
-                { key: 'online', label: 'دروس أونلاين', special: true },
-                { key: 'community', label: 'المجتمع' },
-                { key: 'ranks', label: 'الترتيب' },
-                { key: 'me', label: 'حسابي' },
-              ].map((t) => {
-                const active = bottomTab === t.key;
+              {(FEATURE_FLAGS.ENABLE_LEGACY_EXTRAS
+                ? [
+                    { key: 'home', label: 'الرئيسية', icon: 'home' },
+                    { key: 'learn', label: 'تعلّم', icon: 'compass' },
+                    { key: 'online', label: 'المعلّم الذكي', icon: 'teacher', special: true },
+                    { key: 'community', label: 'المجتمع', icon: 'share' },
+                    { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
+                    { key: 'me', label: 'أنا', icon: 'student' },
+                  ]
+                : [
+                    { key: 'home', label: 'مذاكرتي', icon: 'home' },
+                    { key: 'online', label: 'المعلّم الذكي', icon: 'teacher', special: true },
+                    { key: 'ranks', label: 'التحدّي والترتيب', icon: 'trophy' },
+                    { key: 'me', label: 'حسابي', icon: 'student' },
+                  ]
+              ).map((t) => {
+                const active = bottomTab === t.key || (t.key === 'home' && bottomTab === 'learn' && !FEATURE_FLAGS.ENABLE_LEGACY_EXTRAS);
                 if (t.special) {
                   return (
                     <TouchableOpacity
@@ -358,6 +367,7 @@ export default function HubScreen({
                     ]}
                     onPress={() => setBottomTab(t.key)}
                   >
+                    <AppIcon name={t.icon} size={13} color={active ? '#FFFFFF' : theme.muted} />
                     <Text style={[styles.topNavText, { color: active ? '#FFFFFF' : theme.muted }]}>
                       {t.label}
                     </Text>
@@ -428,27 +438,32 @@ export default function HubScreen({
                 heroWebBg,
               ]}
             >
-              <View style={[styles.heroTopRow, { alignItems: 'center', gap: isWide ? 28 : 14 }]}>
-                {/* MASCOT_PLACEHOLDER: upgraded to transparent Pixar 3D Mascot */}
+              <View style={[styles.heroTopRow, { flexDirection: width < 600 ? 'column' : 'row', alignItems: 'center', gap: isWide ? 28 : 14 }]}>
+                {/* MASCOT_PLACEHOLDER: restored original 60 FPS animated 3D Canvas Mascot */}
                 <View style={styles.heroMascotWrap}>
                   <View
                     style={[
                       styles.heroMascotHalo,
-                      { backgroundColor: isLight ? 'rgba(255,255,255,0.45)' : 'rgba(45,212,191,0.18)' },
+                      { backgroundColor: isLight ? 'rgba(255,255,255,0.45)' : 'rgba(139,92,246,0.22)' },
                       Platform.OS === 'web' ? { filter: 'blur(26px)' } : null,
                     ]}
                   />
-                  <Image
-                    source={require('../../assets/mascot-3d.png')}
-                    accessibilityLabel="شخصية معلّم شنطة التفوق 3D"
-                    style={[
-                      { width: isWide ? 176 : 96, height: isWide ? 204 : 112, zIndex: 2 },
-                      Platform.OS === 'web' ? { filter: 'drop-shadow(0 16px 22px rgba(10, 24, 30, 0.28))' } : null,
-                    ]}
-                    resizeMode="contain"
-                  />
+                  {Platform.OS === 'web' ? (
+                    <TutorMascot3D
+                      state="idle"
+                      subjectId={selectedSubject}
+                      size={isWide ? 168 : 108}
+                    />
+                  ) : (
+                    <Image
+                      source={require('../../assets/icon.png')}
+                      accessibilityLabel="شخصية معلّم شنطة التفوق 3D"
+                      style={{ width: isWide ? 140 : 92, height: isWide ? 140 : 92, borderRadius: 28, zIndex: 2 }}
+                      resizeMode="cover"
+                    />
+                  )}
                 </View>
-                <View style={{ flex: 1, alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ flex: 1, width: width < 600 ? '100%' : undefined, minWidth: 0, alignItems: width < 600 ? 'center' : 'flex-end', gap: 8 }}>
                   <View
                     style={[
                       styles.bluePill,
@@ -861,27 +876,31 @@ export default function HubScreen({
                       <Text style={[styles.toolSub, { color: theme.muted }]}>{studyPlan?.reminderTime || '6:00 مساءً'}</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                      onPress={onOpenBoss}
-                    >
-                      <View style={[styles.toolIconBox, { backgroundColor: theme.goldSoft }]}>
-                        <AppIcon name="zap" size={17} color={theme.amber} />
-                      </View>
-                      <Text style={[styles.toolTitle, { color: theme.text }]}>الامتحان الشامل</Text>
-                      <Text style={[styles.toolSub, { color: theme.muted }]}>تحدّي مباشر</Text>
-                    </TouchableOpacity>
+                    {FEATURE_FLAGS.ENABLE_LEGACY_EXTRAS && (
+                      <>
+                        <TouchableOpacity
+                          style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                          onPress={onOpenBoss}
+                        >
+                          <View style={[styles.toolIconBox, { backgroundColor: theme.goldSoft }]}>
+                            <AppIcon name="zap" size={17} color={theme.amber} />
+                          </View>
+                          <Text style={[styles.toolTitle, { color: theme.text }]}>الامتحان الشامل</Text>
+                          <Text style={[styles.toolSub, { color: theme.muted }]}>تحدّي مباشر</Text>
+                        </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-                      onPress={onOpenStory}
-                    >
-                      <View style={[styles.toolIconBox, { backgroundColor: theme.primarySoft }]}>
-                        <AppIcon name="share" size={17} color={theme.primary} />
-                      </View>
-                      <Text style={[styles.toolTitle, { color: theme.text }]}>شارك إنجازك</Text>
-                      <Text style={[styles.toolSub, { color: theme.muted }]}>كارت الستوري</Text>
-                    </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.toolTile, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                          onPress={onOpenStory}
+                        >
+                          <View style={[styles.toolIconBox, { backgroundColor: theme.primarySoft }]}>
+                            <AppIcon name="share" size={17} color={theme.primary} />
+                          </View>
+                          <Text style={[styles.toolTitle, { color: theme.text }]}>شارك إنجازك</Text>
+                          <Text style={[styles.toolSub, { color: theme.muted }]}>كارت الستوري</Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
                 </View>
 
@@ -917,7 +936,7 @@ export default function HubScreen({
                     </TouchableOpacity>
                   </View>
 
-                  {!isWide && (user.role === 'teacher' || isOwnerUser(user)) && (
+                  {!isWide && ((FEATURE_FLAGS.ENABLE_TEACHER_FLOW && user.role === 'teacher') || isOwnerUser(user)) && (
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TouchableOpacity
                         style={[styles.headerActionBtn, { backgroundColor: theme.amberSoft, borderColor: theme.amber }]}
@@ -974,63 +993,32 @@ export default function HubScreen({
               </TouchableOpacity>
             ) : null}
 
-            {/* Escape Room Launch Card */}
+            {/* Quick Exam & Challenge Card */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 10 }]}>
-                غرف الهروب والتنافس (4 طلاب)
+                تدريب وتحدّي مباشر ({currentSubjName})
               </Text>
               <TouchableOpacity
                 style={[styles.primaryCta, { backgroundColor: theme.primaryBright }]}
                 onPress={onStartMatch}
               >
                 <AppIcon name="rocket" size={18} color="#fff" />
-                <Text style={styles.primaryCtaText}>تحدي أونلاين الآن (20 سؤالاً • 20 دقيقة)</Text>
+                <Text style={styles.primaryCtaText}>تحدّي أونلاين الآن (20 سؤالاً • 20 دقيقة)</Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.secondaryCta,
-                  { backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.primaryBright },
-                ]}
-                onPress={onCreateRoom}
-              >
-                <AppIcon name="share" size={16} color={theme.primary} />
-                <Text style={[styles.secondaryCtaText, { color: theme.primary }]}>
-                  إنشاء غرفة حية مع أصدقائك (توليد كود غرفة)
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.joinRow}>
-                <TouchableOpacity
-                  style={[styles.joinBtn, { backgroundColor: theme.primary }]}
-                  onPress={handleJoinCode}
-                >
-                  <Text style={styles.joinBtnText}>انضمام</Text>
-                </TouchableOpacity>
-                <TextInput
-                  style={[styles.codeInput, { backgroundColor: theme.cardSoft, color: theme.text, borderColor: theme.border }]}
-                  placeholder="أو اكتب كود غرفة صديقك (EG-4821)..."
-                  placeholderTextColor={theme.muted}
-                  value={joinCode}
-                  onChangeText={setJoinCode}
-                  autoCapitalize="characters"
-                  textAlign="right"
-                />
-              </View>
             </View>
 
-            {/* Interactive World Map (خريطة العالم نحو القمة — دروس + امتحانات الوحدات) */}
+            {/* Subject Units & Lessons Path */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={styles.sectionHead}>
                 <Text style={{ fontSize: 15, fontWeight: '900', color: theme.primary }}>
                   {worldMap.progressPercent}%
                 </Text>
-                <View style={{ alignItems: 'flex-end' }}>
+                <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                    خريطة العالم • {currentSubjName}
+                    مسار المادة • {currentSubjName}
                   </Text>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-                    كل درس ووحدة تكملها تقرّبك من الهدف النهائي ({worldMap.completedCount} من {worldMap.totalNodes} محطة)
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right' }}>
+                    {worldMap.completedCount} من {worldMap.totalNodes} درس وامتحان وحدة مكتمل
                   </Text>
                 </View>
               </View>
@@ -1094,9 +1082,9 @@ export default function HubScreen({
                           {region.lessonsDone}/{region.lessonsTotal} دروس
                         </Text>
                       </View>
-                      <View style={{ flex: 1, alignItems: 'flex-end', marginHorizontal: 8 }}>
+                      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end', marginHorizontal: 8 }}>
                         <Text style={{ fontSize: 12, fontWeight: '900', color: region.accent }}>
-                          القارة {region.regionNumber} • {region.regionName}
+                          الوحدة {region.regionNumber}
                         </Text>
                         <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
                           {region.unitTitle}
@@ -1141,7 +1129,7 @@ export default function HubScreen({
                               ]}
                               onPress={() => {
                                 if (lesson.status === 'locked') {
-                                  const msg = 'أكمل الدرس السابق أولاً يا بطل عشان تفتح المحطة دي!';
+                                  const msg = 'أكمل الدرس السابق أولاً لفتح هذا الدرس.';
                                   if (onNotify) onNotify(msg, 'err');
                                   else Alert.alert('درس مقفول', msg);
                                   return;
@@ -1295,7 +1283,7 @@ export default function HubScreen({
                           >
                             {region.unitExam.status === 'locked'
                               ? 'يُفتح تلقائيًا بعد إكمال دروس الوحدة'
-                              : 'اختبار شامل للانتقال للقارة التالية • +300 XP'}
+                              : 'امتحان شامل على الوحدة • +300 XP'}
                           </Text>
                         </View>
                       </TouchableOpacity>
@@ -1312,8 +1300,8 @@ export default function HubScreen({
                     </Text>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#cbd5e1', textAlign: 'right' }}>
                       {worldMap.progressPercent >= 100
-                        ? 'مبروك يا بطل! أتممت خريطة المادة بالكامل!'
-                        : `متبقي لك ${worldMap.totalNodes - worldMap.completedCount} محطات للوصول للقمة في ${currentSubjName}!`}
+                        ? 'ممتاز! أتممت مسار المادة بالكامل.'
+                        : `متبقي لك ${worldMap.totalNodes - worldMap.completedCount} درس وامتحان لإتمام ${currentSubjName}.`}
                     </Text>
                   </View>
                 </View>
@@ -1411,7 +1399,7 @@ export default function HubScreen({
                   </Text>
                 </TouchableOpacity>
               )}
-              {(user.role === 'teacher' || isOwnerUser(user)) && (
+              {((FEATURE_FLAGS.ENABLE_TEACHER_FLOW && user.role === 'teacher') || isOwnerUser(user)) && (
                 <TouchableOpacity
                   style={[styles.actionRow, { backgroundColor: theme.amberSoft, borderWidth: 1, borderColor: theme.amber }]}
                   onPress={onOpenTeacher}
@@ -1423,13 +1411,20 @@ export default function HubScreen({
                 </TouchableOpacity>
               )}
               <TouchableOpacity
+                style={[styles.actionRow, { backgroundColor: theme.infoSoft }]}
+                onPress={onOpenMistakes}
+              >
+                <AppIcon name="bookmark" size={18} color={theme.blue} />
+                <Text style={{ fontWeight: '900', color: theme.blue }}>دفتر أخطائي للمراجعة ({mistakesCount})</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 style={[styles.actionRow, { backgroundColor: theme.primarySoft }]}
                 onPress={onShareApp}
               >
                 <AppIcon name="share" size={18} color={theme.primary} />
                 <Text style={{ fontWeight: '900', color: theme.primary }}>مشاركة رابط التطبيق مع أصدقائك</Text>
               </TouchableOpacity>
-              {!user.isGuest && (
+              {FEATURE_FLAGS.ENABLE_LEGACY_EXTRAS && !user.isGuest && (
                 <TouchableOpacity
                   style={[styles.actionRow, { backgroundColor: theme.amberSoft }]}
                   onPress={onOpenWheel}
@@ -1461,7 +1456,71 @@ export default function HubScreen({
         )}
 
         {bottomTab === 'ranks' && (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={{ gap: 14 }}>
+            {/* Integrated Private Challenge Rooms (EG-XXXX) inside التحدّي والترتيب */}
+            <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+              <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>غرف التحدّي المباشر مع أصدقائك</Text>
+                <AppIcon name="rocket" size={18} color={theme.brand} />
+              </View>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+                أنشئ غرفة خاصة بكود (EG-XXXX) وتنافس مع زمايلك في نفس الصف، أو ادخل بكود غرفة جاهزة.
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={[styles.primaryCtaRow, { flex: 1, backgroundColor: theme.brand, marginTop: 0 }]}
+                  onPress={onCreateRoom}
+                >
+                  <AppIcon name="share" size={15} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>إنشاء غرفة خاصة</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.primaryCtaRow, { flex: 1, backgroundColor: theme.tealSoft || theme.cardSoft, borderWidth: 1, borderColor: theme.tealBorder || theme.border, marginTop: 0 }]}
+                  onPress={onOpenFriends}
+                >
+                  <AppIcon name="student" size={15} color={theme.teal || theme.primary} />
+                  <Text style={{ color: theme.teal || theme.primary, fontSize: 13, fontWeight: '700' }}>
+                    أصدقائي ({friendsCount})
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: theme.brand,
+                    borderRadius: 12,
+                    paddingHorizontal: 18,
+                    justifyContent: 'center',
+                  }}
+                  onPress={handleJoinCode}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>دخول</Text>
+                </TouchableOpacity>
+                <TextInput
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    backgroundColor: theme.cardSoft,
+                    borderColor: theme.border,
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    fontSize: 14,
+                    color: theme.text,
+                  }}
+                  placeholder="أدخل كود الغرفة مثل EG-4821"
+                  placeholderTextColor={theme.muted}
+                  value={joinCode}
+                  onChangeText={setJoinCode}
+                  autoCapitalize="characters"
+                  textAlign="right"
+                />
+              </View>
+            </View>
+
+            <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 12 }]}>لوحة الترتيب والمتصدرين</Text>
             <View style={[styles.segTabs, { backgroundColor: theme.cardSoft }]}>
               <TouchableOpacity
@@ -1523,21 +1582,30 @@ export default function HubScreen({
               ))}
             </View>
           </View>
+          </View>
         )}
       </ScrollView>
 
-      {/* Bottom Navigation Bar with Elevated Glowing Center "دروس أونلاين" Button */}
+      {/* Bottom Navigation Bar: 4 Clean High-School Tabs with Highlighted Center "المعلّم الذكي" */}
       {!isWide && (
         <View style={[styles.bottomNav, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
           <View style={styles.bottomNavInner}>
-            {[
-              { key: 'home', label: 'الرئيسية', icon: 'home' },
-              { key: 'learn', label: 'تعلّم', icon: 'compass' },
-              { key: 'online', label: 'دروس أونلاين', icon: 'teacher', special: true },
-              { key: 'community', label: 'المجتمع', icon: 'share' },
-              { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
-              { key: 'me', label: 'أنا', icon: 'student' },
-            ].map((tab) => {
+            {(FEATURE_FLAGS.ENABLE_LEGACY_EXTRAS
+              ? [
+                  { key: 'home', label: 'الرئيسية', icon: 'home' },
+                  { key: 'learn', label: 'تعلّم', icon: 'compass' },
+                  { key: 'online', label: 'المعلّم الذكي', icon: 'teacher', special: true },
+                  { key: 'community', label: 'المجتمع', icon: 'share' },
+                  { key: 'ranks', label: 'الترتيب', icon: 'trophy' },
+                  { key: 'me', label: 'أنا', icon: 'student' },
+                ]
+              : [
+                  { key: 'home', label: 'مذاكرتي', icon: 'home' },
+                  { key: 'online', label: 'المعلّم الذكي', icon: 'teacher', special: true },
+                  { key: 'ranks', label: 'التحدّي', icon: 'trophy' },
+                  { key: 'me', label: 'حسابي', icon: 'student' },
+                ]
+            ).map((tab) => {
               if (tab.special) {
                 return (
                   <TouchableOpacity
@@ -1754,7 +1822,7 @@ const styles = StyleSheet.create({
   bottomNavInner: {
     width: '100%',
     maxWidth: 720,
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     justifyContent: 'space-around',
   },
@@ -1812,8 +1880,10 @@ const styles = StyleSheet.create({
   },
   topNavBtn: {
     height: 32,
-    paddingHorizontal: 14,
+    paddingHorizontal: 13,
     borderRadius: 999,
+    flexDirection: 'row',
+    gap: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },

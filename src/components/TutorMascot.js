@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Animated, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
-import TutorMascotGLB from './TutorMascotGLB';
+import TutorMascot3D from './TutorMascot3D';
 
 const MASCOT_PIXAR_3D = require('../../assets/mascot-3d.png');
 const MASCOT_LANGUAGE = MASCOT_PIXAR_3D;
@@ -103,8 +103,6 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
   const [floatAnim] = useState(() => new Animated.Value(0));
   const [talkAnim] = useState(() => new Animated.Value(0));
   const [pulseAnim] = useState(() => new Animated.Value(0.4));
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [glbReady, setGlbReady] = useState(false);
 
   useEffect(() => {
     const idleLoop = Animated.loop(
@@ -167,77 +165,42 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
           : persona.accent;
 
   const stateBadge =
-    state === 'talking'
-      ? { text: 'يشرح بالصوت الآن...', color: '#10B981' }
-      : state === 'thinking'
-        ? { text: 'يفكّر في سؤالك...', color: '#F59E0B' }
-        : state === 'celebrating'
-          ? { text: 'عاااش يا بطل! 🌟', color: '#F97316' }
-          : { text: persona.title, color: persona.accent };
+    state === 'listening'
+      ? { text: 'سامعك — اتكلم الآن', color: '#22D3EE' }
+      : state === 'talking'
+        ? { text: 'بيشرحلك الآن...', color: '#8B5CF6' }
+        : state === 'thinking'
+          ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
+          : state === 'celebrating'
+            ? { text: 'ممتاز!', color: '#10B981' }
+            : { text: persona.title, color: theme?.teal || '#6D28D9' };
 
   const WAVE_BARS = [16, 26, 40, 28, 52, 68, 44, 78, 86, 58, 72, 46, 46, 72, 86, 76, 52, 64, 42, 28, 38, 24, 18, 14];
-  const web3DProps =
-    Platform.OS === 'web'
-      ? {
-          onMouseMove: (e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-            const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-            setTilt({ rx: Math.round(-ny * 12), ry: Math.round(nx * 16) });
-          },
-          onMouseLeave: () => setTilt({ rx: 0, ry: 0 }),
-        }
-      : {};
+  const isWaveActive = state === 'talking' || state === 'listening';
 
   return (
     <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
-      <View
-        {...web3DProps}
-        style={[
-          styles.pixarStage,
-          Platform.OS === 'web'
-            ? {
-                perspective: '700px',
-                cursor: 'pointer',
-              }
-            : null,
-        ]}
-      >
-        {/* Real 360° Interactive WebGL .glb Mascot (auto-activates when /models/mascot.glb is present!) */}
-        {Platform.OS === 'web' && (
-          <TutorMascotGLB
-            state={state}
-            width={176}
-            height={190}
-            onReady={() => setGlbReady(true)}
-            onMissing={() => setGlbReady(false)}
+      <View style={styles.stage3D}>
+        {Platform.OS === 'web' ? (
+          <TutorMascot3D
+            state={state === 'listening' ? 'thinking' : state}
+            subjectId={subjectId}
+            size={154}
           />
-        )}
-
-        {!glbReady && (
+        ) : (
           <Animated.View
             style={[
-              { alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+              { alignItems: 'center', justifyContent: 'center' },
               {
                 transform: [
                   { translateY: floatAnim },
-                  { scale: state === 'talking' ? talkScale : state === 'celebrating' ? 1.07 : 1 },
+                  { scale: isWaveActive ? talkScale : state === 'celebrating' ? 1.07 : 1 },
                   { rotate: state === 'talking' ? talkTilt : '0deg' },
                 ],
               },
-              Platform.OS === 'web'
-                ? {
-                    transform: `perspective(700px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-                    transition: 'transform 0.16s ease-out',
-                  }
-                : null,
             ]}
           >
-            <Image
-              source={MASCOT_PIXAR_3D}
-              style={styles.pixarImg}
-              resizeMode="contain"
-            />
+            <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
           </Animated.View>
         )}
 
@@ -245,6 +208,11 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
         {state === 'thinking' && (
           <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#FEF3C7', borderColor: '#F59E0B', top: 4, right: 6 }]}>
             <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>•••</Text>
+          </Animated.View>
+        )}
+        {state === 'listening' && (
+          <Animated.View style={[styles.bubble, { opacity: pulseAnim, backgroundColor: '#ECFEFF', borderColor: '#06B6D4', top: 4, right: 6 }]}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0E7490' }}>🎙️</Text>
           </Animated.View>
         )}
         {state === 'celebrating' && (
@@ -258,7 +226,7 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
       <View style={styles.waveRow}>
         {WAVE_BARS.map((h, i) => {
           const isLeft = i < 12;
-          const barColor = isLeft ? '#8B5CF6' : '#22D3EE';
+          const barColor = state === 'listening' ? '#06B6D4' : isLeft ? '#8B5CF6' : '#22D3EE';
           return (
             <Animated.View
               key={i}
@@ -266,14 +234,13 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
                 styles.waveBar,
                 {
                   backgroundColor: barColor,
-                  opacity: state === 'talking' ? 0.95 : 0.45,
-                  height:
-                    state === 'talking'
-                      ? talkAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [Math.max(4, Math.round(h * 0.2)), Math.max(8, Math.round(h * 0.42))],
-                        })
-                      : Math.max(4, Math.round(h * 0.24)),
+                  opacity: isWaveActive ? 0.95 : 0.38,
+                  height: isWaveActive
+                    ? talkAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [Math.max(4, Math.round(h * 0.2)), Math.max(8, Math.round(h * 0.42))],
+                      })
+                    : Math.max(4, Math.round(h * 0.22)),
                 },
               ]}
             />
