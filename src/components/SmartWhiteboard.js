@@ -277,6 +277,47 @@ function WebDrawingOverlay({ active, penColor, strokes, setStrokes }) {
   });
 }
 
+// Live Typewriter Writer for the currently active whiteboard step (Knowunity-style live writing!)
+function LiveWritingText({ text, active, baseStyle, renderFull }) {
+  const full = formatFormulaText(String(text || ''));
+  const [charCount, setCharCount] = useState(full.length);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    let idx = 0;
+    const stepSize = Math.max(1, Math.ceil(full.length / 42));
+    const timer = setInterval(() => {
+      idx += stepSize;
+      if (idx >= full.length) {
+        setCharCount(full.length);
+        clearInterval(timer);
+      } else {
+        setCharCount(idx);
+      }
+    }, 38);
+    return () => clearInterval(timer);
+  }, [active, full]);
+
+  if (!active || charCount >= full.length) {
+    return renderFull ? renderFull(text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
+  }
+
+  return (
+    <Text style={baseStyle}>
+      {full.slice(0, charCount)}
+      <Text style={{ color: '#FDE68A', fontWeight: '900' }}> ✎</Text>
+    </Text>
+  );
+}
+
+const SKETCH_STEP_META = [
+  { tag: '1 • الفكرة والتأسيس', color: '#67E8F9', bg: 'rgba(103, 232, 249, 0.14)' },
+  { tag: '2 • القاعدة والقانون', color: '#FDE68A', bg: 'rgba(253, 230, 138, 0.14)' },
+  { tag: '3 • الشرح والتطبيق', color: '#C4B5FD', bg: 'rgba(196, 181, 253, 0.16)' },
+  { tag: '4 • مثال وحل عملي', color: '#6EE7B7', bg: 'rgba(110, 231, 183, 0.14)' },
+  { tag: '5 • الخلاصة الذهبية', color: '#F9A8D4', bg: 'rgba(249, 168, 212, 0.14)' },
+];
+
 export default function SmartWhiteboard({
   theme,
   subjectId,
@@ -287,6 +328,7 @@ export default function SmartWhiteboard({
   activeBeatKind = 'idle', // 'idle' | 'welcome' | 'diagram' | 'step' | 'trap'
   activeStepIndex = -1,
   welcomeBannerText = '',
+  liveSpokenText = '',
   glossary = [],
   activeTerm = null,
   onSelectTerm,
@@ -447,34 +489,58 @@ export default function SmartWhiteboard({
           </View>
         ) : null}
 
-        {/* Voice-Synced Step-by-Step Points (100% synced to real spoken audio beat!) */}
+        {/* Knowunity-Style Connected Visual Sketch Flow (Each step writes live while teacher explains!) */}
         <View style={styles.pointsList}>
           {visiblePts.map((pt, idx) => {
             const isActive = activeBeatKind === 'step' ? idx === activeStepIndex : false;
+            const meta = SKETCH_STEP_META[idx % SKETCH_STEP_META.length];
             return (
-              <TouchableOpacity
-                key={idx}
-                activeOpacity={0.8}
-                onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
-                style={[
-                  styles.pointRow,
-                  isActive && styles.pointRowActive,
-                ]}
-              >
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  {isActive && (
-                    <Text style={styles.liveStepBadge}>✏️ يُشرح الآن على السبورة</Text>
-                  )}
-                  {renderInteractiveLine ? (
-                    renderInteractiveLine(pt, styles.pointTxt)
-                  ) : (
-                    <Text style={styles.pointTxt}>{formatFormulaText(pt)}</Text>
-                  )}
-                </View>
-                <View style={[styles.stepDot, isActive && styles.stepDotActive]}>
-                  <Text style={styles.stepDotTxt}>{isExample ? idx + 1 : '•'}</Text>
-                </View>
-              </TouchableOpacity>
+              <React.Fragment key={idx}>
+                {idx > 0 && (
+                  <View style={styles.sketchArrowWrap}>
+                    <Text style={[styles.sketchArrowTxt, isActive && { color: '#FDE68A' }]}>↓</Text>
+                  </View>
+                )}
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
+                  style={[
+                    styles.pointRow,
+                    styles.sketchCard,
+                    { borderColor: isActive ? '#FDE68A' : 'rgba(167, 139, 250, 0.22)' },
+                    isActive && styles.pointRowActive,
+                  ]}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                    <View style={styles.sketchCardHead}>
+                      {isActive && (
+                        <Text style={styles.liveStepBadge}>✏️ يكتب ويشرح الآن</Text>
+                      )}
+                      <View style={[styles.sketchTagPill, { backgroundColor: meta.bg, borderColor: meta.color }]}>
+                        <Text style={[styles.sketchTagTxt, { color: meta.color }]}>{meta.tag}</Text>
+                      </View>
+                    </View>
+
+                    <LiveWritingText
+                      text={pt}
+                      active={isActive && isTalking}
+                      baseStyle={styles.pointTxt}
+                      renderFull={renderInteractiveLine}
+                    />
+
+                    {/* Detailed Spoken Explanation Callout synced right under the active written step */}
+                    {isActive && liveSpokenText ? (
+                      <View style={styles.liveExplainBox}>
+                        <Text style={styles.liveExplainLbl}>🎙️ شرح سَند AI التفصيلي:</Text>
+                        <Text style={styles.liveExplainTxt}>{formatFormulaText(liveSpokenText)}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={[styles.stepDot, isActive && styles.stepDotActive]}>
+                    <Text style={styles.stepDotTxt}>{isExample ? idx + 1 : idx + 1}</Text>
+                  </View>
+                </TouchableOpacity>
+              </React.Fragment>
             );
           })}
         </View>
@@ -671,7 +737,41 @@ const styles = StyleSheet.create({
   formulaWrap: { width: '100%', alignItems: 'center', paddingVertical: 4, borderRadius: 12 },
   formulaWrapActive: { backgroundColor: 'rgba(253, 230, 138, 0.1)' },
   formulaTxt: { fontSize: 28, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
-  liveStepBadge: { fontSize: 12, fontWeight: '800', color: '#FDE68A', textAlign: 'right', marginBottom: 3 },
+  liveStepBadge: { fontSize: 12, fontWeight: '800', color: '#FDE68A', textAlign: 'right' },
+  sketchArrowWrap: { alignItems: 'center', marginVertical: -3 },
+  sketchArrowTxt: { fontSize: 15, fontWeight: '900', color: 'rgba(167, 139, 250, 0.55)' },
+  sketchCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+  },
+  sketchCardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  sketchTagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginLeft: 'auto',
+  },
+  sketchTagTxt: { fontSize: 12, fontWeight: '800' },
+  liveExplainBox: {
+    marginTop: 6,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(124, 58, 237, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+    gap: 4,
+  },
+  liveExplainLbl: { fontSize: 12, fontWeight: '800', color: '#C4B5FD', textAlign: 'right' },
+  liveExplainTxt: { fontSize: 13.5, fontWeight: '600', color: '#F5F3FF', textAlign: 'right', lineHeight: 22 },
   pointsList: { width: '100%', gap: 8 },
   pointRow: {
     flexDirection: 'row',

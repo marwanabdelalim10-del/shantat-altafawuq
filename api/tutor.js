@@ -449,6 +449,10 @@ function sanitizeSegments(raw) {
         .map((p) => String(p || '').trim())
         .filter(Boolean)
         .slice(0, 6);
+      const beatExplanations = (Array.isArray(seg?.beatExplanations) ? seg.beatExplanations : [])
+        .map((b) => cleanSpeechText(b || ''))
+        .filter(Boolean)
+        .slice(0, 6);
       const speechText = cleanSpeechText(seg?.speechText || '');
       const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 200) : '';
       const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 200) : '';
@@ -461,6 +465,9 @@ function sanitizeSegments(raw) {
         .slice(0, 3);
       if (!speechText || boardPoints.length === 0) return null;
       const out = { title, blockType, difficultyTier, boardTitle, boardPoints, speechText };
+      if (beatExplanations.length > 0) {
+        out.beatExplanations = beatExplanations;
+      }
       if (trapWrong && trapRight) {
         out.trapWrong = trapWrong;
         out.trapRight = trapRight;
@@ -548,7 +555,7 @@ async function generateMasterLessonWithGemini({
     factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
     '',
     'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
-    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 5)","trapRight":"(للفقرة 5)"}]}',
+    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"beatExplanations":["شرح تفصيلي مصري للنقطة 1 أثناء كتابتها","شرح تفصيلي مصري للنقطة 2 أثناء كتابتها"],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 5)","trapRight":"(للفقرة 5)"}]}',
     '',
     'خطة الحصة التربوية الإلزامية (5 فقرات تغطي المستويات الثلاثة: أساسي -> متوسط -> مستويات عليا):',
     '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): الخطّاف وخريطة الدرس — ابدأ بسؤال حياتي مشوّق يزيل رهبة الدرس ويطمئن الطالب نفسيًا، ثم خريطة من 3 أفكار تلخص الدرس كله.',
@@ -559,7 +566,8 @@ async function generateMasterLessonWithGemini({
     '',
     'معايير الجودة اللغوية والنفسية والعلمية الصارمة:',
     '- اشرح كأن الطالب يسمع الدرس لأول مرة في حياته: اذكر التعريف العلمي الدقيق، القانون والرموز والوحدات، وحل مثالًا حقيقيًا بالأرقام أو جملة إعراب كاملة خطوة بخطوة. تحقق من صحة كل رقم وحساب ووحدة قياس 100% طبقًا لكتاب الوزارة المصري. ممنوع تمامًا الجمل الإنشائية العامة أو التلخيص المخل أو الأخطاء الحسابية!',
-    '- boardPoints: من 4 إلى 5 نقاط علمية دسمة ومرتبة ومكتوبة بوضوح بحيث تُقرأ كل نقطة صوتيًا بالتزامن المباشر مع تظليلها على السبورة (تعريف + قانون + وحدات + خطوات مسألة بالأرقام الصحيحة).',
+    '- boardPoints: من 4 إلى 5 نقاط علمية دسمة ومرتبة على هيئة تخطيط بصري (تعريف + قانون + وحدات + خطوات مسألة بالأرقام الصحيحة).',
+    '- beatExplanations: مصفوفة بنفس عدد عناصر boardPoints بالضبط؛ كل عنصر يشرح بالتفصيل بالعامية المصرية الهادئة (35 إلى 55 كلمة) ما يُكتب في النقطة المقابلة له على السبورة، ويفسّر للطالب «ليه» و«إزاي» حتى يفهم الدرس بعمق 100%.',
     '- speechText: شرح صوتي تفصيلي وواضح بالعامية المصرية المهذبة (95 إلى 135 كلمة لكل فقرة) بدون أي رموز مثل * أو # أو _ لتكون القراءة الصوتية سلسة 100%.',
     '- لهجة دافئة تخفض قلق الامتحان وتبني ثقة الطالب دون أي إحباط أو تقليل.',
     '- ممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',

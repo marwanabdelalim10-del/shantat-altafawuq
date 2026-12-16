@@ -89,6 +89,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [activeBeatKind, setActiveBeatKind] = useState('idle');
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [welcomeBannerText, setWelcomeBannerText] = useState('');
+  const [liveSpokenText, setLiveSpokenText] = useState('');
   const [isLessonPlaying, setIsLessonPlaying] = useState(false);
   const [pausedBeatIdx, setPausedBeatIdx] = useState(0);
   const beatSessionRef = useRef(0);
@@ -498,25 +499,49 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     if (isFirstSeg) {
       beats.push({
         kind: 'welcome',
-        text: `أهلاً بك يا ${studentFirst}! عامل إيه النهاردة؟ يا رب تكون بخير وجاهز للمذاكرة براحة وتركيز. النهاردة هنتكلم مع بعض عن درس «${lessonTitle}» في مادة ${subjObj.name}، وهنفهمه خطوة بخطوة على السبورة عشان تضمن درجاته. يلا نبدأ!`,
+        text: `أهلاً بك يا ${studentFirst}! عامل إيه النهاردة؟ يا رب تكون بخير وجاهز للمذاكرة براحة وتركيز. النهاردة هنتكلم مع بعض عن درس «${lessonTitle}» في مادة ${subjObj.name}، وهنخطّطه ونفهمه خطوة بخطوة على السبورة عشان تضمن كل درجاته في الامتحان. يلا نبدأ!`,
       });
     }
+
+    const pts = Array.isArray(seg.boardPoints) ? seg.boardPoints : [];
+    const customExpl = Array.isArray(seg.beatExplanations) ? seg.beatExplanations : [];
+    // Split full speechText into sentences and distribute across steps so EVERY written step gets a detailed teacher explanation!
+    const rawSpeech = String(seg.speechText || '').trim();
+    const sentences = rawSpeech
+      ? rawSpeech.split(/(?<=[.؟!،\n])\s+/).map((s) => s.trim()).filter((s) => s.length > 6)
+      : [];
+
+    const introSentence = sentences[0] || `بص معايا دلوقتي على التخطيط والرسمة قدامك في «${seg.boardTitle || seg.title}».`;
     beats.push({
       kind: 'diagram',
-      text: `بص معايا دلوقتي على السبورة في «${seg.boardTitle || seg.title}». ركّز في الرسمة والقانون قدامك.`,
+      text: `${introSentence} ركّز كويس في التخطيط والقانون اللي قدامك على السبورة عشان هنبني عليه كل الخطوات الجاية.`,
     });
-    const pts = Array.isArray(seg.boardPoints) ? seg.boardPoints : [];
+
+    const remainingSentences = sentences.slice(1);
+    const perStep = pts.length > 0 ? Math.max(1, Math.ceil(remainingSentences.length / pts.length)) : 1;
+
     pts.forEach((pt, idx) => {
+      const written = String(pt || '').trim();
+      let detailed = '';
+      if (customExpl[idx] && String(customExpl[idx]).trim().length > 12) {
+        detailed = String(customExpl[idx]).trim();
+      } else {
+        const chunk = remainingSentences.slice(idx * perStep, (idx + 1) * perStep).join(' ').trim();
+        detailed = chunk
+          ? `خلينا نكتب ونفهم الخطوة رقم ${idx + 1}: ${written}. ${chunk}`
+          : `خلينا نكتب ونفهم الخطوة رقم ${idx + 1} على السبورة: ${written}. ركّز فيها كويس لأنها أساسية في حل مسائل الامتحان.`;
+      }
       beats.push({
         kind: 'step',
         stepIndex: idx,
-        text: String(pt || '').trim(),
+        text: detailed,
       });
     });
+
     if (seg.trapWrong && seg.trapRight) {
       beats.push({
         kind: 'trap',
-        text: `وخلي بالك جدًا من فخ الامتحان ده: ${seg.trapWrong}. لكن الإجابة الصح هي: ${seg.trapRight}.`,
+        text: `وقبل ما ننقل، خلي بالك جدًا من فخ الامتحان المشهور ده: ناس كتير بتغلط وتقول ${seg.trapWrong}. لكن الإجابة العلمية الصح 100% هي: ${seg.trapRight}.`,
       });
     }
     return beats;
@@ -529,6 +554,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setMascotState('idle');
       setActiveBeatKind('idle');
       setActiveStepIndex(-1);
+      setLiveSpokenText('');
       setPausedBeatIdx(0);
       return;
     }
@@ -537,6 +563,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setActiveBeat(idx);
     setActiveBeatKind(beat.kind);
     setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
+    setLiveSpokenText(beat.text || '');
     if (beat.kind === 'welcome') {
       setWelcomeBannerText(beat.text);
       setMascotState('waving');
@@ -947,6 +974,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     activeBeatKind={activeBeatKind}
                     activeStepIndex={activeStepIndex}
                     welcomeBannerText={welcomeBannerText}
+                    liveSpokenText={liveSpokenText}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
                     onSelectTerm={setActiveTerm}
