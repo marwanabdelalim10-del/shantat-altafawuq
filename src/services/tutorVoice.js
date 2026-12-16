@@ -252,10 +252,10 @@ export async function speakTutorText(
     return;
   }
 
-  // 1. Strict Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency!)
+  // 1. Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency, fast 2.8s live cap so lesson NEVER freezes!)
   if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
     try {
-      const entry = await prefetchTutorAudio(cleanText, { voice, rate, timeoutMs: 11000 });
+      const entry = await prefetchTutorAudio(cleanText, { voice, rate, timeoutMs: 2800 });
       if (mySession !== activeSessionId) return;
       if (entry && entry.audioBase64) {
         const audio = sharedAudioEl || new window.Audio();
@@ -384,7 +384,25 @@ export async function speakTutorText(
           }
         };
         utter.onend = done;
-        utter.onerror = done;
+        utter.onerror = () => {
+          // If speechSynthesis errors immediately (e.g. not-allowed / no local voice), DO NOT skip the beat!
+          // Seamlessly continue with timed visual progression so the whiteboard ALWAYS runs!
+          if (mySession !== activeSessionId || finished) return;
+          if (!started || Date.now() - startTs < 500) {
+            fireStartOnce();
+            if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
+            activeFallbackTimer = setTimeout(done, Math.min(9000, Math.max(3200, estMs)));
+          } else {
+            done();
+          }
+        };
+
+        // Safety start: if browser doesn't emit onstart within 220ms, activate visuals smoothly anyway
+        setTimeout(() => {
+          if (!started && !finished && mySession === activeSessionId) {
+            fireStartOnce();
+          }
+        }, 220);
 
         activeFallbackTimer = setTimeout(done, estMs + 3500);
         synth.speak(utter);

@@ -176,7 +176,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     if (!visible || !bankReady) return undefined;
     let active = true;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const abortTimer = controller ? setTimeout(() => controller.abort(), 22000) : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 12000) : null;
 
     const fallbackSegs = [
       {
