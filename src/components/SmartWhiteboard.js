@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
 import { formatFormulaText } from '../utils/formulaText';
@@ -180,6 +180,103 @@ function WebSvgDiagram({ kind, activeBeat = 0, formulaText = '' }) {
   );
 }
 
+// Transparent HTML5 Freehand Drawing Overlay for Web (Student Chalk/Pen Mode)
+function WebDrawingOverlay({ active, penColor, strokes, setStrokes }) {
+  const canvasRef = useRef(null);
+  const drawingRef = useRef(false);
+  const currentStrokeRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(100, Math.round(rect.width));
+    const h = Math.max(100, Math.round(rect.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (const s of strokes) {
+      if (!s.points || s.points.length < 2) continue;
+      ctx.strokeStyle = s.color || '#FDE68A';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(s.points[0].x, s.points[0].y);
+      for (let i = 1; i < s.points.length; i++) {
+        ctx.lineTo(s.points[i].x, s.points[i].y);
+      }
+      ctx.stroke();
+    }
+  }, [strokes, active]);
+
+  if (Platform.OS !== 'web') return null;
+
+  const getPos = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  const handleStart = (e) => {
+    if (!active) return;
+    e.preventDefault();
+    drawingRef.current = true;
+    const pt = getPos(e);
+    currentStrokeRef.current = { color: penColor, points: [pt, { x: pt.x + 0.5, y: pt.y + 0.5 }] };
+    setStrokes((prev) => [...prev, currentStrokeRef.current]);
+  };
+
+  const handleMove = (e) => {
+    if (!active || !drawingRef.current || !currentStrokeRef.current) return;
+    e.preventDefault();
+    const pt = getPos(e);
+    currentStrokeRef.current = {
+      ...currentStrokeRef.current,
+      points: [...currentStrokeRef.current.points, pt],
+    };
+    const updated = currentStrokeRef.current;
+    setStrokes((prev) => [...prev.slice(0, -1), updated]);
+  };
+
+  const handleEnd = () => {
+    drawingRef.current = false;
+    currentStrokeRef.current = null;
+  };
+
+  return React.createElement('canvas', {
+    ref: canvasRef,
+    onMouseDown: handleStart,
+    onMouseMove: handleMove,
+    onMouseUp: handleEnd,
+    onMouseLeave: handleEnd,
+    onTouchStart: handleStart,
+    onTouchMove: handleMove,
+    onTouchEnd: handleEnd,
+    style: {
+      position: 'absolute',
+      inset: 0,
+      width: '100%',
+      height: '100%',
+      zIndex: 12,
+      pointerEvents: active ? 'auto' : 'none',
+      cursor: active ? 'crosshair' : 'default',
+      touchAction: active ? 'none' : 'auto',
+      borderRadius: 20,
+    },
+  });
+}
+
 export default function SmartWhiteboard({
   theme,
   subjectId,
@@ -187,6 +284,9 @@ export default function SmartWhiteboard({
   revealedCount = 1,
   activeBeat = 0,
   isTalking = false,
+  activeBeatKind = 'idle', // 'idle' | 'welcome' | 'diagram' | 'step' | 'trap'
+  activeStepIndex = -1,
+  welcomeBannerText = '',
   glossary = [],
   activeTerm = null,
   onSelectTerm,
@@ -194,11 +294,25 @@ export default function SmartWhiteboard({
   onSpeakLine,
   renderInteractiveLine,
 }) {
+  const [penMode, setPenMode] = useState(false);
+  const [penColor, setPenColor] = useState('#FDE68A');
+  const [strokesBySeg, setStrokesBySeg] = useState({});
+
   useEffect(() => {
     ensureSvgDrawStyles();
   }, []);
 
   if (!segment) return null;
+
+  const segKey = segment.title || 'default';
+  const strokes = strokesBySeg[segKey] || [];
+  const setStrokes = (updater) => {
+    setStrokesBySeg((prev) => {
+      const curr = prev[segKey] || [];
+      const next = typeof updater === 'function' ? updater(curr) : updater;
+      return { ...prev, [segKey]: next };
+    });
+  };
 
   const pts = Array.isArray(segment.boardPoints) ? segment.boardPoints : [];
   const visiblePts = pts.slice(0, Math.max(1, revealedCount));
@@ -219,16 +333,88 @@ export default function SmartWhiteboard({
   return (
     <View style={styles.container}>
       {/* PURE COSMIC GRAPH-PAPER LIVE WHITEBOARD */}
-      <View style={styles.board}>
-        {/* Centered Frosted Title Pill */}
-        <View style={styles.titlePill}>
-          <Text style={styles.titlePillTxt} numberOfLines={2}>
-            {formatFormulaText(segment.boardTitle || segment.title)}
-          </Text>
+      <View style={[styles.board, { position: 'relative', overflow: 'hidden' }]}>
+        {/* Student Interactive Drawing Overlay (Active only when Pen Mode is ON) */}
+        <WebDrawingOverlay
+          active={penMode}
+          penColor={penColor}
+          strokes={strokes}
+          setStrokes={setStrokes}
+        />
+
+        {/* Top Row: Pen Mode Toolbar (Left) + Centered Frosted Title Pill */}
+        <View style={styles.boardTopBar}>
+          {Platform.OS === 'web' && (
+            <View style={styles.penBar}>
+              <TouchableOpacity
+                style={[styles.penBtn, penMode && styles.penBtnActive]}
+                onPress={() => setPenMode((v) => !v)}
+                accessibilityLabel="وضع القلم والرسم على السبورة"
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: penMode ? '#1E1B4B' : '#E2E8F0' }}>
+                  {penMode ? '✓ إنهاء الرسم' : '✏️ قلم السبورة'}
+                </Text>
+              </TouchableOpacity>
+              {penMode && (
+                <>
+                  {['#FFFFFF', '#FDE68A', '#67E8F9'].map((c) => (
+                    <TouchableOpacity
+                      key={c}
+                      onPress={() => setPenColor(c)}
+                      style={[
+                        styles.colorDot,
+                        { backgroundColor: c },
+                        penColor === c && { borderWidth: 2, borderColor: '#A78BFA', transform: [{ scale: 1.15 }] },
+                      ]}
+                    />
+                  ))}
+                  {strokes.length > 0 && (
+                    <>
+                      <TouchableOpacity
+                        style={styles.penMiniBtn}
+                        onPress={() => setStrokes((prev) => prev.slice(0, -1))}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#E2E8F0' }}>تراجع</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.penMiniBtn}
+                        onPress={() => setStrokes([])}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#FDA4AF' }}>مسح</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </>
+              )}
+            </View>
+          )}
+
+          <View style={styles.titlePill}>
+            <Text style={styles.titlePillTxt} numberOfLines={2}>
+              {formatFormulaText(segment.boardTitle || segment.title)}
+            </Text>
+          </View>
         </View>
 
+        {/* Warm Welcome & Lesson Introduction Banner (Shown when Tutor greets student at Beat 0) */}
+        {activeBeatKind === 'welcome' && welcomeBannerText ? (
+          <View style={styles.welcomeBanner}>
+            <Text style={styles.welcomeBannerTxt}>{welcomeBannerText}</Text>
+          </View>
+        ) : null}
+
         {/* Live Animated Vector SVG Diagram (Knowunity-Style Synced Visual!) */}
-        <View style={styles.diagramBox}>
+        <View
+          style={[
+            styles.diagramBox,
+            activeBeatKind === 'diagram' && styles.diagramBoxActive,
+          ]}
+        >
+          {activeBeatKind === 'diagram' && (
+            <View style={styles.livePenPill}>
+              <Text style={styles.livePenTxt}>✏️ سَند AI يرسم ويشرح القانون الآن</Text>
+            </View>
+          )}
           <WebSvgDiagram
             key={`${segment.title}_${diagramKind}`}
             kind={diagramKind}
@@ -239,7 +425,7 @@ export default function SmartWhiteboard({
 
         {/* Centerpiece Formula (if present) */}
         {formulaDisplay ? (
-          <View style={styles.formulaWrap}>
+          <View style={[styles.formulaWrap, activeBeatKind === 'diagram' && styles.formulaWrapActive]}>
             <Text
               style={[
                 styles.formulaTxt,
@@ -247,7 +433,10 @@ export default function SmartWhiteboard({
                   ? {
                       fontFamily: "'STIX Two Text', Georgia, serif",
                       fontStyle: 'italic',
-                      textShadow: '0 0 22px rgba(103, 232, 249, 0.35)',
+                      textShadow:
+                        activeBeatKind === 'diagram'
+                          ? '0 0 28px rgba(253, 230, 138, 0.7)'
+                          : '0 0 22px rgba(103, 232, 249, 0.35)',
                     }
                   : null,
               ]}
@@ -258,21 +447,24 @@ export default function SmartWhiteboard({
           </View>
         ) : null}
 
-        {/* Voice-Synced Step-by-Step Points (Tap any step to hear it!) */}
+        {/* Voice-Synced Step-by-Step Points (100% synced to real spoken audio beat!) */}
         <View style={styles.pointsList}>
           {visiblePts.map((pt, idx) => {
-            const isActive = isTalking ? idx === (activeBeat % visiblePts.length) : idx === visiblePts.length - 1;
+            const isActive = activeBeatKind === 'step' ? idx === activeStepIndex : false;
             return (
               <TouchableOpacity
                 key={idx}
                 activeOpacity={0.8}
-                onPress={() => onSpeakLine && onSpeakLine(pt)}
+                onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
                 style={[
                   styles.pointRow,
                   isActive && styles.pointRowActive,
                 ]}
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
+                  {isActive && (
+                    <Text style={styles.liveStepBadge}>✏️ يُشرح الآن على السبورة</Text>
+                  )}
                   {renderInteractiveLine ? (
                     renderInteractiveLine(pt, styles.pointTxt)
                   ) : (
@@ -337,7 +529,16 @@ export default function SmartWhiteboard({
 
       {/* SLIM FROSTED EXAM-TRAP BAR */}
       {segment.trapWrong && segment.trapRight ? (
-        <View style={[styles.trapBar, { backgroundColor: theme?.cardSoft, borderColor: theme?.border }]}>
+        <View
+          style={[
+            styles.trapBar,
+            {
+              backgroundColor: activeBeatKind === 'trap' ? 'rgba(245, 158, 11, 0.16)' : theme?.cardSoft,
+              borderColor: activeBeatKind === 'trap' ? '#F59E0B' : theme?.border,
+              borderWidth: activeBeatKind === 'trap' ? 1.5 : 1,
+            },
+          ]}
+        >
           <Text style={[styles.trapTxt, { color: theme?.text }]}>
             <Text style={{ color: '#F59E0B', fontWeight: '800' }}>فخ الامتحان: </Text>
             {formatFormulaText(segment.trapWrong)} —{' '}
@@ -390,9 +591,87 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(167, 139, 250, 0.36)',
   },
   titlePillTxt: { fontSize: 14.5, fontWeight: '800', color: '#F5F3FF', textAlign: 'center' },
-  diagramBox: { width: '100%', paddingVertical: 4 },
-  formulaWrap: { width: '100%', alignItems: 'center', paddingVertical: 4 },
+  boardTopBar: {
+    width: '100%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    zIndex: 20,
+  },
+  penBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+    zIndex: 25,
+  },
+  penBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(196,181,253,0.35)',
+  },
+  penBtnActive: {
+    backgroundColor: '#FDE68A',
+    borderColor: '#F59E0B',
+  },
+  penMiniBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15,23,42,0.75)',
+    borderWidth: 1,
+    borderColor: 'rgba(196,181,253,0.3)',
+  },
+  colorDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  welcomeBanner: {
+    width: '100%',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(124, 58, 237, 0.24)',
+    borderWidth: 1,
+    borderColor: '#A78BFA',
+  },
+  welcomeBannerTxt: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#F5F3FF',
+    textAlign: 'right',
+    lineHeight: 22,
+  },
+  diagramBox: { width: '100%', paddingVertical: 4, borderRadius: 14 },
+  diagramBoxActive: {
+    backgroundColor: 'rgba(103, 232, 249, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(103, 232, 249, 0.45)',
+    padding: 8,
+  },
+  livePenPill: {
+    alignSelf: 'flex-end',
+    backgroundColor: 'rgba(253, 230, 138, 0.16)',
+    borderColor: 'rgba(253, 230, 138, 0.5)',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+  livePenTxt: { fontSize: 12, fontWeight: '800', color: '#FDE68A' },
+  formulaWrap: { width: '100%', alignItems: 'center', paddingVertical: 4, borderRadius: 12 },
+  formulaWrapActive: { backgroundColor: 'rgba(253, 230, 138, 0.1)' },
   formulaTxt: { fontSize: 28, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
+  liveStepBadge: { fontSize: 12, fontWeight: '800', color: '#FDE68A', textAlign: 'right', marginBottom: 3 },
   pointsList: { width: '100%', gap: 8 },
   pointRow: {
     flexDirection: 'row',

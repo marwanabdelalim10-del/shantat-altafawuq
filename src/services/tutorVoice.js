@@ -63,10 +63,40 @@ function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   return arVoices[0];
 }
 
+// Normalize scientific formulas & symbols into natural spoken Egyptian Arabic
+export function normalizeArabicMathSpeech(raw = '') {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s
+    .replace(/ρe|ρ_e|pe/g, ' رو إي ')
+    .replace(/ρ/g, ' رو ')
+    .replace(/Ω\s*[·.]\s*m/g, ' أوم متر ')
+    .replace(/Ω/g, ' أوم ')
+    .replace(/π/g, ' باي ')
+    .replace(/Δ/g, ' دلتا ')
+    .replace(/Σ|∑/g, ' سيجما ')
+    .replace(/λ/g, ' لامدا ')
+    .replace(/μ/g, ' ميو ')
+    .replace(/θ/g, ' سيتا ')
+    .replace(/→|←|⇒/g, ' يؤدي إلى ')
+    .replace(/≤/g, ' أصغر من أو يساوي ')
+    .replace(/≥/g, ' أكبر من أو يساوي ')
+    .replace(/≠/g, ' لا يساوي ')
+    .replace(/×/g, ' في ')
+    .replace(/÷/g, ' على ')
+    .replace(/=/g, ' يساوي ')
+    .replace(/²/g, ' تربيع ')
+    .replace(/³/g, ' تكعيب ')
+    .replace(/\s*\/\s*/g, ' على ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return s;
+}
+
 export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart, onEnd, onProvider } = {}) {
   stopTutorSpeech();
   const mySession = activeSessionId;
-  const cleanText = String(text || '').trim();
+  const cleanText = normalizeArabicMathSpeech(text);
   if (!cleanText) {
     if (onEnd) onEnd();
     return;

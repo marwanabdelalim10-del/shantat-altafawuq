@@ -86,6 +86,12 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
   const [practiceIdx, setPracticeIdx] = useState(0);
   const [practiceSelected, setPracticeSelected] = useState(null);
+  const [activeBeatKind, setActiveBeatKind] = useState('idle');
+  const [activeStepIndex, setActiveStepIndex] = useState(-1);
+  const [welcomeBannerText, setWelcomeBannerText] = useState('');
+  const [isLessonPlaying, setIsLessonPlaying] = useState(false);
+  const [pausedBeatIdx, setPausedBeatIdx] = useState(0);
+  const beatSessionRef = useRef(0);
 
   useEffect(() => {
     if (!visible) {
@@ -250,36 +256,26 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const currentSegment = segments[segIdx] || null;
   const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
 
-  // Step-by-step chalkboard line reveal synchronized gently with teacher speech once started
-  useEffect(() => {
-    if (!visible || stepTab !== 'explain' || !lessonStarted || totalBoardPoints <= 1) return undefined;
-    const id = setInterval(() => {
-      setRevealedCount((c) => {
-        if (c >= totalBoardPoints) {
-          clearInterval(id);
-          return c;
-        }
-        return c + 1;
-      });
-    }, 2200);
-    return () => clearInterval(id);
-  }, [visible, stepTab, lessonStarted, segIdx, totalBoardPoints]);
-
-  const handleStartLesson = () => {
-    setLessonStarted(true);
-    setRevealedCount(1);
-    if (currentSegment?.speechText && voiceEnabled) {
-      playVoice(currentSegment.speechText);
-    }
-  };
-
+  // Step reveal is now 100% synchronized with real spoken beats in playBeatAt()
   const handleSelectSegment = (idx) => {
+    stopSyncedLesson();
     setSegIdx(idx);
     setRevealedCount(1);
-    setLessonStarted(true);
+    setPausedBeatIdx(0);
+    setActiveBeatKind('idle');
+    setActiveStepIndex(-1);
     setActiveTerm(null);
     const seg = segments[idx];
-    if (seg?.speechText) playVoice(seg.speechText);
+    if (seg) {
+      const beats = buildSegmentBeats(seg, false);
+      if (beats.length > 0) {
+        beatSessionRef.current += 1;
+        const myId = beatSessionRef.current;
+        setLessonStarted(true);
+        setIsLessonPlaying(true);
+        playBeatAt(beats, 0, myId);
+      }
+    }
   };
 
   const renderInteractiveLine = (rawText, baseStyle) => {
@@ -487,14 +483,110 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setSpeechRate((r) => (r === 1 ? 1.25 : r === 1.25 ? 1.5 : 1));
   };
 
-  // Voice-synced whiteboard beat highlighter while talking
-  useEffect(() => {
-    if (mascotState !== 'talking') return undefined;
-    const iv = setInterval(() => {
-      setActiveBeat((b) => b + 1);
-    }, 3200);
-    return () => clearInterval(iv);
-  }, [mascotState]);
+  const stopSyncedLesson = () => {
+    beatSessionRef.current += 1;
+    stopTutorSpeech();
+    setIsLessonPlaying(false);
+    setMascotState('idle');
+  };
+
+  const buildSegmentBeats = (seg, isFirstSeg) => {
+    if (!seg) return [];
+    const beats = [];
+    const studentFirst = (user?.name || '').trim().split(' ')[0] || 'صديقي';
+    if (isFirstSeg) {
+      beats.push({
+        kind: 'welcome',
+        text: `أهلاً بك يا ${studentFirst}! عامل إيه النهاردة؟ يا رب تكون بخير وجاهز للمذاكرة براحة وتركيز. النهاردة هنتكلم مع بعض عن درس «${lessonTitle}» في مادة ${subjObj.name}، وهنفهمه خطوة بخطوة على السبورة عشان تضمن درجاته. يلا نبدأ!`,
+      });
+    }
+    beats.push({
+      kind: 'diagram',
+      text: `بص معايا دلوقتي على السبورة في «${seg.boardTitle || seg.title}». ركّز في الرسمة والقانون قدامك.`,
+    });
+    const pts = Array.isArray(seg.boardPoints) ? seg.boardPoints : [];
+    pts.forEach((pt, idx) => {
+      beats.push({
+        kind: 'step',
+        stepIndex: idx,
+        text: String(pt || '').trim(),
+      });
+    });
+    if (seg.trapWrong && seg.trapRight) {
+      beats.push({
+        kind: 'trap',
+        text: `وخلي بالك جدًا من فخ الامتحان ده: ${seg.trapWrong}. لكن الإجابة الصح هي: ${seg.trapRight}.`,
+      });
+    }
+    return beats;
+  };
+
+  const playBeatAt = (beats, idx, sessionId) => {
+    if (sessionId !== beatSessionRef.current) return;
+    if (idx >= beats.length) {
+      setIsLessonPlaying(false);
+      setMascotState('idle');
+      setActiveBeatKind('idle');
+      setActiveStepIndex(-1);
+      setPausedBeatIdx(0);
+      return;
+    }
+    const beat = beats[idx];
+    setPausedBeatIdx(idx);
+    setActiveBeat(idx);
+    setActiveBeatKind(beat.kind);
+    setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
+    if (beat.kind === 'welcome') {
+      setWelcomeBannerText(beat.text);
+      setMascotState('waving');
+    } else if (beat.kind === 'step') {
+      setRevealedCount((c) => Math.max(c, beat.stepIndex + 1));
+    }
+
+    if (!voiceEnabled) {
+      // Visual-only synced progression if sound is muted
+      setTimeout(() => {
+        if (sessionId === beatSessionRef.current) {
+          playBeatAt(beats, idx + 1, sessionId);
+        }
+      }, 2800);
+      return;
+    }
+
+    speakTutorText(beat.text, {
+      voice: voicePersona,
+      rate: speechRate,
+      onProvider: (p) => setVoiceProvider(p),
+      onStart: () => {
+        if (sessionId === beatSessionRef.current) {
+          setMascotState(beat.kind === 'welcome' ? 'waving' : 'talking');
+        }
+      },
+      onEnd: () => {
+        if (sessionId === beatSessionRef.current) {
+          playBeatAt(beats, idx + 1, sessionId);
+        }
+      },
+    });
+  };
+
+  const handleToggleStartPauseLesson = () => {
+    if (isLessonPlaying) {
+      stopSyncedLesson();
+      return;
+    }
+    if (stepTab !== 'explain') setStepTab('explain');
+    const seg = segments[segIdx] || segments[0];
+    if (!seg) return;
+    const beats = buildSegmentBeats(seg, segIdx === 0);
+    if (beats.length === 0) return;
+    const startIdx = pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
+    beatSessionRef.current += 1;
+    const myId = beatSessionRef.current;
+    setLessonStarted(true);
+    setIsLessonPlaying(true);
+    playBeatAt(beats, startIdx, myId);
+  };
 
   // Auto-open initialQuestion (from "اشرحلي غلطتي على السبورة")
   useEffect(() => {
@@ -510,7 +602,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   // GoPrep-style Push-to-Talk (Hold Spacebar on Desktop OR Press-and-Hold Mic on Mobile)
   const startPushToTalk = () => {
     if (isHoldingTalk) return;
-    stopTutorSpeech();
+    stopSyncedLesson();
     setIsHoldingTalk(true);
     setMascotState('listening');
     pttTranscriptRef.current = '';
@@ -706,17 +798,16 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
             >
               <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.0} />
 
-              {/* Control 1: Push-to-Talk (Spacebar / Press-and-Hold Mic) */}
+              {/* Control 1: Unified Primary Button — ابدأ الدرس / إيقاف / كمّل الدرس */}
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPressIn={startPushToTalk}
-                onPressOut={endPushToTalk}
+                onPress={handleToggleStartPauseLesson}
                 style={[
                   styles.voiceMainBtn,
                   {
-                    backgroundColor: isHoldingTalk ? '#0891B2' : (theme.brand || '#7C3AED'),
+                    backgroundColor: isLessonPlaying ? '#BE123C' : (theme.brand || '#7C3AED'),
                   },
-                  Platform.OS === 'web' && !isHoldingTalk
+                  Platform.OS === 'web' && !isLessonPlaying
                     ? {
                         backgroundImage: 'linear-gradient(90deg, #7C3AED 0%, #6D28D9 55%, #0891B2 100%)',
                         boxShadow: '0 6px 20px rgba(124, 58, 237, 0.34)',
@@ -724,48 +815,43 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     : null,
                 ]}
               >
-                <AppIcon name="pulse" size={16} color="#FFFFFF" />
-                <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
-                  {isHoldingTalk ? 'اتكلم الآن... شيل إيدك للإرسال' : 'اضغط المسطرة أو هنا للتحدث'}
+                <AppIcon name={isLessonPlaying ? 'xCircle' : 'play'} size={16} color="#FFFFFF" />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#FFFFFF' }}>
+                  {isLessonPlaying ? 'إيقاف الشرح' : pausedBeatIdx > 0 ? 'كمّل الدرس' : 'ابدأ الدرس'}
                 </Text>
               </TouchableOpacity>
 
-              {/* Play/Pause Lesson Voice + Compact Icon Pair (Photo + Practice) */}
-              <View style={styles.controlsMiniRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.studioGlassBtn,
-                    {
-                      backgroundColor: mascotState === 'talking' ? theme.errorSoft : theme.tealSoft,
-                      borderColor: mascotState === 'talking' ? theme.rose : theme.tealBorder,
-                    },
-                  ]}
-                  onPress={() => {
-                    if (mascotState === 'talking') {
-                      stopTutorSpeech();
-                      setMascotState('idle');
-                    } else if (stepTab === 'explain' && currentSegment?.speechText) {
-                      setLessonStarted(true);
-                      playVoice(currentSegment.speechText);
-                    } else if (chatHistory.length > 0) {
-                      const lastTutor = [...chatHistory].reverse().find((m) => m.role === 'tutor');
-                      if (lastTutor) playVoice(lastTutor.text);
-                    }
-                  }}
-                >
-                  <AppIcon name={mascotState === 'talking' ? 'xCircle' : 'play'} size={14} color={mascotState === 'talking' ? theme.rose : (theme.teal || theme.primary)} />
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: mascotState === 'talking' ? theme.rose : theme.text }}>
-                    {mascotState === 'talking' ? 'إيقاف' : 'اسمع'}
-                  </Text>
-                </TouchableOpacity>
+              {/* Control 2: GoPrep-style Push-to-Talk (Hold Spacebar / Press-and-Hold Mic) */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPressIn={startPushToTalk}
+                onPressOut={endPushToTalk}
+                style={[
+                  styles.studioGlassBtn,
+                  {
+                    width: '100%',
+                    flex: 0,
+                    paddingVertical: 10,
+                    backgroundColor: isHoldingTalk ? '#0891B2' : theme.cardSoft,
+                    borderColor: isHoldingTalk ? '#22D3EE' : theme.border,
+                  },
+                ]}
+              >
+                <AppIcon name="pulse" size={14} color={isHoldingTalk ? '#FFFFFF' : (theme.teal || theme.primary)} />
+                <Text style={{ fontSize: 12.5, fontWeight: '700', color: isHoldingTalk ? '#FFFFFF' : theme.text }}>
+                  {isHoldingTalk ? 'اتكلم الآن... شيل إيدك للإرسال' : 'اضغط المسطرة أو هنا لسؤال سَند AI'}
+                </Text>
+              </TouchableOpacity>
 
+              {/* Compact Secondary Row (Photo/Question + Practice) */}
+              <View style={styles.controlsMiniRow}>
                 <TouchableOpacity
                   style={[styles.studioGlassBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
                   onPress={() => setStepTab(stepTab === 'chat' ? 'explain' : 'chat')}
                 >
                   <AppIcon name="compass" size={14} color={theme.teal || theme.primary} />
                   <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>
-                    {stepTab === 'chat' ? 'السبورة' : 'سؤال'}
+                    {stepTab === 'chat' ? 'السبورة' : 'صورة وسؤال'}
                   </Text>
                 </TouchableOpacity>
 
@@ -775,7 +861,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 >
                   <AppIcon name="zap" size={14} color={theme.teal || theme.primary} />
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text }}>
-                    {stepTab === 'practice' ? 'الشرح' : 'اختبر'}
+                    {stepTab === 'practice' ? 'الشرح' : 'اختبر نفسك'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -855,12 +941,18 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     segment={currentSegment}
                     revealedCount={revealedCount}
                     activeBeat={activeBeat}
-                    isTalking={mascotState === 'talking'}
+                    isTalking={isLessonPlaying || mascotState === 'talking'}
+                    activeBeatKind={activeBeatKind}
+                    activeStepIndex={activeStepIndex}
+                    welcomeBannerText={welcomeBannerText}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
                     onSelectTerm={setActiveTerm}
                     onRevealAll={() => setRevealedCount((currentSegment.boardPoints || []).length)}
-                    onSpeakLine={(line) => {
+                    onSpeakLine={(line, idx) => {
+                      stopSyncedLesson();
+                      setActiveBeatKind('step');
+                      setActiveStepIndex(typeof idx === 'number' ? idx : -1);
                       if (voiceEnabled) playVoice(line);
                     }}
                     renderInteractiveLine={renderInteractiveLine}
