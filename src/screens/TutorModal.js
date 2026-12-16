@@ -16,7 +16,7 @@ import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
 import { PUBLIC_APP_URL } from '../services/appBackend';
-import { speakTutorText, stopTutorSpeech, unlockTutorAudio } from '../services/tutorVoice';
+import { speakTutorText, stopTutorSpeech, unlockTutorAudio, prefetchTutorAudio } from '../services/tutorVoice';
 import {
   SYSTEM_CONFIG,
   getTracksForGrade,
@@ -88,8 +88,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [practiceSelected, setPracticeSelected] = useState(null);
   const [activeBeatKind, setActiveBeatKind] = useState('idle');
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
-  const [welcomeBannerText, setWelcomeBannerText] = useState('');
-  const [liveSpokenText, setLiveSpokenText] = useState('');
+  const [beatProgress, setBeatProgress] = useState(1);
+  const [isPreparingVoice, setIsPreparingVoice] = useState(false);
   const [isLessonPlaying, setIsLessonPlaying] = useState(false);
   const [pausedBeatIdx, setPausedBeatIdx] = useState(0);
   const beatSessionRef = useRef(0);
@@ -489,6 +489,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     beatSessionRef.current += 1;
     stopTutorSpeech();
     setIsLessonPlaying(false);
+    setIsPreparingVoice(false);
     setMascotState('idle');
   };
 
@@ -551,28 +552,38 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     if (sessionId !== beatSessionRef.current) return;
     if (idx >= beats.length) {
       setIsLessonPlaying(false);
+      setIsPreparingVoice(false);
       setMascotState('idle');
       setActiveBeatKind('idle');
       setActiveStepIndex(-1);
-      setLiveSpokenText('');
+      setBeatProgress(1);
       setPausedBeatIdx(0);
       return;
     }
     const beat = beats[idx];
     setPausedBeatIdx(idx);
-    setActiveBeat(idx);
-    setActiveBeatKind(beat.kind);
-    setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
-    setLiveSpokenText(beat.text || '');
-    if (beat.kind === 'welcome') {
-      setWelcomeBannerText(beat.text);
-      setMascotState('waving');
-    } else if (beat.kind === 'step') {
-      setRevealedCount((c) => Math.max(c, beat.stepIndex + 1));
+
+    // Pre-fetch the NEXT beat's human voice in the background for 0ms gapless transition!
+    if (voiceEnabled && idx + 1 < beats.length) {
+      prefetchTutorAudio(beats[idx + 1].text, { voice: voicePersona, rate: speechRate });
     }
 
+    const activateVisualsNow = () => {
+      if (sessionId !== beatSessionRef.current) return;
+      setIsPreparingVoice(false);
+      setActiveBeat(idx);
+      setActiveBeatKind(beat.kind);
+      setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
+      setBeatProgress(0.02);
+      setMascotState(beat.kind === 'welcome' ? 'waving' : 'talking');
+      if (beat.kind === 'step') {
+        setRevealedCount((c) => Math.max(c, beat.stepIndex + 1));
+      }
+    };
+
     if (!voiceEnabled) {
-      // Visual-only synced progression if sound is muted
+      activateVisualsNow();
+      setBeatProgress(1);
       setTimeout(() => {
         if (sessionId === beatSessionRef.current) {
           playBeatAt(beats, idx + 1, sessionId);
@@ -581,22 +592,39 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       return;
     }
 
+    // Do NOT move the pen, mascot, or writing until the exact millisecond audio actually begins!
+    setIsPreparingVoice(true);
     speakTutorText(beat.text, {
       voice: voicePersona,
       rate: speechRate,
       onProvider: (p) => setVoiceProvider(p),
-      onStart: () => {
+      onStart: activateVisualsNow,
+      onProgress: (p) => {
         if (sessionId === beatSessionRef.current) {
-          setMascotState(beat.kind === 'welcome' ? 'waving' : 'talking');
+          setBeatProgress(p);
         }
       },
       onEnd: () => {
         if (sessionId === beatSessionRef.current) {
+          setBeatProgress(1);
           playBeatAt(beats, idx + 1, sessionId);
         }
       },
     });
   };
+
+  // Pre-fetch Beat 0 (Warm Student Greeting) the moment the lesson loads so "ابدأ الدرس" fires with 0ms delay!
+  useEffect(() => {
+    if (!visible || loadingIntro || !segments[0] || !voiceEnabled) return;
+    const firstBeats = buildSegmentBeats(segments[0], true);
+    if (firstBeats[0]) {
+      prefetchTutorAudio(firstBeats[0].text, { voice: voicePersona, rate: speechRate });
+    }
+    if (firstBeats[1]) {
+      prefetchTutorAudio(firstBeats[1].text, { voice: voicePersona, rate: speechRate });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, loadingIntro, segments, voiceEnabled]);
 
   const handleToggleStartPauseLesson = () => {
     unlockTutorAudio();
@@ -846,7 +874,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               >
                 <AppIcon name={isLessonPlaying ? 'xCircle' : 'play'} size={16} color="#FFFFFF" />
                 <Text style={{ fontSize: 14, fontWeight: '800', color: '#FFFFFF' }}>
-                  {isLessonPlaying ? 'إيقاف الشرح' : pausedBeatIdx > 0 ? 'كمّل الدرس' : 'ابدأ الدرس'}
+                  {isPreparingVoice
+                    ? 'جاري تجهيز الصوت...'
+                    : isLessonPlaying
+                      ? 'إيقاف الشرح'
+                      : pausedBeatIdx > 0
+                        ? 'كمّل الدرس'
+                        : 'ابدأ الدرس'}
                 </Text>
               </TouchableOpacity>
 
@@ -973,8 +1007,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     isTalking={isLessonPlaying || mascotState === 'talking'}
                     activeBeatKind={activeBeatKind}
                     activeStepIndex={activeStepIndex}
-                    welcomeBannerText={welcomeBannerText}
-                    liveSpokenText={liveSpokenText}
+                    beatProgress={beatProgress}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
                     onSelectTerm={setActiveTerm}
@@ -1024,14 +1057,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     </View>
                   )}
 
-                  {/* Transcript / Speech Box */}
-                  <View style={[styles.speechBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-                    <Text style={[styles.speechText, { color: theme.text }]}>
-                      {formatFormulaText(currentSegment.speechText)}
-                    </Text>
-                  </View>
-
-                  {/* Navigation Buttons */}
+                  {/* Navigation Buttons (Zero wall-of-text transcript — teacher speaks while board sketches!) */}
                   <View style={styles.segActions}>
                     {segIdx > 0 && (
                       <TouchableOpacity

@@ -11,10 +11,104 @@ let activeAudioEl = null;
 let sharedAudioEl = null;
 let activeUtteranceRef = null;
 let activeSpeakDelayTimer = null;
+let activeProgressRaf = null;
 let activeSessionId = 0;
+
+// In-memory cache & in-flight deduplication for Cloud Human TTS (enables 0ms beat transitions!)
+const CLOUD_AUDIO_CACHE = new Map();
+const CLOUD_AUDIO_INFLIGHT = new Map();
+
+function makeCacheKey(cleanText, voice, rate) {
+  return `${voice || 'shakir'}|${Number(rate) || 1}|${cleanText}`;
+}
 
 export function isSpeechSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+}
+
+function stopProgressLoop() {
+  if (activeProgressRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(activeProgressRaf);
+  }
+  activeProgressRaf = null;
+}
+
+// Pre-fetch Cloud Human Egyptian Audio in the background while the previous beat is speaking
+export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, timeoutMs = 11000 } = {}) {
+  if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+  const cleanText = normalizeArabicMathSpeech(rawText);
+  if (!cleanText) return null;
+  const key = makeCacheKey(cleanText, voice, rate);
+  if (CLOUD_AUDIO_CACHE.has(key)) return CLOUD_AUDIO_CACHE.get(key);
+  if (CLOUD_AUDIO_INFLIGHT.has(key)) return CLOUD_AUDIO_INFLIGHT.get(key);
+
+  const reqPromise = (async () => {
+    let abortTimer = null;
+    try {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      if (controller) {
+        abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+      }
+      const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice, rate }),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (abortTimer) clearTimeout(abortTimer);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok && data?.audioBase64) {
+          const entry = {
+            audioBase64: data.audioBase64,
+            mimeType: data.mimeType || 'audio/mpeg',
+            provider: data.provider || 'cloud-egyptian',
+          };
+          if (CLOUD_AUDIO_CACHE.size > 40) {
+            const firstKey = CLOUD_AUDIO_CACHE.keys().next().value;
+            CLOUD_AUDIO_CACHE.delete(firstKey);
+          }
+          CLOUD_AUDIO_CACHE.set(key, entry);
+          return entry;
+        }
+      }
+    } catch {
+      if (abortTimer) clearTimeout(abortTimer);
+    } finally {
+      CLOUD_AUDIO_INFLIGHT.delete(key);
+    }
+    return null;
+  })();
+
+  CLOUD_AUDIO_INFLIGHT.set(key, reqPromise);
+  return reqPromise;
+}
+
+// Wait briefly for Chrome/Edge Online Natural Arabic voices to load (prevents robotic default voice!)
+async function getLoadedVoices(synth) {
+  if (!synth || typeof synth.getVoices !== 'function') return [];
+  let list = synth.getVoices();
+  if (list && list.length > 0) return list;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve(synth.getVoices ? synth.getVoices() : []);
+    };
+    const t = setTimeout(finish, 1000);
+    try {
+      const prev = synth.onvoiceschanged;
+      synth.onvoiceschanged = () => {
+        clearTimeout(t);
+        if (typeof prev === 'function') prev();
+        finish();
+      };
+    } catch {
+      clearTimeout(t);
+      finish();
+    }
+  });
 }
 
 // Call synchronously inside user click handler ("ابدأ الدرس") to unlock Chrome/Edge audio & speechSynthesis
@@ -58,6 +152,7 @@ export function unlockTutorAudio() {
 
 export function stopTutorSpeech() {
   activeSessionId += 1;
+  stopProgressLoop();
   if (activeFallbackTimer) {
     clearTimeout(activeFallbackTimer);
     activeFallbackTimer = null;
@@ -145,7 +240,10 @@ export function normalizeArabicMathSpeech(raw = '') {
   return s;
 }
 
-export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart, onEnd, onProvider } = {}) {
+export async function speakTutorText(
+  text,
+  { voice = 'shakir', rate = 1, onStart, onProgress, onEnd, onProvider } = {}
+) {
   stopTutorSpeech();
   const mySession = activeSessionId;
   const cleanText = normalizeArabicMathSpeech(text);
@@ -154,71 +252,77 @@ export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart
     return;
   }
 
-  // 1. Try Cloud Human Egyptian Arabic TTS first (/api/tts) with a fast 4.5s timeout so audio NEVER hangs silently
+  // 1. Strict Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency!)
   if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
-    let abortTimer = null;
     try {
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      if (controller) {
-        abortTimer = setTimeout(() => controller.abort(), 4500);
-      }
-      const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText, voice, rate }),
-        signal: controller ? controller.signal : undefined,
-      });
-      if (abortTimer) clearTimeout(abortTimer);
+      const entry = await prefetchTutorAudio(cleanText, { voice, rate, timeoutMs: 11000 });
       if (mySession !== activeSessionId) return;
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.ok && data?.audioBase64) {
-          const audio = sharedAudioEl || new window.Audio();
-          sharedAudioEl = audio;
-          audio.muted = false;
-          audio.volume = 1;
-          audio.src = `data:${data.mimeType || 'audio/mpeg'};base64,${data.audioBase64}`;
-          audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-          activeAudioEl = audio;
-          if (onProvider) onProvider(data.provider || 'cloud-egyptian');
-          audio.onplay = () => {
-            if (mySession === activeSessionId && onStart) onStart();
-          };
-          audio.onended = () => {
-            if (mySession === activeSessionId) {
-              activeAudioEl = null;
-              if (onEnd) onEnd();
-            }
-          };
-          audio.onerror = () => {
-            if (mySession === activeSessionId) {
-              activeAudioEl = null;
-              if (onEnd) onEnd();
-            }
-          };
-          await audio.play();
-          return;
-        }
+      if (entry && entry.audioBase64) {
+        const audio = sharedAudioEl || new window.Audio();
+        sharedAudioEl = audio;
+        audio.muted = false;
+        audio.volume = 1;
+        audio.src = `data:${entry.mimeType};base64,${entry.audioBase64}`;
+        audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+        activeAudioEl = audio;
+        if (onProvider) onProvider(entry.provider || 'cloud-egyptian');
+
+        const pumpProgress = () => {
+          if (mySession !== activeSessionId || !activeAudioEl) return;
+          if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+            const p = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+            if (onProgress) onProgress(p);
+          }
+          if (!audio.paused && !audio.ended && typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpProgress);
+          }
+        };
+
+        audio.onplay = () => {
+          if (mySession !== activeSessionId) return;
+          if (onStart) onStart();
+          if (onProgress) onProgress(0.01);
+          if (typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpProgress);
+          }
+        };
+        audio.onended = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            if (onProgress) onProgress(1);
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        audio.onerror = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        await audio.play();
+        return;
       }
     } catch {
-      if (abortTimer) clearTimeout(abortTimer);
-      // Fall through cleanly to browser voice
+      // Fall through cleanly to browser Natural voice
     }
   }
 
   if (mySession !== activeSessionId) return;
 
-  // 2. Browser Natural Arabic Voice Fallback (with Chromium GC + cancel-race protection)
+  // 2. Browser Online Natural Egyptian Voice Fallback (awaits voiceschanged so robotic SAPI voice is avoided!)
   if (isSpeechSupported()) {
     try {
       const synth = window.speechSynthesis;
       if (synth.paused) synth.resume();
+      const voices = await getLoadedVoices(synth);
+      if (mySession !== activeSessionId) return;
 
       const speakNow = () => {
         if (mySession !== activeSessionId) return;
         const utter = new window.SpeechSynthesisUtterance(cleanText);
         activeUtteranceRef = utter; // Prevent Chrome GC mid-speech!
-        const voices = synth.getVoices ? synth.getVoices() : [];
         const chosen = pickBestEgyptianVoice(voices, voice);
         if (chosen) {
           utter.voice = chosen;
@@ -231,35 +335,62 @@ export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart
         }
         utter.volume = 1;
         utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-        utter.pitch = voice === 'salma' ? 1.08 : 0.98;
+        utter.pitch = voice === 'salma' ? 1.06 : 0.98;
 
         let finished = false;
+        let started = false;
+        let startTs = 0;
+        const estMs = Math.max(2800, Math.min(28000, Math.round((cleanText.length * 76) / (utter.rate || 1))));
+
+        const fireStartOnce = () => {
+          if (started || mySession !== activeSessionId) return;
+          started = true;
+          startTs = Date.now();
+          if (onStart) onStart();
+          if (onProgress) onProgress(0.02);
+          const pumpSpeech = () => {
+            if (finished || mySession !== activeSessionId) return;
+            const elapsed = Date.now() - startTs;
+            const estP = Math.max(0.02, Math.min(0.96, elapsed / estMs));
+            if (onProgress) onProgress(estP);
+            if (typeof requestAnimationFrame === 'function') {
+              activeProgressRaf = requestAnimationFrame(pumpSpeech);
+            }
+          };
+          if (typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpSpeech);
+          }
+        };
+
         const done = () => {
           if (finished || mySession !== activeSessionId) return;
           finished = true;
+          stopProgressLoop();
           activeUtteranceRef = null;
           if (activeFallbackTimer) {
             clearTimeout(activeFallbackTimer);
             activeFallbackTimer = null;
           }
+          if (onProgress) onProgress(1);
           if (onEnd) onEnd();
         };
 
-        utter.onstart = () => {
-          if (mySession === activeSessionId && onStart) onStart();
+        utter.onstart = fireStartOnce;
+        utter.onboundary = (ev) => {
+          if (mySession !== activeSessionId || finished) return;
+          if (!started) fireStartOnce();
+          if (typeof ev?.charIndex === 'number' && cleanText.length > 0 && onProgress) {
+            onProgress(Math.max(0.02, Math.min(0.98, ev.charIndex / cleanText.length)));
+          }
         };
         utter.onend = done;
         utter.onerror = done;
 
-        const estMs = Math.max(3000, Math.min(28000, Math.round((cleanText.length * 85) / (utter.rate || 1))));
-        activeFallbackTimer = setTimeout(done, estMs + 3000);
-
-        if (onStart) onStart();
+        activeFallbackTimer = setTimeout(done, estMs + 3500);
         synth.speak(utter);
       };
 
-      // Small 55ms delay avoids Chromium's cancel()+speak() race condition where speech gets swallowed silently
-      activeSpeakDelayTimer = setTimeout(speakNow, 55);
+      activeSpeakDelayTimer = setTimeout(speakNow, 45);
       return;
     } catch {
       // Fall through to timed reading fallback

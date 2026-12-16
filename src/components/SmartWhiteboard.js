@@ -277,34 +277,16 @@ function WebDrawingOverlay({ active, penColor, strokes, setStrokes }) {
   });
 }
 
-// Live Typewriter Writer for the currently active whiteboard step (Knowunity-style live writing!)
-function LiveWritingText({ text, active, baseStyle, renderFull }) {
+// Live Audio-Locked Writer: character position is mathematically locked to real audio progress (0..1)!
+function LiveWritingText({ text, active, progress = 1, baseStyle, renderFull }) {
   const full = formatFormulaText(String(text || ''));
-  const [charCount, setCharCount] = useState(full.length);
-
-  useEffect(() => {
-    if (!active) return undefined;
-    let idx = 0;
-    const stepSize = Math.max(1, Math.ceil(full.length / 42));
-    const timer = setInterval(() => {
-      idx += stepSize;
-      if (idx >= full.length) {
-        setCharCount(full.length);
-        clearInterval(timer);
-      } else {
-        setCharCount(idx);
-      }
-    }, 38);
-    return () => clearInterval(timer);
-  }, [active, full]);
-
-  if (!active || charCount >= full.length) {
+  if (!active || progress >= 0.98) {
     return renderFull ? renderFull(text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
   }
-
+  const visibleChars = Math.max(1, Math.min(full.length, Math.round(full.length * Math.max(0.02, progress))));
   return (
     <Text style={baseStyle}>
-      {full.slice(0, charCount)}
+      {full.slice(0, visibleChars)}
       <Text style={{ color: '#FDE68A', fontWeight: '900' }}> ✎</Text>
     </Text>
   );
@@ -327,8 +309,7 @@ export default function SmartWhiteboard({
   isTalking = false,
   activeBeatKind = 'idle', // 'idle' | 'welcome' | 'diagram' | 'step' | 'trap'
   activeStepIndex = -1,
-  welcomeBannerText = '',
-  liveSpokenText = '',
+  beatProgress = 1,
   glossary = [],
   activeTerm = null,
   onSelectTerm,
@@ -438,13 +419,6 @@ export default function SmartWhiteboard({
           </View>
         </View>
 
-        {/* Warm Welcome & Lesson Introduction Banner (Shown when Tutor greets student at Beat 0) */}
-        {activeBeatKind === 'welcome' && welcomeBannerText ? (
-          <View style={styles.welcomeBanner}>
-            <Text style={styles.welcomeBannerTxt}>{welcomeBannerText}</Text>
-          </View>
-        ) : null}
-
         {/* Live Animated Vector SVG Diagram (Knowunity-Style Synced Visual!) */}
         <View
           style={[
@@ -453,8 +427,11 @@ export default function SmartWhiteboard({
           ]}
         >
           {activeBeatKind === 'diagram' && (
-            <View style={styles.livePenPill}>
-              <Text style={styles.livePenTxt}>✏️ سَند AI يرسم ويشرح القانون الآن</Text>
+            <View style={styles.livePenRow}>
+              <View style={styles.livePenTrack}>
+                <View style={[styles.livePenFill, { width: `${Math.round(Math.max(4, Math.min(100, beatProgress * 100)))}%` }]} />
+              </View>
+              <Text style={styles.livePenTxt}>✎ يرسم التخطيط الآن</Text>
             </View>
           )}
           <WebSvgDiagram
@@ -524,17 +501,10 @@ export default function SmartWhiteboard({
                     <LiveWritingText
                       text={pt}
                       active={isActive && isTalking}
+                      progress={beatProgress}
                       baseStyle={styles.pointTxt}
                       renderFull={renderInteractiveLine}
                     />
-
-                    {/* Detailed Spoken Explanation Callout synced right under the active written step */}
-                    {isActive && liveSpokenText ? (
-                      <View style={styles.liveExplainBox}>
-                        <Text style={styles.liveExplainLbl}>🎙️ شرح سَند AI التفصيلي:</Text>
-                        <Text style={styles.liveExplainTxt}>{formatFormulaText(liveSpokenText)}</Text>
-                      </View>
-                    ) : null}
                   </View>
                   <View style={[styles.stepDot, isActive && styles.stepDotActive]}>
                     <Text style={styles.stepDotTxt}>{isExample ? idx + 1 : idx + 1}</Text>
@@ -723,15 +693,25 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(103, 232, 249, 0.45)',
     padding: 8,
   },
-  livePenPill: {
-    alignSelf: 'flex-end',
-    backgroundColor: 'rgba(253, 230, 138, 0.16)',
-    borderColor: 'rgba(253, 230, 138, 0.5)',
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+  livePenRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 6,
+  },
+  livePenTrack: {
+    flex: 1,
+    height: 4,
     borderRadius: 999,
-    marginBottom: 4,
+    backgroundColor: 'rgba(167, 139, 250, 0.25)',
+    overflow: 'hidden',
+  },
+  livePenFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#FDE68A',
   },
   livePenTxt: { fontSize: 12, fontWeight: '800', color: '#FDE68A' },
   formulaWrap: { width: '100%', alignItems: 'center', paddingVertical: 4, borderRadius: 12 },
