@@ -9,6 +9,7 @@
 
 const crypto = require('crypto');
 const { Buffer } = require('buffer');
+const { lookupArabicGuide, formatGuideForPrompt } = require('./_lib/curriculumGuides/arabic');
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX = 30;
@@ -537,21 +538,30 @@ async function callGeminiJson(prompt) {
 }
 
 async function generateMasterLessonWithGemini({
+  gradeId,
   gradeName,
   subjectId,
   subjectName,
   unitTitle,
   lessonTitle,
   lessonFacts = [],
+  styleVariant = 'standard',
 }) {
   const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
     .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
     .join('\n');
+  const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, unitTitle }) : null;
+  const guideText = guide ? formatGuideForPrompt(guide) : '';
+  const isSimple = styleVariant === 'simple';
 
   const prompt = [
     `أنت «معلّم شنطة التفوق»، كبير معدّي المناهج المصرية وحاصل على دكتوراه في طرق التدريس وعلم النفس التربوي.`,
     `المطلوب: إعداد حصة شرح كاملة وموحّدة وثابتة لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
+    isSimple
+      ? 'الأسلوب المطلوب (نسخة مبسّطة بديلة): الطالب لم يستوعب الطريقة الأولى ويحتاج أسلوبًا أسهل وأبسط بكثير يعتمد على تشبيهات من الحياة اليومية المصرية وأمثلة قصيرة واضحة جدًا خطوة بخطوة بدون أي تعقيد.'
+      : '',
     getSubjectPlaybook(subjectId),
+    guideText,
     factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
     '',
     'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
@@ -614,8 +624,63 @@ async function generateUnitReviewWithGemini({
   return callGeminiJson(prompt);
 }
 
-function buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
+function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
   const facts = Array.isArray(lessonFacts) ? lessonFacts.slice(0, 5) : [];
+  const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, unitTitle }) : null;
+  if (guide && Array.isArray(guide.rules) && guide.rules.length >= 2) {
+    const trap0 = Array.isArray(guide.traps) && guide.traps[0] ? guide.traps[0] : null;
+    return [
+      {
+        title: `1. خريطة الدرس: ${guide.title}`,
+        blockType: 'hook',
+        difficultyTier: 'basic',
+        boardTitle: guide.title,
+        boardPoints: guide.rules.slice(0, 3),
+        speechText: `أهلاً بك في درس ${guide.title}. القواعد الأساسية على السبورة تلخّص لك الدرس كله بوضوح ودقة طبقًا للمنهج المصري المعتمد.`,
+      },
+      {
+        title: '2. الضوابط والأمثلة التطبيقية',
+        blockType: 'concept',
+        difficultyTier: 'medium',
+        boardTitle: `أمثلة مضبوطة — ${guide.title}`,
+        boardPoints: [
+          ...(guide.rules.slice(2, 4)),
+          ...(Array.isArray(guide.examples) ? guide.examples.slice(0, 3) : []),
+        ].filter(Boolean),
+        speechText: `خلينا نطبّق القواعد فورًا على أمثلة امتحانات حقيقية عشان تثبت القاعدة في دماغك بدون حفظ.`,
+      },
+      {
+        title: '3. تطبيق سؤال امتحان',
+        blockType: 'example',
+        difficultyTier: 'advanced',
+        boardTitle: 'تطبيق عملي على النظام الحديث',
+        boardPoints: facts[0]
+          ? [
+              `السؤال: ${facts[0].question}`,
+              `التحليل: ${facts[0].hint || guide.rules[0]}`,
+              `الإجابة الصحيحة: ${facts[0].answer || ''}`,
+            ].filter(Boolean)
+          : (Array.isArray(guide.examples) && guide.examples.length ? guide.examples : guide.rules.slice(0, 2)),
+        speechText: facts[0]
+          ? `جرّب تفكّر معايا في سؤال الامتحان ده: ${facts[0].question}. التحليل الصحيح: ${facts[0].hint || guide.rules[0]}.`
+          : `طبّق نفس خطوات التحليل على أي سؤال اختيار من متعدد وهتختار الإجابة الصح من أول مرة.`,
+      },
+      {
+        title: '4. فخ الامتحان والزيتونة',
+        blockType: 'trap',
+        difficultyTier: 'advanced',
+        boardTitle: 'أهم فخاخ الامتحان',
+        boardPoints: trap0
+          ? [`احذر الخطأ الشائع: ${trap0.wrong}`, `القاعدة الصح 100%: ${trap0.right}`]
+          : guide.rules.slice(0, 2),
+        trapWrong: trap0?.wrong || 'التسرّع في الاختيار دون تحديد القاعدة والشرط.',
+        trapRight: trap0?.right || 'تطبيق ضوابط الدرس المذكورة على السبورة خطوة بخطوة.',
+        speechText: trap0
+          ? `وخلي بالك جدًا من فخ الامتحان ده: ${trap0.wrong}. لكن الصح هو: ${trap0.right}.`
+          : `راجع القواعد الأساسية على السبورة قبل اختيار الإجابة وهتضمن الدرجة النهائية.`,
+      },
+    ];
+  }
   const seg1 = {
     title: `1. الخطّاف وخريطة الدرس: ${lessonTitle}`,
     blockType: 'hook',
@@ -822,6 +887,7 @@ function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }
 }
 
 async function callGeminiTutor({
+  gradeId,
   gradeName,
   subjectId,
   subjectName,
@@ -838,12 +904,15 @@ async function callGeminiTutor({
   const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 5) : [])
     .map((f, i) => `${i + 1}) ${f.question} -> الصح: ${f.answer || ''} | الشرح: ${f.hint || ''}`)
     .join('\n');
+  const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, message }) : null;
+  const guideText = guide ? formatGuideForPrompt(guide) : '';
 
   const hasImage = Boolean(imageBase64 && imageBase64.length > 100);
   const systemPrompt = [
     `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
     getSubjectPlaybook(subjectId),
+    guideText,
     'القواعد الصارمة للدقة العلمية والوضوح:',
     '- تأكّد 100% من صحة الإجابة العلمية ومطابقتها التامة للمنهج المصري الرسمي بدون أي معلومة مغلوطة أو تخمين.',
     hasImage
@@ -1004,13 +1073,14 @@ async function handler(req, res) {
     // ==================== CANONICAL FULL LESSON OR MONTHLY UNIT REVIEW ====================
     if (mode === 'lesson_intro' || mode === 'unit_review') {
       const isReview = mode === 'unit_review';
+      const styleVariant = body.styleVariant === 'simple' ? 'simple' : 'standard';
       const lessonKey = buildLessonKey({
         gradeId,
         subjectId,
         gradeName,
         subjectName,
         lessonTitle: isReview ? unitTitle || lessonTitle : lessonTitle,
-        prefix: isReview ? 'review' : '',
+        prefix: isReview ? 'review' : styleVariant === 'simple' ? 'simple' : '',
       });
 
       if (LESSON_MEM_CACHE.has(lessonKey)) {
@@ -1049,7 +1119,7 @@ async function handler(req, res) {
 
       const generated = isReview
         ? await generateUnitReviewWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts })
-        : await generateMasterLessonWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts });
+        : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, styleVariant });
 
       if (generated?.segments) {
         const engineTag = `${generated.model}-${isReview ? 'review' : 'master'}-v3`;
@@ -1076,7 +1146,7 @@ async function handler(req, res) {
 
       const segments = isReview
         ? buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts })
-        : buildPilotSegments({ subjectName, unitTitle, lessonTitle, lessonFacts });
+        : buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts });
 
       return res.status(200).json({
         ok: true,
@@ -1180,6 +1250,7 @@ async function handler(req, res) {
     }
 
     const aiRes = await callGeminiTutor({
+      gradeId,
       gradeName,
       subjectId,
       subjectName,

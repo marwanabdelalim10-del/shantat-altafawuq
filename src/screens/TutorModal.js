@@ -64,6 +64,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
   const [bankReady, setBankReady] = useState(false);
   const [contentMode, setContentMode] = useState('lesson'); // 'lesson' | 'review'
+  const [styleVariant, setStyleVariant] = useState('standard'); // 'standard' | 'simple'
   const [stepTab, setStepTab] = useState('explain'); // 'explain' | 'chat' | 'practice'
   const [mascotState, setMascotState] = useState('idle'); // 'idle' | 'talking' | 'thinking' | 'celebrating'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -196,6 +197,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       signal: controller?.signal,
       body: JSON.stringify({
         mode: contentMode === 'review' ? 'unit_review' : 'lesson_intro',
+        styleVariant,
         gradeId: gradeObj.id,
         subjectId: subjObj.id,
         gradeName: gradeObj.name,
@@ -265,7 +267,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (controller) controller.abort();
       stopTutorSpeech();
     };
-  }, [visible, bankReady, contentMode, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
+  }, [visible, bankReady, contentMode, styleVariant, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
 
   const currentSegment = segments[segIdx] || null;
   const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
@@ -792,8 +794,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               <TouchableOpacity
                 style={[styles.speedPill, contentMode === 'review' && { backgroundColor: '#7C3AED', borderColor: '#A78BFA' }]}
                 onPress={() => {
-                  stopTutorSpeech();
-                  setMascotState('idle');
+                  stopSyncedLesson();
                   setLoadingIntro(true);
                   setStepTab('explain');
                   setContentMode((m) => (m === 'lesson' ? 'review' : 'lesson'));
@@ -803,6 +804,21 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   {contentMode === 'review' ? 'مراجعة' : 'شرح'}
                 </Text>
               </TouchableOpacity>
+              {contentMode === 'lesson' && (
+                <TouchableOpacity
+                  style={[styles.speedPill, styleVariant === 'simple' && { backgroundColor: '#0891B2', borderColor: '#22D3EE' }]}
+                  onPress={() => {
+                    stopSyncedLesson();
+                    setLoadingIntro(true);
+                    setStepTab('explain');
+                    setStyleVariant((v) => (v === 'simple' ? 'standard' : 'simple'));
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#F5F3FF' }}>
+                    {styleVariant === 'simple' ? 'أسلوب أبسط ✓' : 'أسلوب تاني'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Right: Lesson Title + Clean Dropdown Trigger */}
