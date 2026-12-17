@@ -195,12 +195,12 @@ function WebSvgDiagram({ kind, drawProgress = 1, isDrawingLive = false, formulaT
             'ودرجة الحرارة فقط'
           )
         ),
-      // Bottom caption
+      // Bottom caption with relatable visual analogy cue
       pRel > 0.4 &&
         React.createElement(
           'text',
-          { x: 244, y: 148, fill: '#C4B5FD', fontSize: 13, fontWeight: 700, textAnchor: 'middle', opacity: pRel },
-          formulaText || 'R = ρe × (L / A)'
+          { x: 244, y: 148, fill: '#C4B5FD', fontSize: 12.5, fontWeight: 700, textAnchor: 'middle', opacity: pRel },
+          `${formulaText || 'R = ρe × (L / A)'}  •  سلك أطول = زحمة أكتر`
         ),
       renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
     );
