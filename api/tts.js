@@ -8,27 +8,21 @@
 
 const crypto = require('crypto');
 const { Buffer } = require('buffer');
+const { applyCors } = require('./_lib/cors');
+const { consumeRateLimit, getClientIp } = require('./_lib/rateLimit');
+const { verifySessionRequest } = require('./_lib/authGuard');
 
 const AUDIO_CACHE = globalThis.__SHANTAT_TTS_CACHE__ || new Map();
 globalThis.__SHANTAT_TTS_CACHE__ = AUDIO_CACHE;
 const MAX_CACHE_ENTRIES = 100;
 
-const RATE_WINDOW_MS = 15 * 60 * 1000;
-const RATE_MAX = 300;
-const rlMap = globalThis.__SHANTAT_TTS_RL__ || {};
-globalThis.__SHANTAT_TTS_RL__ = rlMap;
-
-function checkRate(ip) {
-  const now = Date.now();
-  const key = String(ip || 'unknown').slice(0, 64);
-  const entry = rlMap[key];
-  if (!entry || now > entry.resetAt) {
-    rlMap[key] = { count: 1, resetAt: now + RATE_WINDOW_MS };
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= RATE_MAX;
-}
+const RATE_WINDOW_SEC = 15 * 60;
+const AUTH_RATE_MAX = 40;
+const GUEST_RATE_MAX = 12;
+const MAX_TTS_TEXT_LENGTH = 500;
+const AZURE_TIMEOUT_MS = 5000;
+const GEMINI_TIMEOUT_MS = 6000;
+const ELEVENLABS_TIMEOUT_MS = 5000;
 
 function escapeXml(str = '') {
   return String(str)
@@ -72,7 +66,7 @@ async function synthesizeAzureEgyptian(text, voice = 'shakir', rate = 1) {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), AZURE_TIMEOUT_MS);
     const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
       method: 'POST',
       headers: {
@@ -107,7 +101,7 @@ async function synthesizeGeminiAudio(text, voice = 'shakir') {
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 16000);
+      const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -172,7 +166,7 @@ async function synthesizeElevenLabs(text) {
   const voiceId = String(process.env.ELEVENLABS_VOICE_ID || 'pNInz6obpgDQGcFmaJgB').trim();
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
+    const timer = setTimeout(() => controller.abort(), ELEVENLABS_TIMEOUT_MS);
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
       method: 'POST',
       headers: {
@@ -201,35 +195,42 @@ async function synthesizeElevenLabs(text) {
 }
 
 async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!applyCors(req, res, { methods: 'POST, OPTIONS', headers: 'Content-Type, Authorization' })) {
+    return;
+  }
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
-    const text = String(body.text || '')
+    const rawText = String(body.text || '')
       .replace(/[*#_`~]+/g, '')
       .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 1200);
+      .trim();
+    if (!rawText) return res.status(400).json({ ok: false, error: 'النص مطلوب.' });
+    if (rawText.length > MAX_TTS_TEXT_LENGTH) {
+      return res.status(400).json({
+        ok: false,
+        error: `النص طويل جدًا — الحد الأقصى ${MAX_TTS_TEXT_LENGTH} حرف.`,
+      });
+    }
+    const text = rawText;
     const voice = body.voice === 'salma' ? 'salma' : 'shakir';
     const rate = Math.max(0.75, Math.min(1.5, Number(body.rate) || 1));
 
-    if (!text) return res.status(400).json({ ok: false });
+    const session = verifySessionRequest(req);
+    const ip = getClientIp(req);
+    const rlKey = session?.id ? `shantat:tts:u:${session.id}` : `shantat:tts:ip:${ip}`;
+    const rlMax = session?.id ? AUTH_RATE_MAX : GUEST_RATE_MAX;
+    const rl = await consumeRateLimit(rlKey, { windowSec: RATE_WINDOW_SEC, max: rlMax });
+    if (!rl.allowed) {
+      return res.status(429).json({ ok: false, fallback: 'browser' });
+    }
 
     const cacheKey = crypto.createHash('sha1').update(`${voice}|${rate}|${text}`).digest('hex');
     if (AUDIO_CACHE.has(cacheKey)) {
       res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
       return res.status(200).json({ ok: true, cached: true, ...AUDIO_CACHE.get(cacheKey) });
-    }
-
-    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.socket?.remoteAddress || 'unknown';
-    if (!checkRate(ip)) {
-      return res.status(429).json({ ok: false, fallback: 'browser' });
     }
 
     let result = await synthesizeAzureEgyptian(text, voice, rate);
@@ -262,3 +263,6 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.pcm16ToWav = pcm16ToWav;
+module.exports.MAX_TTS_TEXT_LENGTH = MAX_TTS_TEXT_LENGTH;
+module.exports.AUTH_RATE_MAX = AUTH_RATE_MAX;
+module.exports.GUEST_RATE_MAX = GUEST_RATE_MAX;

@@ -7,14 +7,13 @@
 //     * Monthly / Unit Review Mode (`unit_review`): 4-part comprehensive unit revision cached permanently.
 //     * Admin Content Studio (`admin_list`, `admin_save`, `admin_delete`): HMAC-verified Owner-only curation.
 
-const crypto = require('crypto');
-const { Buffer } = require('buffer');
 const { lookupArabicGuide, formatGuideForPrompt } = require('./_lib/curriculumGuides/arabic');
+const { applyCors } = require('./_lib/cors');
+const { consumeRateLimit, peekQuota, consumeDailyQuota, getClientIp } = require('./_lib/rateLimit');
+const { verifyOwnerRequest, verifySessionRequest } = require('./_lib/authGuard');
 
-const RATE_WINDOW_MS = 15 * 60 * 1000;
+const RATE_WINDOW_SEC = 15 * 60;
 const RATE_MAX = 30;
-const tutorRateMap = globalThis.__SHANTAT_TUTOR_RL__ || {};
-globalThis.__SHANTAT_TUTOR_RL__ = tutorRateMap;
 
 const LESSON_MEM_CACHE = globalThis.__SHANTAT_LESSON_CACHE__ || new Map();
 globalThis.__SHANTAT_LESSON_CACHE__ = LESSON_MEM_CACHE;
@@ -53,22 +52,11 @@ function buildQaKey({ gradeId = '', subjectId = '', gradeName = '', subjectName 
   return `${g}::${s}::${q}`;
 }
 
-function peekDailyChatQuota(actorKey) {
-  const day = new Date().toISOString().slice(0, 10);
-  const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
-  const used = DAILY_QUOTA_MAP.get(key) || 0;
-  return {
-    allowed: used < DAILY_CHAT_LIMIT,
-    used,
-    limit: DAILY_CHAT_LIMIT,
-    remaining: Math.max(0, DAILY_CHAT_LIMIT - used),
-  };
-}
-
 function checkDailyChatQuota(actorKey) {
+  // Backwards-compatible synchronous helper kept solely for unit tests.
+  // Production handler uses distributed Redis `consumeDailyQuota`.
   const day = new Date().toISOString().slice(0, 10);
   const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
-  // Prune stale days if map grows large
   if (DAILY_QUOTA_MAP.size > 2000) {
     for (const k of DAILY_QUOTA_MAP.keys()) {
       if (!k.startsWith(day)) DAILY_QUOTA_MAP.delete(k);
@@ -122,18 +110,6 @@ function getSubjectPlaybook(subjectId = '') {
   return SUBJECT_PLAYBOOKS[key] || SUBJECT_PLAYBOOKS.science;
 }
 
-function checkTutorRate(ip) {
-  const now = Date.now();
-  const key = String(ip || 'unknown').slice(0, 64);
-  const entry = tutorRateMap[key];
-  if (!entry || now > entry.resetAt) {
-    tutorRateMap[key] = { count: 1, resetAt: now + RATE_WINDOW_MS };
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= RATE_MAX;
-}
-
 function buildLessonKey({
   gradeId = '',
   subjectId = '',
@@ -159,34 +135,6 @@ function cleanSpeechText(text = '') {
     .replace(/[*#_`~]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function verifyOwnerRequest(req) {
-  const secret = String(process.env.SESSION_SECRET || '').trim();
-  if (secret.length < 16) return null;
-  const auth = String(req?.headers?.authorization || '');
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  if (!token) return null;
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  try {
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expectedSig);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!data || !data.id || data.adm !== true) return null;
-    if (Date.now() - (data.iat || 0) > 30 * 24 * 3600 * 1000) return null;
-    const owners = String(process.env.OWNER_EMAILS || '')
-      .split(',')
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
-    if (owners.length && !owners.includes(String(data.id).trim().toLowerCase())) return null;
-    return data;
-  } catch {
-    return null;
-  }
 }
 
 function getSupabaseHeaders(extra = {}) {
@@ -1000,12 +948,10 @@ function setMemCache(lessonKey, payload) {
 }
 
 async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!applyCors(req, res, { methods: 'POST, OPTIONS', headers: 'Content-Type, Authorization' })) {
+    return;
+  }
 
-  if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
 
   try {
@@ -1056,8 +1002,11 @@ async function handler(req, res) {
       }
     }
 
-    const ip = req?.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || req?.socket?.remoteAddress || 'unknown';
-    if (!checkTutorRate(ip)) {
+    const ip = getClientIp(req);
+    const session = verifySessionRequest(req);
+    const tutorRlKey = session?.id ? `shantat:tutor:u:${session.id}` : `shantat:tutor:ip:${ip}`;
+    const tutorRl = await consumeRateLimit(tutorRlKey, { windowSec: RATE_WINDOW_SEC, max: RATE_MAX });
+    if (!tutorRl.allowed) {
       return res.status(429).json({
         ok: false,
         error: 'وصلت للحد الأقصى المؤقت للرسائل — خُد استراحة قصيرة وكمل بعد دقائق.',
@@ -1195,7 +1144,10 @@ async function handler(req, res) {
       });
     }
 
-    const actorKey = String(body.userId || '').trim() || ip;
+    // Never trust client-supplied body.userId for quota enforcement.
+    const actorKey = session?.id || ip;
+    const quotaDay = new Date().toISOString().slice(0, 10);
+    const dailyQuotaKey = `shantat:daily_chat:${quotaDay}:${String(actorKey).slice(0, 80)}`;
     const normalizedQ = normalizeArabicQuestion(message);
     const qaKey = buildQaKey({ gradeId, subjectId, gradeName, subjectName, question: message });
 
@@ -1207,7 +1159,7 @@ async function handler(req, res) {
           ok: true,
           qaCached: true,
           engine: 'qa-bank-memory',
-          dailyQuota: peekDailyChatQuota(actorKey),
+          dailyQuota: await peekQuota(dailyQuotaKey, DAILY_CHAT_LIMIT),
           reply: hit.answer_text,
           boardHighlight: lessonTitle,
         });
@@ -1230,14 +1182,14 @@ async function handler(req, res) {
           ok: true,
           qaCached: true,
           engine: 'qa-bank-supabase',
-          dailyQuota: peekDailyChatQuota(actorKey),
+          dailyQuota: await peekQuota(dailyQuotaKey, DAILY_CHAT_LIMIT),
           reply: dbQa.answer_text,
           boardHighlight: lessonTitle,
         });
       }
     }
 
-    const dailyQuota = checkDailyChatQuota(actorKey);
+    const dailyQuota = await consumeDailyQuota(actorKey, DAILY_CHAT_LIMIT);
 
     if (!dailyQuota.allowed) {
       const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts });

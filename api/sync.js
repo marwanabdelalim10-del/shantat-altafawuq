@@ -8,6 +8,13 @@
 
 const crypto = require('crypto');
 const { Buffer } = require('buffer');
+const { applyCors } = require('./_lib/cors');
+const {
+  isOwnerEmailTimingSafe,
+  isVerifiedAdmin,
+  verifySessionToken,
+  validateXpUpdate,
+} = require('./_lib/authGuard');
 
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_SEC = 15 * 60; // 15 minutes
@@ -87,22 +94,8 @@ function normalizeRoomCode(raw = '') {
     .slice(0, 12);
 }
 
-function getOwnerEmails() {
-  return String(process.env.OWNER_EMAILS || '')
-    .split(',')
-    .map((e) => normalizeIdentifier(e))
-    .filter(Boolean);
-}
-
 function isOwnerEmail(identifier) {
-  const cleanId = normalizeIdentifier(identifier);
-  if (!cleanId) return false;
-  return getOwnerEmails().includes(cleanId);
-}
-
-function isVerifiedAdmin(user) {
-  if (!user || !user.identifier) return false;
-  return Boolean(user.emailVerified === true && isOwnerEmail(user.identifier));
+  return isOwnerEmailTimingSafe(normalizeIdentifier(identifier));
 }
 
 function getSessionSecret() {
@@ -298,23 +291,8 @@ function issueToken(user, secret) {
 }
 
 function verifyToken(token, secret) {
-  if (!token || !secret || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
-  try {
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expectedSig);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!data || !data.id) return null;
-    // Expire tokens after 30 days
-    if (Date.now() - (data.iat || 0) > 30 * 24 * 3600 * 1000) return null;
-    return data;
-  } catch {
-    return null;
-  }
+  if (!secret || secret !== getSessionSecret()) return null;
+  return verifySessionToken(token);
 }
 
 function sanitizeUserForClient(u) {
@@ -712,12 +690,9 @@ const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
 ]);
 
 async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (!applyCors(req, res, { methods: 'POST, GET, OPTIONS', headers: 'Content-Type, Authorization' })) {
+    return;
+  }
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
@@ -1158,28 +1133,36 @@ async function handler(req, res) {
       if (!u || Number(u.tokenVersion || 1) !== Number(session.tv || 1)) {
         return res.status(401).json({ ok: false });
       }
-      if (typeof body.xp === 'number' && Number.isFinite(body.xp) && body.xp >= 0) {
-        const currentXp = Number(u.xp) || 0;
-        const clampedXp = Math.min(Math.max(currentXp, Math.round(body.xp)), currentXp + 2500);
-        u.xp = clampedXp;
-        if (body.streak && typeof body.streak === 'object') {
-          u.streak = {
-            currentStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.currentStreak) || 0))),
-            longestStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.longestStreak) || 0))),
-            lastActiveDate:
-              typeof body.streak.lastActiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.streak.lastActiveDate)
-                ? body.streak.lastActiveDate
-                : null,
-            freezes: Math.max(0, Math.min(2, Math.floor(Number(body.streak.freezes) || 0))),
-            milestonesClaimed: Array.isArray(body.streak.milestonesClaimed)
-              ? body.streak.milestonesClaimed.map(Number).filter((n) => n === 7 || n === 30)
-              : [],
-          };
-        }
-        u.lastSeenAt = new Date().toISOString();
-        await saveUser(u);
+      const xpCheck = validateXpUpdate({
+        currentXp: Number(u.xp) || 0,
+        requestedXp: body.xp,
+        lastXpUpdateAt: u.lastXpUpdateAt || null,
+      });
+      if (!xpCheck.ok) {
+        return res.status(xpCheck.status || 400).json({ ok: false, error: xpCheck.error });
       }
-      return res.status(200).json({ ok: true });
+      const xpIncreased = xpCheck.nextXp > (Number(u.xp) || 0);
+      u.xp = xpCheck.nextXp;
+      if (xpIncreased) {
+        u.lastXpUpdateAt = new Date().toISOString();
+      }
+      if (body.streak && typeof body.streak === 'object') {
+        u.streak = {
+          currentStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.currentStreak) || 0))),
+          longestStreak: Math.max(0, Math.min(3650, Math.floor(Number(body.streak.longestStreak) || 0))),
+          lastActiveDate:
+            typeof body.streak.lastActiveDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.streak.lastActiveDate)
+              ? body.streak.lastActiveDate
+              : null,
+          freezes: Math.max(0, Math.min(2, Math.floor(Number(body.streak.freezes) || 0))),
+          milestonesClaimed: Array.isArray(body.streak.milestonesClaimed)
+            ? body.streak.milestonesClaimed.map(Number).filter((n) => n === 7 || n === 30)
+            : [],
+        };
+      }
+      u.lastSeenAt = new Date().toISOString();
+      await saveUser(u);
+      return res.status(200).json({ ok: true, xp: u.xp });
     }
 
     if (action === 'sync_room') {
