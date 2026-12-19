@@ -128,7 +128,7 @@ function draw3DHandWithFingers(ctx, x, y, { side = 'left', pose = 'idle', angle 
   ctx.restore();
 }
 
-export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
+function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0, waveUntil: 0 });
   const stateRef = useRef(state);
@@ -569,3 +569,5 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
     </View>
   );
 }
+
+export default React.memo(TutorMascot3D);

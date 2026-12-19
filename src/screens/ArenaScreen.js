@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   StyleSheet,
   AccessibilityInfo,
 } from 'react-native';

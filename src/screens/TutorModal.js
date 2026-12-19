@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  StyleSheet,
   ActivityIndicator,
   Platform,
   useWindowDimensions,
@@ -32,27 +31,13 @@ import {
 } from '../data/curriculum';
 import { formatFormulaText } from '../utils/formulaText';
 import { tokenizeGlossaryText, extractGlossaryForSegment } from '../data/glossaryTerms';
+import { styles } from '../styles/tutorModalStyles';
 
-const BLOCK_META = {
-  hook: { label: 'خريطة الدرس', border: '#F59E0B', badgeBg: 'rgba(245,158,11,0.2)', badgeText: '#FDE68A' },
-  concept: { label: 'الفكرة + مثال فوري', border: '#10B981', badgeBg: 'rgba(16,185,129,0.22)', badgeText: '#A7F3D0' },
-  formula: { label: 'قوانين وقواعد دقيقة', border: '#38BDF8', badgeBg: 'rgba(56,189,248,0.22)', badgeText: '#BAE6FD' },
-  example: { label: 'حل خطوة بخطوة', border: '#A78BFA', badgeBg: 'rgba(167,139,250,0.22)', badgeText: '#DDD6FE' },
-  trap: { label: 'أفخاخ الامتحان والزيتونة', border: '#FB7185', badgeBg: 'rgba(251,113,133,0.22)', badgeText: '#FECDD3' },
-  summary: { label: 'الزيتونة الذهبية', border: '#FBBF24', badgeBg: 'rgba(251,191,36,0.22)', badgeText: '#FEF3C7' },
-};
-
-const TIER_META = {
-  basic: { label: '🟢 مستوى أساسي (تأسيس)', bg: 'rgba(16,185,129,0.2)', color: '#6EE7B7', border: '#10B981' },
-  medium: { label: '🟡 مستوى متوسط (امتحان)', bg: 'rgba(245,158,11,0.2)', color: '#FDE68A', border: '#F59E0B' },
-  advanced: { label: '🔴 مستويات عليا (تقفيل)', bg: 'rgba(244,63,94,0.22)', color: '#FDA4AF', border: '#FB7185' },
-};
 
 export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, initialQuestion = null, onClose }) {
   const { width } = useWindowDimensions();
   const isWide = width >= 840;
   const [showLessonPicker, setShowLessonPicker] = useState(false);
-  const [activeBeat, setActiveBeat] = useState(0);
   const [isHoldingTalk, setIsHoldingTalk] = useState(false);
   const pttTranscriptRef = useRef('');
   const pttRecRef = useRef(null);
@@ -68,14 +53,12 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [stepTab, setStepTab] = useState('explain'); // 'explain' | 'chat' | 'practice'
   const [mascotState, setMascotState] = useState('idle'); // 'idle' | 'talking' | 'thinking' | 'celebrating'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [voicePersona, setVoicePersona] = useState('shakir'); // 'shakir' | 'salma'
+  const voicePersona = 'shakir'; // 'shakir' | 'salma'
   const [speechRate, setSpeechRate] = useState(1);
-  const [voiceProvider, setVoiceProvider] = useState('');
 
   const [segments, setSegments] = useState([]);
   const [segIdx, setSegIdx] = useState(0);
   const [revealedCount, setRevealedCount] = useState(0);
-  const [lessonStarted, setLessonStarted] = useState(false);
   const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro, setLoadingIntro] = useState(true);
   const [lessonCanonical, setLessonCanonical] = useState(false);
@@ -165,7 +148,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     speakTutorText(text, {
       voice: voicePersona,
       rate: speechRate,
-      onProvider: (p) => setVoiceProvider(p),
+      onProvider: () => {},
       onStart: () => setMascotState('talking'),
       onEnd: () => setMascotState('idle'),
     });
@@ -219,7 +202,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setActiveBeatKind('idle');
         setActiveStepIndex(-1);
         setPausedBeatIdx(0);
-        setLessonStarted(false);
         setPracticeIdx(0);
         setPracticeSelected(null);
         setChatHistory([
@@ -270,7 +252,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   }, [visible, bankReady, contentMode, styleVariant, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
 
   const currentSegment = segments[segIdx] || null;
-  const totalBoardPoints = currentSegment?.boardPoints?.length || 0;
 
   // Step reveal is now 100% synchronized with real spoken beats in playBeatAt()
   const handleSelectSegment = (idx) => {
@@ -288,7 +269,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (beats.length > 0) {
         beatSessionRef.current += 1;
         const myId = beatSessionRef.current;
-        setLessonStarted(true);
         setIsLessonPlaying(true);
         playBeatAt(beats, 0, myId);
       }
@@ -483,7 +463,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           {
             voice: voicePersona,
             rate: speechRate,
-            onProvider: (p) => setVoiceProvider(p),
+            onProvider: () => {},
             onStart: () => setMascotState('celebrating'),
             onEnd: () => setMascotState('idle'),
           }
@@ -594,7 +574,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     const activateVisualsNow = () => {
       if (sessionId !== beatSessionRef.current) return;
       setIsPreparingVoice(false);
-      setActiveBeat(idx);
       setActiveBeatKind(beat.kind);
       setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
       setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.55);
@@ -621,7 +600,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     speakTutorText(beat.text, {
       voice: voicePersona,
       rate: speechRate,
-      onProvider: (p) => setVoiceProvider(p),
+      onProvider: () => {},
       onStart: activateVisualsNow,
       onProgress: (p) => {
         if (sessionId === beatSessionRef.current) {
@@ -664,7 +643,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     const startIdx = pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
     beatSessionRef.current += 1;
     const myId = beatSessionRef.current;
-    setLessonStarted(true);
     setIsLessonPlaying(true);
     playBeatAt(beats, startIdx, myId);
   };
@@ -1064,7 +1042,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       speakTutorText(line, {
                         voice: voicePersona,
                         rate: speechRate,
-                        onProvider: (p) => setVoiceProvider(p),
+                        onProvider: () => {},
                         onStart: () => {
                           setMascotState('talking');
                           setActiveBeatKind('step');
@@ -1453,501 +1431,3 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { flex: 1 },
-  header: {
-    backgroundColor: '#120F24',
-    paddingTop: 14,
-    paddingBottom: 12,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2D274E',
-    gap: 10,
-  },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  speedPill: {
-    height: 34,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#2D274E',
-    backgroundColor: '#1D1836',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lessonDropdown: {
-    backgroundColor: '#1B1633',
-    borderWidth: 1,
-    borderColor: '#3B3366',
-    borderRadius: 14,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  lessonDropItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-  },
-  headerTitle: { fontSize: 16.5, fontWeight: '800', color: '#F5F3FF' },
-  headerSub: { fontSize: 12, fontWeight: '700', color: '#C4B5FD' },
-  modeSwitchRow: { flexDirection: 'row', gap: 8 },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: '#2D274E',
-    backgroundColor: '#1D1836',
-    alignItems: 'center',
-  },
-  modeBtnActiveLesson: { backgroundColor: '#7C3AED', borderColor: '#A78BFA' },
-  modeBtnActiveReview: { backgroundColor: '#4F46E5', borderColor: '#818CF8' },
-  modeBtnText: { fontSize: 12.5, fontWeight: '700', color: '#CBD5E1' },
-  lessonStrip: { gap: 8, paddingVertical: 2 },
-  lessonPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#2D274E',
-    backgroundColor: '#1D1836',
-  },
-  lessonPillText: { fontSize: 12, fontWeight: '700', color: '#CBD5E1' },
-  tabsRow: { flexDirection: 'row', gap: 6 },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-  },
-  tabText: { fontSize: 12.5, fontWeight: '700', color: '#CBD5E1' },
-  scroll: { width: '100%', maxWidth: 1180, alignSelf: 'center', padding: 18, gap: 16, paddingBottom: 36 },
-  studioSplit: { width: '100%', gap: 18, alignItems: 'flex-start' },
-  tutorPanel: {
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 18,
-    alignItems: 'center',
-    gap: 12,
-  },
-  tutorPanelTitle: { fontSize: 14.5, fontWeight: '800', textAlign: 'center' },
-  voiceMainBtn: {
-    width: '100%',
-    height: 46,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  studioGlassBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 11,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  keycapCardsGrid: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  keycapCard: {
-    minWidth: 118,
-    flexGrow: 1,
-    maxWidth: 165,
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    gap: 7,
-  },
-  keycapCardGold: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: 'rgba(251, 191, 36, 0.45)',
-  },
-  keycapCardLav: {
-    backgroundColor: 'rgba(139, 92, 246, 0.15)',
-    borderColor: 'rgba(167, 139, 250, 0.48)',
-  },
-  keycapCardActive: {
-    borderWidth: 2,
-    borderColor: '#FEF08A',
-  },
-  keycapSquare: {
-    minWidth: 38,
-    minHeight: 34,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keycapSquareGold: { backgroundColor: '#FDE68A' },
-  keycapSquareLav: { backgroundColor: '#DDD6FE' },
-  keycapSquareTxt: { fontSize: 16, fontWeight: '800' },
-  keycapCardTitle: { fontSize: 12, fontWeight: '700', color: '#F5F3FF', textAlign: 'center' },
-  compactTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    flexWrap: 'wrap',
-  },
-  connectedStepper: { flexDirection: 'row-reverse', alignItems: 'center' },
-  stepCircleNode: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepConnector: { width: 20, height: 2 },
-  chalkTitlePill: {
-    alignSelf: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
-    borderWidth: 1,
-    borderColor: 'rgba(167, 139, 250, 0.35)',
-    marginBottom: 12,
-  },
-  chalkTitlePillTxt: { fontSize: 15, fontWeight: '800', color: '#F5F3FF', textAlign: 'center' },
-  centerFormulaWrap: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-  },
-  centerFormulaTxt: {
-    fontSize: 34,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    letterSpacing: 1,
-  },
-  keycapRow4: {
-    flexDirection: 'row-reverse',
-    flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'space-between',
-  },
-  keycapCardGoldLight: {
-    backgroundColor: '#FEF7E6',
-    borderColor: 'rgba(217, 119, 6, 0.35)',
-  },
-  keycapCardLavLight: {
-    backgroundColor: '#F3EEFF',
-    borderColor: 'rgba(109, 40, 217, 0.28)',
-  },
-  slimTrapBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  slimTrapTxt: { flex: 1, fontSize: 13, fontWeight: '600', textAlign: 'right', lineHeight: 20 },
-  stageCard: { borderRadius: 22, borderWidth: 1, padding: 16 },
-  stageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14 },
-  voiceCol: { flex: 1, gap: 10, alignItems: 'flex-end' },
-  voiceBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    width: '100%',
-  },
-  controlsMiniRow: { flexDirection: 'row', gap: 8, width: '100%' },
-  miniBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  card: { borderRadius: 22, borderWidth: 1, padding: 18, gap: 13 },
-  secTitle: { fontSize: 15.5, fontWeight: '800', textAlign: 'right' },
-  segHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  startBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  startBannerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 11,
-  },
-  stepperWrap: { gap: 8 },
-  canonicalBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  chapterBar: {
-    flexDirection: 'row-reverse',
-    gap: 8,
-    justifyContent: 'center',
-  },
-  chapterDot: {
-    flex: 1,
-    height: 30,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chalkboard: {
-    backgroundColor: '#131630',
-    borderColor: 'rgba(167, 139, 250, 0.45)',
-    borderWidth: 1.5,
-    borderRadius: 20,
-    padding: 22,
-    minHeight: 240,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(Platform.OS === 'web'
-      ? {
-          backgroundImage:
-            'radial-gradient(circle at 20% 25%, rgba(6, 182, 212, 0.16), transparent 55%), radial-gradient(circle at 82% 75%, rgba(139, 92, 246, 0.22), transparent 58%), linear-gradient(rgba(196, 181, 253, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(196, 181, 253, 0.055) 1px, transparent 1px)',
-          backgroundSize: '100% 100%, 100% 100%, 24px 24px, 24px 24px',
-          boxShadow: 'inset 0 0 44px rgba(8, 6, 18, 0.45), 0 14px 36px rgba(13, 11, 26, 0.30)',
-        }
-      : null),
-  },
-  chalkHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  chalkTypeBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  chalkTitle: { fontSize: 16, fontWeight: '900', color: '#FEF3C7', textAlign: 'right' },
-  chalkPointRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'flex-end',
-    gap: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-  },
-  chalkPointActive: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  stepNumBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#FDE68A',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  revealAllBtn: {
-    alignSelf: 'center',
-    marginTop: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  trapBox: {
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(15,23,42,0.55)',
-    borderWidth: 1,
-    borderColor: '#FB7185',
-    gap: 6,
-  },
-  trapWrongText: { fontSize: 13, fontWeight: '800', color: '#FDA4AF', textAlign: 'right', lineHeight: 20 },
-  trapRightText: { fontSize: 13, fontWeight: '800', color: '#6EE7B7', textAlign: 'right', lineHeight: 20 },
-  keywordsBox: {
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(14,116,144,0.3)',
-    borderWidth: 1,
-    borderColor: '#38BDF8',
-    gap: 5,
-  },
-  keywordsTitle: { fontSize: 13, fontWeight: '900', color: '#BAE6FD', textAlign: 'right' },
-  keywordItem: { fontSize: 13, fontWeight: '700', color: '#F0F9FF', textAlign: 'right', lineHeight: 21 },
-  glossaryInlineToken: {
-    color: '#FDE047',
-    fontWeight: '900',
-    textDecorationLine: 'underline',
-  },
-  glossaryStrip: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.14)',
-    gap: 6,
-  },
-  glossaryStripTitle: { fontSize: 12, fontWeight: '800', color: '#A7F3D0', textAlign: 'right' },
-  glossaryChipsWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
-  glossaryChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 11,
-    backgroundColor: 'rgba(245, 158, 11, 0.13)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(251, 191, 36, 0.62)',
-  },
-  glossaryChipActive: {
-    backgroundColor: 'rgba(251, 191, 36, 0.28)',
-    borderColor: '#FEF08A',
-  },
-  glossaryChipText: { fontSize: 13, fontWeight: '800', color: '#FDE68A' },
-  glossaryPopover: {
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(2, 6, 23, 0.88)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
-    gap: 8,
-  },
-  glossaryPopHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  glossaryCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glossaryPopTitle: { fontSize: 14, fontWeight: '900', color: '#FDE047', textAlign: 'right' },
-  glossaryPopUnit: { fontSize: 12, fontWeight: '800', color: '#38BDF8', textAlign: 'right' },
-  glossaryPopMeaning: { fontSize: 13, fontWeight: '700', color: '#F1F5F9', textAlign: 'right', lineHeight: 22 },
-  glossaryPopActions: { flexDirection: 'row-reverse', gap: 8, marginTop: 2 },
-  glossaryActionBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: '#065F46',
-    borderWidth: 1,
-    borderColor: '#34D399',
-  },
-  glossaryActionText: { fontSize: 12, fontWeight: '900', color: '#D1FAE5' },
-  chalkPointText: { flex: 1, fontSize: 14, fontWeight: '700', color: '#ECFDF5', textAlign: 'right', lineHeight: 22 },
-  chalkDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#FBBF24', marginTop: 8 },
-  speechBox: { borderRadius: 14, borderWidth: 1, padding: 12 },
-  speechText: { fontSize: 14, fontWeight: '700', textAlign: 'right', lineHeight: 23 },
-  segActions: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 13,
-  },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  secondaryBtn: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 13,
-    borderWidth: 1,
-    justifyContent: 'center',
-  },
-  quickChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' },
-  qChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  chatBubble: {
-    maxWidth: '90%',
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-  },
-  chatInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  mediaActionsRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  mediaBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listeningBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: '#881337',
-    borderWidth: 1,
-    borderColor: '#FB7185',
-  },
-  stopRecBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: '#E11D48',
-  },
-  imagePreviewBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 8,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  chatInput: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 14,
-    writingDirection: 'rtl',
-  },
-  sendBtn: { paddingHorizontal: 18, minHeight: 44, borderRadius: 12, justifyContent: 'center' },
-  optBtn: { borderRadius: 13, borderWidth: 1.5, padding: 13 },
-  explainBox: { borderRadius: 14, borderWidth: 1.5, padding: 13, gap: 6, marginTop: 6 },
-});

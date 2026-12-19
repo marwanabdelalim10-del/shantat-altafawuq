@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -199,8 +199,16 @@ const WHEEL_REWARDS = [
   { key: 'coins100', label: '+100 رصيد إضافي', short: '+100 رصيد', color: '#e11d48' },
 ];
 
+function pickRandomRewardIndex(length) {
+  return Math.floor(Math.random() * length);
+}
+
+function buildShareFilename() {
+  return `shantat-altafawuq-${Date.now()}.png`;
+}
+
 export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose }) {
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  const [spinAnim] = useState(() => new Animated.Value(0));
   const [spinning, setSpinning] = useState(false);
   const [wonReward, setWonReward] = useState(null);
   const [infoMsg, setInfoMsg] = useState('');
@@ -215,7 +223,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
     setWonReward(null);
     setSpinning(true);
 
-    const winIndex = Math.floor(Math.random() * WHEEL_REWARDS.length);
+    const winIndex = pickRandomRewardIndex(WHEEL_REWARDS.length);
     const picked = WHEEL_REWARDS[winIndex];
     const targetTurns = 4 + (winIndex / WHEEL_REWARDS.length);
 
@@ -438,7 +446,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         const url = canvas.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
-        a.download = `shantat-altafawuq-${Date.now()}.png`;
+        a.download = buildShareFilename();
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);

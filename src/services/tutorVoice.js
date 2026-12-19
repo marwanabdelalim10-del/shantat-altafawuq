@@ -9,7 +9,12 @@ import { PUBLIC_APP_URL } from './appBackend';
 let activeFallbackTimer = null;
 let activeAudioEl = null;
 let sharedAudioEl = null;
-let activeUtteranceRef = null;
+function setActiveUtterance(utter) {
+  if (typeof globalThis !== 'undefined') {
+    globalThis.__SHANTAT_ACTIVE_UTTERANCE__ = utter || null;
+  }
+}
+
 let activeSpeakDelayTimer = null;
 let activeProgressRaf = null;
 let activeSessionId = 0;
@@ -168,7 +173,7 @@ export function stopTutorSpeech() {
     clearTimeout(activeSpeakDelayTimer);
     activeSpeakDelayTimer = null;
   }
-  activeUtteranceRef = null;
+  setActiveUtterance(null);
   if (activeAudioEl) {
     try {
       activeAudioEl.onplay = null;
@@ -333,7 +338,7 @@ export async function speakTutorText(
         const speakNow = () => {
           if (mySession !== activeSessionId) return;
           const utter = new window.SpeechSynthesisUtterance(cleanText);
-          activeUtteranceRef = utter; // Prevent Chrome GC mid-speech!
+          setActiveUtterance(utter); // Prevent Chrome GC mid-speech!
           utter.voice = chosen;
           utter.lang = chosen.lang;
           if (onProvider) onProvider('browser-natural');
@@ -370,7 +375,7 @@ export async function speakTutorText(
             if (finished || mySession !== activeSessionId) return;
             finished = true;
             stopProgressLoop();
-            activeUtteranceRef = null;
+            setActiveUtterance(null);
             if (activeFallbackTimer) {
               clearTimeout(activeFallbackTimer);
               activeFallbackTimer = null;

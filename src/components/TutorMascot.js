@@ -155,14 +155,6 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
     inputRange: [0, 0.5, 1],
     outputRange: ['0deg', '-2.5deg', '2.5deg'],
   });
-  const ringColor =
-    state === 'talking'
-      ? '#10B981'
-      : state === 'celebrating'
-        ? '#F97316'
-        : state === 'thinking'
-          ? '#F59E0B'
-          : persona.accent;
 
   const stateBadge =
     state === 'listening'

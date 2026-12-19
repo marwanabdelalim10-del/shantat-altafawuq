@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { ListSkeleton } from '../components/Skeleton';

@@ -1,0 +1,188 @@
+// Shared constants, normalization, quota, and segment sanitization helpers for the AI Tutor API.
+
+const RATE_WINDOW_SEC = 15 * 60;
+const RATE_MAX = 30;
+const LESSON_CACHE_TTL_SEC = 7 * 24 * 60 * 60;
+const QA_CACHE_TTL_SEC = 24 * 60 * 60;
+const LESSON_SCHEMA_VERSION = 3;
+
+const DAILY_CHAT_LIMIT = 12;
+const DAILY_QUOTA_MAP = globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ || new Map();
+globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ = DAILY_QUOTA_MAP;
+
+function normalizeArabicQuestion(raw = '') {
+  return String(raw || '')
+    .replace(/[\u064B-\u065F\u0670]/g, '') // strip Arabic diacritics
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[؟،؛«»]/g, ' ')
+    .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+    .replace(/^(?:لو سمحت|يا مستر|يا أستاذ|يا استاذ|ممكن|عايز اعرف|عايزه اعرف|قولي|اشرحلي|اشرح لي)\s+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 160);
+}
+
+function buildQaKey({ gradeId = '', subjectId = '', gradeName = '', subjectName = '', question = '' }) {
+  const g = String(gradeId || gradeName || 'general').trim().toLowerCase().slice(0, 40);
+  const s = String(subjectId || subjectName || 'subject').trim().toLowerCase().slice(0, 40);
+  const q = normalizeArabicQuestion(question);
+  return `${g}::${s}::${q}`;
+}
+
+function checkDailyChatQuota(actorKey) {
+  // Backwards-compatible synchronous helper kept solely for unit tests.
+  // Production handler uses distributed Redis `consumeDailyQuota`.
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${day}|${String(actorKey || 'anon').slice(0, 80)}`;
+  if (DAILY_QUOTA_MAP.size > 2000) {
+    for (const k of DAILY_QUOTA_MAP.keys()) {
+      if (!k.startsWith(day)) DAILY_QUOTA_MAP.delete(k);
+    }
+  }
+  const used = DAILY_QUOTA_MAP.get(key) || 0;
+  if (used >= DAILY_CHAT_LIMIT) {
+    return { allowed: false, used, limit: DAILY_CHAT_LIMIT, remaining: 0 };
+  }
+  const next = used + 1;
+  DAILY_QUOTA_MAP.set(key, next);
+  return { allowed: true, used: next, limit: DAILY_CHAT_LIMIT, remaining: Math.max(0, DAILY_CHAT_LIMIT - next) };
+}
+
+const OFF_TOPIC_RE = /(?:كلمة مرور|باسورد|رقم تليفون|موبايل|واتساب|فيسبوك|اختراق|هكر|سياسة|عنف|انتحار|أغنية|فيلم)/i;
+
+// Purely pedagogical, subject-specific teaching playbooks (100% original curriculum methodology)
+const SUBJECT_PLAYBOOKS = {
+  arabic:
+    'أسلوب تدريس اللغة العربية: ركّز على مفاتيح الإعراب السريعة والبلاغة المبسّطة، اعرض جُملًا تطبيقية مضبوطة بالشكل على السبورة، وفرّق بين القواعد المتشابهة في مقارنة قصيرة مع تنبيه على الجُمل الخادعة في الامتحان.',
+  physics:
+    'أسلوب تدريس الفيزياء: ابدأ بتشبيه بسيط من الحياة اليومية، ثم اكتب القانون ووحدات القياس بدقة، واحرص في الأمثلة على خطوات ثابتة (المعطيات -> التحويل -> القانون -> التعويض -> الوحدة) مع الإشارة للعلاقات البيانية الطردية والعكسية.',
+  chemistry:
+    'أسلوب تدريس الكيمياء: اربط التفاعلات والمعادلات كسلسلة منطقية مترابطة، وضّح شروط التفاعل ووزن المعادلة وألوان الرواسب أو الغازات عند وجودها، ونبّه على تريكات التمييز العملي بين المركبات.',
+  biology:
+    'أسلوب تدريس الأحياء: بسّط العمليات الحيوية بالربط بين التركيب والوظيفة، وركّز على العلاقات الطردية والعكسية والرسومات البيانية وتفاصيل المقارنات الدقيقة في المنهج المصري.',
+  science:
+    'أسلوب تدريس العلوم: اشرح الظاهرة بمثال يومي ملموس، ولخّص التعريفات والمقارنات في نقاط قصيرة منظمة، وحل المسائل أو المعادلات بخطوات سهلة وواضحة.',
+  integrated_science:
+    'أسلوب تدريس العلوم المتكاملة: اربط بين الفيزياء والكيمياء والأحياء في الظاهرة الواحدة بمثال من البيئة المصرية، ووضّح الأسباب والنتائج العلمية بدقة وبساطة.',
+  math:
+    'أسلوب تدريس الرياضيات: تدرّج من الفكرة التأسيسية السهلة إلى فكرة الامتحان، واكتب خطوات الحل مرتبة رقميًا على السبورة، ونبّه بوضوح على أخطاء الإشارات والاختصارات وطرق التحقق السريع في أسئلة الاختيار من متعدد.',
+  english:
+    'أسلوب تدريس اللغة الإنجليزية: اشرح القاعدة بالمصرية الواضحة، واعرض الصيغة الأساسية (Form) والكلمات الدالة (Keywords)، وميّز بين الكلمات المتشابهة مع مثالين واضحين وتريكة اختيار من متعدد.',
+  history:
+    'أسلوب تدريس التاريخ: استخدم السرد القصصي الشيق الذي يربط الأحداث ببعضها (الأسباب -> الحدث -> النتائج)، وركّز على المفاتيح التحليلية والاستنتاجية لأسئلة النظام الجديد بدل الحفظ الصم.',
+  geography:
+    'أسلوب تدريس الجغرافيا: اربط المفاهيم الجغرافية بالخريطة والواقع المعاصر، ووضّح العوامل المؤثرة والنتائج المترتبة، واعطِ الطالب مفاتيح لفظية للتمييز بين الاختيارات المتقاربة.',
+  social:
+    'أسلوب تدريس الدراسات الاجتماعية: احكِ الأحداث التاريخية بأسلوب قصصي مشوّق واربط الجغرافيا بالخريطة والموقع، مع تلخيص «بم تفسر» و«ما النتائج المترتبة» في نقاط واضحة.',
+  philosophy:
+    'أسلوب تدريس الفلسفة والمنطق: قرّب الفكرة الفلسفية بموقف حياتي يومي واضح، واعرض مفاتيح التفريق بين المذاهب أو الفلاسفة والحدود المنطقية لحل أسئلة المواقف في النظام الجديد.',
+  psychology:
+    'أسلوب تدريس علم النفس والاجتماع: اربط كل نظرية أو ظاهرة بمثال واقعي يعيشه الطالب، ووضّح الفروق الدقيقة بين المفاهيم المتقاربة بمفاتيح لفظية مباشرة.',
+  ict:
+    'أسلوب تدريس تكنولوجيا المعلومات: اشرح المفهوم التقني بمثال يومي من الموبايل والإنترنت، وركّز على الاستخدام العملي الآمن والخطوات المرتبة.',
+};
+
+function getSubjectPlaybook(subjectId = '') {
+  const key = String(subjectId || '').trim().toLowerCase();
+  return SUBJECT_PLAYBOOKS[key] || SUBJECT_PLAYBOOKS.science;
+}
+
+function buildLessonKey({
+  gradeId = '',
+  subjectId = '',
+  gradeName = '',
+  subjectName = '',
+  lessonTitle = '',
+  prefix = '',
+}) {
+  const norm = (s) =>
+    String(s || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .slice(0, 80);
+  const g = norm(gradeId || gradeName || 'general');
+  const s = norm(subjectId || subjectName || 'subject');
+  const l = norm(lessonTitle || 'lesson');
+  return prefix ? `${prefix}::${g}::${s}::${l}` : `${g}::${s}::${l}`;
+}
+
+function cleanSpeechText(text = '') {
+  return String(text || '')
+    .replace(/[*#_`~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const VALID_BLOCK_TYPES = new Set(['hook', 'concept', 'formula', 'example', 'trap', 'summary']);
+const VALID_TIERS = new Set(['basic', 'medium', 'advanced']);
+
+function sanitizeSegments(raw) {
+  if (!Array.isArray(raw)) return null;
+  const defaultTypes = ['hook', 'concept', 'formula', 'example', 'trap'];
+  const defaultTiers = ['basic', 'basic', 'medium', 'advanced', 'advanced'];
+  const cleaned = raw
+    .slice(0, 6)
+    .map((seg, i) => {
+      const title = String(seg?.title || `فقرة ${i + 1}`).trim().slice(0, 120);
+      const boardTitle = String(seg?.boardTitle || title).trim().slice(0, 120);
+      const rawType = String(seg?.blockType || defaultTypes[i] || 'concept').trim().toLowerCase();
+      const blockType = VALID_BLOCK_TYPES.has(rawType) ? rawType : defaultTypes[i] || 'concept';
+      const rawTier = String(seg?.difficultyTier || defaultTiers[i] || 'medium').trim().toLowerCase();
+      const difficultyTier = VALID_TIERS.has(rawTier) ? rawTier : defaultTiers[i] || 'medium';
+      const boardPoints = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
+        .map((p) => String(p || '').trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      const beatExplanations = (Array.isArray(seg?.beatExplanations) ? seg.beatExplanations : [])
+        .map((b) => cleanSpeechText(b || ''))
+        .filter(Boolean)
+        .slice(0, 6);
+      const speechText = cleanSpeechText(seg?.speechText || '');
+      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 200) : '';
+      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 200) : '';
+      const examKeywords = (Array.isArray(seg?.examKeywords) ? seg.examKeywords : [])
+        .map((kw) => ({
+          clue: String(kw?.clue || '').trim().slice(0, 100),
+          action: String(kw?.action || '').trim().slice(0, 140),
+        }))
+        .filter((kw) => kw.clue && kw.action)
+        .slice(0, 3);
+      if (!speechText || boardPoints.length === 0) return null;
+      const out = { title, blockType, difficultyTier, boardTitle, boardPoints, speechText };
+      if (beatExplanations.length > 0) {
+        out.beatExplanations = beatExplanations;
+      }
+      if (trapWrong && trapRight) {
+        out.trapWrong = trapWrong;
+        out.trapRight = trapRight;
+      }
+      if (examKeywords.length > 0) {
+        out.examKeywords = examKeywords;
+      }
+      return out;
+    })
+    .filter(Boolean);
+  return cleaned.length >= 3 ? cleaned : null;
+}
+
+module.exports = {
+  RATE_WINDOW_SEC,
+  RATE_MAX,
+  LESSON_CACHE_TTL_SEC,
+  QA_CACHE_TTL_SEC,
+  LESSON_SCHEMA_VERSION,
+  DAILY_CHAT_LIMIT,
+  OFF_TOPIC_RE,
+  SUBJECT_PLAYBOOKS,
+  normalizeArabicQuestion,
+  buildQaKey,
+  checkDailyChatQuota,
+  getSubjectPlaybook,
+  buildLessonKey,
+  cleanSpeechText,
+  sanitizeSegments,
+};

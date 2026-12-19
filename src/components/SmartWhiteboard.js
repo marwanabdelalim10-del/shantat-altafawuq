@@ -510,7 +510,7 @@ const SKETCH_STEP_META = [
   { tag: '5 • خلاصة الامتحان', color: '#F472B6', border: 'rgba(244, 114, 182, 0.45)', bg: 'rgba(244, 114, 182, 0.14)' },
 ];
 
-export default function SmartWhiteboard({
+function SmartWhiteboard({
   theme,
   subjectId,
   segment,
@@ -1267,3 +1267,5 @@ const styles = StyleSheet.create({
   },
   trapTxt: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: '600', textAlign: 'right', lineHeight: 20 },
 });
+
+export default React.memo(SmartWhiteboard);

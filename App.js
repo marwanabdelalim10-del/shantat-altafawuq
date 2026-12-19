@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Platform, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, useColorScheme } from 'react-native';
+import { styles } from './src/styles/appStyles';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +11,7 @@ import {
   Cairo_700Bold,
   Cairo_800ExtraBold,
 } from '@expo-google-fonts/cairo';
-import { COLORS, LIGHT_THEME, DARK_THEME } from './src/theme';
+import { LIGHT_THEME, DARK_THEME } from './src/theme';
 import { getTracksForGrade } from './src/data/curriculum';
 import LandingScreen from './src/screens/LandingScreen';
 import AuthScreen from './src/screens/AuthScreen';
@@ -79,11 +80,6 @@ export default function App() {
   const toggleThemeMode = () => setThemePref(effectiveMode === 'light' ? 'dark' : 'light');
 
   useEffect(() => {
-    loadSavedSession().then((saved) => {
-      if (saved) {
-        handleLogin(saved);
-      }
-    });
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'شنطة التفوق';
       if (!document.getElementById('shantat-google-fonts')) {
@@ -170,6 +166,25 @@ export default function App() {
   const [showTutor, setShowTutor] = useState(false);
   const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
   const [showShareModal, setShowShareModal] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadSavedSession().then((saved) => {
+      if (!active || !saved) return;
+      setUser(saved);
+      const trs = getTracksForGrade(saved.system, saved.grade);
+      const tr = trs.find((t) => t.id === saved.track) || trs[0];
+      setSelectedSubject(tr.subjects[0].id);
+      setScreen('hub');
+      if (saved.isNewSignup && !saved.isGuest) {
+        setStudyPlanOnboarding(true);
+        setShowStudyPlan(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [studyPlan, setStudyPlan] = useState(null);
   const [completedNodes, setCompletedNodes] = useState([]);
   const stateHydratedForRef = useRef(null);
@@ -951,46 +966,3 @@ export default function App() {
 
   return <SafeAreaProvider>{content}</SafeAreaProvider>;
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#f3f6fa',
-  },
-  webAppContainer: {
-    flex: 1,
-    width: '100%',
-    minHeight: 0,
-    overflow: Platform.OS === 'web' ? 'hidden' : undefined,
-  },
-  webFixedViewport: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    minHeight: 0,
-    overflow: 'hidden',
-  },
-  toastBanner: {
-    position: 'absolute',
-    top: 16,
-    left: 16,
-    right: 16,
-    maxWidth: 520,
-    alignSelf: 'center',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    zIndex: 9999,
-    elevation: 10,
-  },
-  toastText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-});

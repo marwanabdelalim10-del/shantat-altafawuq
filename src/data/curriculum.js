@@ -917,7 +917,6 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
   let totalNodes = 0;
   let completedCount = 0;
   let nextTargetNode = null;
-  let previousUnitCompleted = true;
 
   Array.from(unitsMap.entries())
     .slice(0, 8)
@@ -977,8 +976,6 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
       if (!examDone && !nextTargetNode) {
         nextTargetNode = unitExamNode;
       }
-
-      previousUnitCompleted = true;
 
       regions.push({
         id: `${bankKey}::region_${uIdx}`,
