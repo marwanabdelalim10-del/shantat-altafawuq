@@ -35,5 +35,6 @@ Every existing file you audit and every new line of code you write MUST strictly
 - Graceful Error Handling: Use structured `try/catch` and user-friendly Arabic error messages so the app never white-screens.
 
 ## 5. Verification Gate & Review Format
+- **Workspace Skill:** Always follow [`.agent/skills/shantat-secure-dev/SKILL.md`](.agent/skills/shantat-secure-dev/SKILL.md) for all P0/P1/P2 features, API edits, DB migrations, UI edits, and reviews.
 - Every code change MUST pass `npm run lint` and `npm test`. Add/update tests under `tests/` for every security or auth fix.
 - For code reviews, output in order: (1) Scorecard 1–10 (Clean Code / Security / Performance), (2) Findings by Severity (Critical/High/Medium/Low), (3) Safe Refactor/Fix Plan, (4) Deployment & Config Notes (var names only, never values).
