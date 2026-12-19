@@ -2,9 +2,14 @@ import { Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSecureItem, setSecureItem, deleteSecureItem } from './secureStorage';
 
-// Cloud API endpoint (auto-detects current web origin or configured EXPO_PUBLIC_API_URL)
+// Cloud API endpoint (auto-detects current web origin; routes localhost dev preview to live API)
+const isLocalDevWeb =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  /^(localhost|127\.0\.0\.1)$/i.test(window.location?.hostname || '');
+
 export const PUBLIC_APP_URL =
-  Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin && !isLocalDevWeb
     ? window.location.origin
     : process.env.EXPO_PUBLIC_API_URL || 'https://shantat-altafawuq.vercel.app';
 
@@ -224,6 +229,8 @@ export async function pingUserPresence(user) {
 export async function registerAccount({
   name,
   identifier,
+  phone,
+  email,
   password,
   role,
   system,
@@ -234,15 +241,21 @@ export async function registerAccount({
 }) {
   const cleanName = String(name || '').trim();
   const cleanId = normalizeIdentifier(identifier);
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPhone = String(phone || '').trim();
   const cleanPass = String(password || '').trim();
 
   if (cleanName.length < 2) {
     return { ok: false, error: 'يرجى كتابة الاسم الكامل بشكل صحيح.' };
   }
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanId);
-  const isPhone = /^01[0125]\d{8}$/.test(cleanId);
-  if (!isEmail && !isPhone) {
-    return { ok: false, error: 'يرجى إدخال رقم موبايل مصري صحيح (11 رقماً) أو بريد إلكتروني صحيح.' };
+  const isEgyptPhone = /^01[0125]\d{8}$/.test(cleanId);
+  const isIntlPhone = /^\+\d{9,15}$/.test(cleanId);
+  if (!isEmail && !isEgyptPhone && !isIntlPhone) {
+    return { ok: false, error: 'يرجى إدخال رقم موبايل صحيح مع كود الدولة أو بريد إلكتروني صحيح.' };
+  }
+  if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'يرجى إدخال البريد الإلكتروني بصيغة صحيحة (مثال: name@mail.com).' };
   }
   if (cleanPass.length < 8) {
     return { ok: false, error: 'كلمة المرور يجب ألا تقل عن 8 أحرف أو أرقام.' };
@@ -252,6 +265,8 @@ export async function registerAccount({
     id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: cleanName,
     identifier: cleanId,
+    phone: cleanPhone || (isEgyptPhone || isIntlPhone ? cleanId : ''),
+    email: cleanEmail || (isEmail ? cleanId : ''),
     passwordHash: btoaSafe(cleanPass),
     role: role || 'student',
     system: system || 'thanawiya',

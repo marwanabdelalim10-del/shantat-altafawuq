@@ -8,34 +8,196 @@ import { PUBLIC_APP_URL } from './appBackend';
 
 let activeFallbackTimer = null;
 let activeAudioEl = null;
+let sharedAudioEl = null;
+function setActiveUtterance(utter) {
+  if (typeof globalThis !== 'undefined') {
+    globalThis.__SHANTAT_ACTIVE_UTTERANCE__ = utter || null;
+  }
+}
+
+let activeSpeakDelayTimer = null;
+let activeProgressRaf = null;
 let activeSessionId = 0;
+
+// In-memory cache & in-flight deduplication for Cloud Human TTS (enables 0ms beat transitions!)
+const CLOUD_AUDIO_CACHE = new Map();
+const CLOUD_AUDIO_INFLIGHT = new Map();
+let cloudTtsCooldownUntil = 0;
+let voicesWaitDone = false;
+
+function makeCacheKey(cleanText, voice, rate) {
+  return `${voice || 'shakir'}|${Number(rate) || 1}|${cleanText}`;
+}
 
 export function isSpeechSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
 }
 
+function stopProgressLoop() {
+  if (activeProgressRaf && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(activeProgressRaf);
+  }
+  activeProgressRaf = null;
+}
+
+// Pre-fetch Cloud Human Egyptian Audio in the background while the previous beat is speaking
+export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, timeoutMs = 11000 } = {}) {
+  if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
+  const cleanText = normalizeArabicMathSpeech(rawText);
+  if (!cleanText) return null;
+  const key = makeCacheKey(cleanText, voice, rate);
+  if (CLOUD_AUDIO_CACHE.has(key)) return CLOUD_AUDIO_CACHE.get(key);
+  if (Date.now() < cloudTtsCooldownUntil) return null;
+  if (CLOUD_AUDIO_INFLIGHT.has(key)) return CLOUD_AUDIO_INFLIGHT.get(key);
+
+  const reqPromise = (async () => {
+    let abortTimer = null;
+    try {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      if (controller) {
+        abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+      }
+      const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice, rate }),
+        signal: controller ? controller.signal : undefined,
+      });
+      if (abortTimer) clearTimeout(abortTimer);
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok && data?.audioBase64) {
+          const entry = {
+            audioBase64: data.audioBase64,
+            mimeType: data.mimeType || 'audio/mpeg',
+            provider: data.provider || 'cloud-egyptian',
+          };
+          if (CLOUD_AUDIO_CACHE.size > 40) {
+            const firstKey = CLOUD_AUDIO_CACHE.keys().next().value;
+            CLOUD_AUDIO_CACHE.delete(firstKey);
+          }
+          CLOUD_AUDIO_CACHE.set(key, entry);
+          return entry;
+        }
+        if (data?.fallback === 'browser') {
+          cloudTtsCooldownUntil = Date.now() + 45000;
+        }
+      }
+    } catch {
+      if (abortTimer) clearTimeout(abortTimer);
+    } finally {
+      CLOUD_AUDIO_INFLIGHT.delete(key);
+    }
+    return null;
+  })();
+
+  CLOUD_AUDIO_INFLIGHT.set(key, reqPromise);
+  return reqPromise;
+}
+
+// Wait briefly (max 350ms, once) for Chrome/Edge Online Natural Arabic voices to load
+async function getLoadedVoices(synth) {
+  if (!synth || typeof synth.getVoices !== 'function') return [];
+  const list = synth.getVoices();
+  if ((list && list.length > 0) || voicesWaitDone) return list || [];
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      voicesWaitDone = true;
+      resolve(synth.getVoices ? synth.getVoices() : []);
+    };
+    const t = setTimeout(finish, 350);
+    try {
+      const prev = synth.onvoiceschanged;
+      synth.onvoiceschanged = () => {
+        clearTimeout(t);
+        if (typeof prev === 'function') prev();
+        finish();
+      };
+    } catch {
+      clearTimeout(t);
+      finish();
+    }
+  });
+}
+
+// Call synchronously inside user click handler ("ابدأ الدرس") to unlock Chrome/Edge audio & speechSynthesis
+export function unlockTutorAudio() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof window.Audio === 'function') {
+      if (!sharedAudioEl) {
+        sharedAudioEl = new window.Audio();
+        sharedAudioEl.preload = 'auto';
+      }
+      // Prime audio element silently during the user gesture so subsequent Beats play without autoplay block
+      sharedAudioEl.muted = true;
+      sharedAudioEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const p = sharedAudioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          sharedAudioEl.pause();
+          sharedAudioEl.muted = false;
+        }).catch(() => {
+          sharedAudioEl.muted = false;
+        });
+      } else {
+        sharedAudioEl.muted = false;
+      }
+    }
+  } catch {
+    // Ignore audio prime errors
+  }
+  try {
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }
+  } catch {
+    // Ignore speechSynthesis prime errors
+  }
+}
+
 export function stopTutorSpeech() {
   activeSessionId += 1;
+  stopProgressLoop();
   if (activeFallbackTimer) {
     clearTimeout(activeFallbackTimer);
     activeFallbackTimer = null;
   }
+  if (activeSpeakDelayTimer) {
+    clearTimeout(activeSpeakDelayTimer);
+    activeSpeakDelayTimer = null;
+  }
+  setActiveUtterance(null);
   if (activeAudioEl) {
     try {
+      activeAudioEl.onplay = null;
+      activeAudioEl.onended = null;
+      activeAudioEl.onerror = null;
       activeAudioEl.pause();
-      activeAudioEl.src = '';
+      activeAudioEl.currentTime = 0;
     } catch {}
     activeAudioEl = null;
   }
   try {
     if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     }
   } catch {
     // Ignore browser speech cancel errors
   }
 }
 
+// STRICT HUMAN-ONLY VOICE PICKER:
+// Only accepts Online Neural / Natural voices (e.g. Microsoft Shakir/Salma Online Natural in Edge, Google العربية).
+// STRICTLY REJECTS offline robotic desktop SAPI voices so a robotic voice NEVER plays again!
 function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   if (!Array.isArray(voices) || voices.length === 0) return null;
   const wantFemale = voicePref === 'salma';
@@ -52,120 +214,240 @@ function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   });
   if (neuralEg) return neuralEg;
 
-  // 2. Any Neural/Online Arabic voice
+  // 2. Any Online Neural/Natural or Google Arabic voice (still human-sounding)
   const anyNatural = arVoices.find((v) => /natural|online|neural|google/i.test(v.name || ''));
   if (anyNatural) return anyNatural;
 
-  // 3. Any ar-EG voice
-  const anyEg = arVoices.find((v) => /ar[-_]eg/i.test(v.lang || ''));
-  if (anyEg) return anyEg;
-
-  return arVoices[0];
+  // 3. NEVER fall back to offline robotic desktop voices! Return null so silent visual mode runs cleanly instead.
+  return null;
 }
 
-export async function speakTutorText(text, { voice = 'shakir', rate = 1, onStart, onEnd, onProvider } = {}) {
+// Normalize scientific formulas & symbols into natural spoken Egyptian Arabic
+export function normalizeArabicMathSpeech(raw = '') {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s
+    .replace(/ρe|ρ_e|pe/g, ' رو إي ')
+    .replace(/ρ/g, ' رو ')
+    .replace(/Ω\s*[·.]\s*m/g, ' أوم متر ')
+    .replace(/Ω/g, ' أوم ')
+    .replace(/π/g, ' باي ')
+    .replace(/Δ/g, ' دلتا ')
+    .replace(/Σ|∑/g, ' سيجما ')
+    .replace(/λ/g, ' لامدا ')
+    .replace(/μ/g, ' ميو ')
+    .replace(/θ/g, ' سيتا ')
+    .replace(/→|←|⇒/g, ' يؤدي إلى ')
+    .replace(/≤/g, ' أصغر من أو يساوي ')
+    .replace(/≥/g, ' أكبر من أو يساوي ')
+    .replace(/≠/g, ' لا يساوي ')
+    .replace(/×/g, ' في ')
+    .replace(/÷/g, ' على ')
+    .replace(/=/g, ' يساوي ')
+    .replace(/²/g, ' تربيع ')
+    .replace(/³/g, ' تكعيب ')
+    .replace(/\s*\/\s*/g, ' على ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return s;
+}
+
+export async function speakTutorText(
+  text,
+  { voice = 'shakir', rate = 1, onStart, onProgress, onEnd, onProvider } = {}
+) {
   stopTutorSpeech();
   const mySession = activeSessionId;
-  const cleanText = String(text || '').trim();
+  const cleanText = normalizeArabicMathSpeech(text);
   if (!cleanText) {
     if (onEnd) onEnd();
     return;
   }
 
-  // 1. Try Cloud Human Egyptian Arabic TTS first (/api/tts)
+  // 1. Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency, fast 2.8s live cap so lesson NEVER freezes!)
   if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
     try {
-      const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText, voice, rate }),
-      });
+      const entry = await prefetchTutorAudio(cleanText, { voice, rate, timeoutMs: 2800 });
       if (mySession !== activeSessionId) return;
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.ok && data?.audioBase64) {
-          const audio = new window.Audio(`data:${data.mimeType || 'audio/mpeg'};base64,${data.audioBase64}`);
-          audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-          activeAudioEl = audio;
-          if (onProvider) onProvider(data.provider || 'cloud-egyptian');
-          audio.onplay = () => {
-            if (mySession === activeSessionId && onStart) onStart();
-          };
-          audio.onended = () => {
-            if (mySession === activeSessionId) {
-              activeAudioEl = null;
-              if (onEnd) onEnd();
-            }
-          };
-          audio.onerror = () => {
-            if (mySession === activeSessionId) {
-              activeAudioEl = null;
-              if (onEnd) onEnd();
-            }
-          };
-          await audio.play();
-          return;
-        }
+      if (entry && entry.audioBase64) {
+        const audio = sharedAudioEl || new window.Audio();
+        sharedAudioEl = audio;
+        audio.muted = false;
+        audio.volume = 1;
+        audio.src = `data:${entry.mimeType};base64,${entry.audioBase64}`;
+        audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+        activeAudioEl = audio;
+        if (onProvider) onProvider(entry.provider || 'cloud-egyptian');
+
+        const pumpProgress = () => {
+          if (mySession !== activeSessionId || !activeAudioEl) return;
+          if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+            const p = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+            if (onProgress) onProgress(p);
+          }
+          if (!audio.paused && !audio.ended && typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpProgress);
+          }
+        };
+
+        audio.onplay = () => {
+          if (mySession !== activeSessionId) return;
+          if (onStart) onStart();
+          if (onProgress) onProgress(0.01);
+          if (typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpProgress);
+          }
+        };
+        audio.onended = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            if (onProgress) onProgress(1);
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        audio.onerror = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        await audio.play();
+        return;
       }
     } catch {
-      // Fall through cleanly to browser voice
+      // Fall through cleanly to browser Natural voice
     }
   }
 
   if (mySession !== activeSessionId) return;
 
-  // 2. Browser Natural Arabic Voice Fallback
+  // 2. Browser Online Natural Egyptian Voice Fallback (awaits voiceschanged so robotic SAPI voice is avoided!)
   if (isSpeechSupported()) {
     try {
-      const utter = new window.SpeechSynthesisUtterance(cleanText);
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
+      const voices = await getLoadedVoices(synth);
+      if (mySession !== activeSessionId) return;
+
       const chosen = pickBestEgyptianVoice(voices, voice);
+      // STRICT HUMAN VOICE POLICY: if no Online Neural/Natural voice exists on this browser,
+      // skip speechSynthesis completely (NEVER play robotic desktop SAPI voice!) and run smooth visual mode.
       if (chosen) {
-        utter.voice = chosen;
-        utter.lang = chosen.lang;
-        const isNatural = /natural|online|neural|google/i.test(chosen.name || '');
-        if (onProvider) onProvider(isNatural ? 'browser-natural' : 'browser-local');
-      } else {
-        utter.lang = 'ar-EG';
-        if (onProvider) onProvider('browser-local');
+        const speakNow = () => {
+          if (mySession !== activeSessionId) return;
+          const utter = new window.SpeechSynthesisUtterance(cleanText);
+          setActiveUtterance(utter); // Prevent Chrome GC mid-speech!
+          utter.voice = chosen;
+          utter.lang = chosen.lang;
+          if (onProvider) onProvider('browser-natural');
+          utter.volume = 1;
+          utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+          utter.pitch = voice === 'salma' ? 1.04 : 0.98;
+
+          let finished = false;
+          let started = false;
+          let startTs = 0;
+          const estMs = Math.max(2800, Math.min(28000, Math.round((cleanText.length * 76) / (utter.rate || 1))));
+
+          const fireStartOnce = () => {
+            if (started || mySession !== activeSessionId) return;
+            started = true;
+            startTs = Date.now();
+            if (onStart) onStart();
+            if (onProgress) onProgress(0.02);
+            const pumpSpeech = () => {
+              if (finished || mySession !== activeSessionId) return;
+              const elapsed = Date.now() - startTs;
+              const estP = Math.max(0.02, Math.min(0.96, elapsed / estMs));
+              if (onProgress) onProgress(estP);
+              if (typeof requestAnimationFrame === 'function') {
+                activeProgressRaf = requestAnimationFrame(pumpSpeech);
+              }
+            };
+            if (typeof requestAnimationFrame === 'function') {
+              activeProgressRaf = requestAnimationFrame(pumpSpeech);
+            }
+          };
+
+          const done = () => {
+            if (finished || mySession !== activeSessionId) return;
+            finished = true;
+            stopProgressLoop();
+            setActiveUtterance(null);
+            if (activeFallbackTimer) {
+              clearTimeout(activeFallbackTimer);
+              activeFallbackTimer = null;
+            }
+            if (onProgress) onProgress(1);
+            if (onEnd) onEnd();
+          };
+
+          const handleEndOrError = () => {
+            if (mySession !== activeSessionId || finished) return;
+            if (!started || Date.now() - startTs < 500) {
+              fireStartOnce();
+              if (activeFallbackTimer) clearTimeout(activeFallbackTimer);
+              const safeMs = Math.min(8500, Math.max(3000, estMs));
+              activeFallbackTimer = setTimeout(done, safeMs);
+            } else {
+              done();
+            }
+          };
+
+          utter.onstart = fireStartOnce;
+          utter.onboundary = (ev) => {
+            if (mySession !== activeSessionId || finished) return;
+            if (!started) fireStartOnce();
+            if (typeof ev?.charIndex === 'number' && cleanText.length > 0 && onProgress) {
+              onProgress(Math.max(0.02, Math.min(0.98, ev.charIndex / cleanText.length)));
+            }
+          };
+          utter.onend = handleEndOrError;
+          utter.onerror = handleEndOrError;
+
+          setTimeout(() => {
+            if (!started && !finished && mySession === activeSessionId) {
+              fireStartOnce();
+            }
+          }, 220);
+
+          activeFallbackTimer = setTimeout(done, estMs + 3500);
+          synth.speak(utter);
+        };
+
+        activeSpeakDelayTimer = setTimeout(speakNow, 45);
+        return;
       }
-      utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-      utter.pitch = voice === 'salma' ? 1.08 : 0.98;
-
-      let finished = false;
-      const done = () => {
-        if (finished || mySession !== activeSessionId) return;
-        finished = true;
-        if (activeFallbackTimer) {
-          clearTimeout(activeFallbackTimer);
-          activeFallbackTimer = null;
-        }
-        if (onEnd) onEnd();
-      };
-
-      utter.onstart = () => {
-        if (mySession === activeSessionId && onStart) onStart();
-      };
-      utter.onend = done;
-      utter.onerror = done;
-
-      const estMs = Math.max(2500, Math.min(25000, Math.round((cleanText.length * 75) / (utter.rate || 1))));
-      activeFallbackTimer = setTimeout(done, estMs + 2500);
-
-      if (onStart) onStart();
-      window.speechSynthesis.speak(utter);
-      return;
     } catch {
       // Fall through to timed reading fallback
     }
   }
 
-  // 3. Timed reading animation fallback
+  // 3. Timed visual animation fallback (ZERO robotic SAPI voice ever!)
   if (onProvider) onProvider('silent-timer');
+  const startTs = Date.now();
+  const estMs = Math.max(2600, Math.min(11000, Math.round((cleanText.length * 60) / (Number(rate) || 1))));
   if (onStart) onStart();
-  const estMs = Math.max(2200, Math.min(12000, Math.round((cleanText.length * 60) / (Number(rate) || 1))));
+  if (onProgress) onProgress(0.02);
+  const pumpSilent = () => {
+    if (mySession !== activeSessionId) return;
+    const p = Math.max(0.02, Math.min(0.98, (Date.now() - startTs) / estMs));
+    if (onProgress) onProgress(p);
+    if (p < 0.98 && typeof requestAnimationFrame === 'function') {
+      activeProgressRaf = requestAnimationFrame(pumpSilent);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    activeProgressRaf = requestAnimationFrame(pumpSilent);
+  }
   activeFallbackTimer = setTimeout(() => {
+    stopProgressLoop();
     activeFallbackTimer = null;
-    if (mySession === activeSessionId && onEnd) onEnd();
+    if (mySession === activeSessionId) {
+      if (onProgress) onProgress(1);
+      if (onEnd) onEnd();
+    }
   }, estMs);
 }

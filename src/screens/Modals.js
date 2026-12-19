@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   Animated,
   Easing,
   Share,
+  Linking,
   StyleSheet,
   Alert,
   Platform,
@@ -190,7 +191,7 @@ export function VictoryModal({ theme, visible, winTime, earnedXp, standings = []
 }
 
 const WHEEL_REWARDS = [
-  { key: 'xp150', label: '+150 XP إضافية', short: '+150 XP', color: '#f97316' },
+  { key: 'xp150', label: '+150 XP إضافية', short: '+150 XP', color: '#7C3AED' },
   { key: 'hint', label: 'تلميح مجاني للتحدي القادم', short: 'تلميح', color: '#0284c7' },
   { key: 'freeze', label: 'بطاقة تجميد وقت إضافية', short: 'تجميد وقت', color: '#7c3aed' },
   { key: 'goldFrame', label: 'إطار ذهبي مميز لحسابك', short: 'إطار ذهبي', color: '#d97706' },
@@ -198,8 +199,16 @@ const WHEEL_REWARDS = [
   { key: 'coins100', label: '+100 رصيد إضافي', short: '+100 رصيد', color: '#e11d48' },
 ];
 
+function pickRandomRewardIndex(length) {
+  return Math.floor(Math.random() * length);
+}
+
+function buildShareFilename() {
+  return `shantat-altafawuq-${Date.now()}.png`;
+}
+
 export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose }) {
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  const [spinAnim] = useState(() => new Animated.Value(0));
   const [spinning, setSpinning] = useState(false);
   const [wonReward, setWonReward] = useState(null);
   const [infoMsg, setInfoMsg] = useState('');
@@ -214,7 +223,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
     setWonReward(null);
     setSpinning(true);
 
-    const winIndex = Math.floor(Math.random() * WHEEL_REWARDS.length);
+    const winIndex = pickRandomRewardIndex(WHEEL_REWARDS.length);
     const picked = WHEEL_REWARDS[winIndex];
     const targetTurns = 4 + (winIndex / WHEEL_REWARDS.length);
 
@@ -262,7 +271,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
                   width: 156,
                   height: 156,
                   borderRadius: 78,
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#14122B',
                   borderColor: theme.primaryBright,
                   borderWidth: 5,
                   transform: [{ rotate }],
@@ -270,7 +279,7 @@ export function WheelModal({ theme, visible, spinsLeft, onSpinReward, onClose })
               ]}
             >
               <View style={{ alignItems: 'center', gap: 4 }}>
-                <AppIcon name="gift" size={38} color="#fb923c" />
+                <AppIcon name="gift" size={38} color="#C4B5FD" />
                 <Text style={{ color: '#fff', fontSize: 12, fontWeight: '900' }}>
                   {spinning ? 'حظ سعيد!' : wonReward ? wonReward.short : 'شنطة التفوق'}
                 </Text>
@@ -361,22 +370,22 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         canvas.height = 1920;
         const ctx = canvas.getContext('2d');
 
-        // Background gradient (#0F172A -> #1E293B)
+        // Background gradient (#14122B -> #1E293B)
         const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-        grad.addColorStop(0, '#0F172A');
+        grad.addColorStop(0, '#14122B');
         grad.addColorStop(1, '#1E293B');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 1080, 1920);
 
         // Outer orange frame
-        ctx.strokeStyle = '#F97316';
+        ctx.strokeStyle = '#7C3AED';
         ctx.lineWidth = 14;
         ctx.strokeRect(48, 48, 984, 1824);
 
         // Top Brand Pill
         ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
         ctx.fillRect(250, 150, 580, 84);
-        ctx.fillStyle = '#FB923C';
+        ctx.fillStyle = '#C4B5FD';
         ctx.font = 'bold 42px Cairo, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('شنطة التفوق • حصاد 2026', 540, 206);
@@ -384,7 +393,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         // Avatar Circle
         ctx.beginPath();
         ctx.arc(540, 460, 130, 0, Math.PI * 2);
-        ctx.fillStyle = '#F97316';
+        ctx.fillStyle = '#7C3AED';
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 96px Cairo, sans-serif';
@@ -414,7 +423,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
           ctx.strokeStyle = 'rgba(249,115,22,0.5)';
           ctx.lineWidth = 3;
           ctx.strokeRect(st.x - 135, 960, 270, 220);
-          ctx.fillStyle = '#FB923C';
+          ctx.fillStyle = '#C4B5FD';
           ctx.font = 'bold 62px Cairo, sans-serif';
           ctx.fillText(st.val, st.x, 1065);
           ctx.fillStyle = '#E2E8F0';
@@ -423,7 +432,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         });
 
         // Achievement Badge (real student stats only — zero hardcoded percentages)
-        ctx.fillStyle = '#F97316';
+        ctx.fillStyle = '#7C3AED';
         ctx.fillRect(140, 1320, 800, 110);
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 38px Cairo, sans-serif';
@@ -437,7 +446,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
         const url = canvas.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
-        a.download = `shantat-altafawuq-${Date.now()}.png`;
+        a.download = buildShareFilename();
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -474,7 +483,7 @@ export function StoryModal({ theme, visible, user, xp, covered, totalSubjects, t
             </View>
           </View>
 
-          <View style={[styles.storyCard, { backgroundColor: '#0f172a', borderColor: theme.primaryBright }]}>
+          <View style={[styles.storyCard, { backgroundColor: '#14122B', borderColor: theme.primaryBright }]}>
             <Text style={styles.storyDeco}>أ ب ج • ∑ π √ • 1 2 3</Text>
             <View style={styles.storyTag}>
               <Text style={[styles.storyTagText, { color: theme.primaryBright }]}>شنطة التفوق • حصاد 2026</Text>
@@ -576,7 +585,7 @@ export function ShopModal({ theme, visible, coins, onBuy, onClose }) {
   );
 }
 
-export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
+export function MistakesModal({ theme, visible, mistakes, onRemove, onExplainMistake, onClose }) {
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
@@ -591,7 +600,7 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
             </View>
           </View>
 
-          <ScrollView style={{ maxHeight: 340 }}>
+          <ScrollView style={{ maxHeight: 360 }}>
             {mistakes.length === 0 ? (
               <Text style={[styles.mutedCenter, { color: theme.muted }]}>
                 ممتاز! لا توجد أخطاء مسجلة حالياً
@@ -604,12 +613,33 @@ export function MistakesModal({ theme, visible, mistakes, onRemove, onClose }) {
                 >
                   <View style={styles.mistakeTop}>
                     <TouchableOpacity onPress={() => onRemove(idx)}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>تمت المراجعة</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary }}>تمت المراجعة ✓</Text>
                     </TouchableOpacity>
                     <Text style={{ fontSize: 12, fontWeight: '800', color: theme.blue }}>{m.subject}</Text>
                   </View>
                   <Text style={[styles.mistakeQ, { color: theme.text }]}>{m.question}</Text>
                   <Text style={[styles.mistakeExp, { color: theme.muted }]}>{m.explain}</Text>
+                  {onExplainMistake ? (
+                    <TouchableOpacity
+                      style={{
+                        marginTop: 8,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        paddingVertical: 8,
+                        paddingHorizontal: 12,
+                        borderRadius: 10,
+                        backgroundColor: theme.brand || theme.primaryBright,
+                      }}
+                      onPress={() => onExplainMistake(m)}
+                    >
+                      <AppIcon name="teacher" size={14} color="#FFFFFF" />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                        اشرحلي غلطتي على السبورة
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ))
             )}
@@ -823,6 +853,180 @@ export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDele
               </View>
             ) : null}
           </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onClose }) {
+  const [copied, setCopied] = useState(false);
+  const url = shareUrl || 'https://shantat-altafawuq.vercel.app';
+  const shareText =
+    `جرّب منصة «شنطة التفوق» لطلاب الثانوية العامة والبكالوريا — شرح تفاعلي بالذكاء الاصطناعي مع سَند AI وسبورة ذكية وأسئلة المنهج المصري المعتمد:\n${url}`;
+
+  const openLink = (targetUrl) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      Linking.openURL(targetUrl).catch(() => {});
+    }
+  };
+
+  const handleCopy = async () => {
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        await Share.share({ message: shareText, url });
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2400);
+    } catch {
+      if (onNativeShare) onNativeShare();
+    }
+  };
+
+  const channels = [
+    {
+      id: 'whatsapp',
+      label: 'واتساب',
+      bg: '#16A34A',
+      icon: 'messageCircle',
+      onPress: () => openLink(`https://wa.me/?text=${encodeURIComponent(shareText)}`),
+    },
+    {
+      id: 'telegram',
+      label: 'تيليجرام',
+      bg: '#0284C7',
+      icon: 'send',
+      onPress: () =>
+        openLink(
+          `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(
+            'جرّب منصة «شنطة التفوق» — شرح تفاعلي مع سَند AI للمنهج المصري!'
+          )}`
+        ),
+    },
+    {
+      id: 'facebook',
+      label: 'فيسبوك',
+      bg: '#1D4ED8',
+      icon: 'share',
+      onPress: () =>
+        openLink(
+          `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(
+            'جرّب منصة شنطة التفوق — شرح تفاعلي بالذكاء الاصطناعي لطلاب الثانوي والبكالوريا'
+          )}`
+        ),
+    },
+    {
+      id: 'x',
+      label: 'إكس (X)',
+      bg: '#18181B',
+      icon: 'globe',
+      onPress: () =>
+        openLink(
+          `https://twitter.com/intent/tweet?text=${encodeURIComponent(
+            'جرّب منصة «شنطة التفوق» لطلاب الثانوي والبكالوريا مع سَند AI:'
+          )}&url=${encodeURIComponent(url)}`
+        ),
+    },
+    {
+      id: 'email',
+      label: 'الإيميل',
+      bg: '#7C3AED',
+      icon: 'mail',
+      onPress: () =>
+        openLink(
+          `mailto:?subject=${encodeURIComponent('دعوة لمنصة شنطة التفوق — سَند AI')}&body=${encodeURIComponent(shareText)}`
+        ),
+    },
+    {
+      id: 'native',
+      label: 'مشاركة أخرى',
+      bg: '#0D9488',
+      icon: 'share',
+      onPress: () => {
+        if (onNativeShare) onNativeShare();
+      },
+    },
+  ];
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border, gap: 14 }]}>
+          <View style={[styles.modalHead, { borderBottomColor: theme.border, marginBottom: 0 }]}>
+            <TouchableOpacity onPress={onClose} accessibilityLabel="إغلاق">
+              <AppIcon name="x" size={20} color={theme.muted} />
+            </TouchableOpacity>
+            <View style={styles.inlineRow}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>دعوة صديق لشنطة التفوق</Text>
+              <AppIcon name="share" size={18} color={theme.brand || theme.primary} />
+            </View>
+          </View>
+
+          <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 20 }}>
+            شارك رابط المنصة مع زمايلك على واتساب أو السوشيال ميديا أو الإيميل، وتنافسوا معًا في غرف التحدّي.
+          </Text>
+
+          {/* 2x3 Channel Grid */}
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
+            {channels.map((ch) => (
+              <TouchableOpacity
+                key={ch.id}
+                style={{
+                  width: '48%',
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 12,
+                  paddingHorizontal: 10,
+                  borderRadius: 14,
+                  backgroundColor: ch.bg,
+                }}
+                onPress={ch.onPress}
+              >
+                <AppIcon name={ch.icon} size={16} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>{ch.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Copy Link Row */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              backgroundColor: theme.cardSoft,
+              borderColor: theme.border,
+              borderWidth: 1,
+              borderRadius: 14,
+              padding: 8,
+            }}
+          >
+            <TouchableOpacity
+              style={{
+                backgroundColor: copied ? '#059669' : (theme.brand || theme.primaryBright),
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+              onPress={handleCopy}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                {copied ? 'تم النسخ ✓' : 'نسخ الرابط'}
+              </Text>
+            </TouchableOpacity>
+            <Text
+              numberOfLines={1}
+              style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: theme.muted, textAlign: 'left' }}
+            >
+              {url}
+            </Text>
+          </View>
         </View>
       </View>
     </Modal>

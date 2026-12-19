@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = process.cwd();
 
 test('All verified_secondary.json questions are valid 4-option MCQs with explanations', () => {
   const bank = JSON.parse(

@@ -826,16 +826,31 @@ export const GLOSSARY_ENTRIES = [
   },
 ];
 
+const ASCII_WORD_RE = /^[A-Za-z0-9\s/]+$/;
+const ARABIC_WORD_RE = /^[\u0600-\u06FF\s]+$/;
+
 // Build lookup map & sorted match list (longest keys first so "ρe" matches before "e" or "R1" before "R")
+// Strictly exclude 1-3 char pure Arabic tokens (like جا، جتا، ظا، باي، ت، ق، م) so normal Arabic letters are NEVER misread as symbols!
 const LOOKUP = new Map();
 const ALL_TOKENS = [];
 
+const isSafeToken = (tok) => {
+  const trimmed = String(tok || '').trim();
+  if (!trimmed) return false;
+  if (ARABIC_WORD_RE.test(trimmed) && trimmed.length <= 3) return false;
+  return true;
+};
+
 for (const entry of GLOSSARY_ENTRIES) {
-  LOOKUP.set(entry.key, entry);
-  ALL_TOKENS.push(entry.key);
+  if (isSafeToken(entry.key)) {
+    LOOKUP.set(entry.key, entry);
+    ALL_TOKENS.push(entry.key);
+  }
   for (const alias of entry.aliases || []) {
-    LOOKUP.set(alias, entry);
-    ALL_TOKENS.push(alias);
+    if (isSafeToken(alias)) {
+      LOOKUP.set(alias, entry);
+      ALL_TOKENS.push(alias);
+    }
   }
 }
 
@@ -845,18 +860,19 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const ASCII_WORD_RE = /^[A-Za-z0-9\s/]+$/;
-
 // Tokenize a string into plain text chunks and clickable glossary term chunks
 export function tokenizeGlossaryText(text = '') {
   const input = String(text || '');
   if (!input) return [{ text: '', entry: null }];
 
-  // Match longer tokens first; enforce word boundaries for pure Latin/ASCII symbols like R, V, I, L, A, r
+  // Match longer tokens first; enforce strict word boundaries for Latin/ASCII AND Arabic terms
   const parts = ALL_TOKENS.map((tok) => {
     const esc = escapeRegex(tok);
     if (ASCII_WORD_RE.test(tok)) {
       return `(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])`;
+    }
+    if (ARABIC_WORD_RE.test(tok)) {
+      return `(?<![\\u0600-\\u06FF])${esc}(?![\\u0600-\\u06FF])`;
     }
     return esc;
   });

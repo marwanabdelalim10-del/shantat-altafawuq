@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Platform, useColorScheme } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, useColorScheme } from 'react-native';
+import { styles } from './src/styles/appStyles';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +11,7 @@ import {
   Cairo_700Bold,
   Cairo_800ExtraBold,
 } from '@expo-google-fonts/cairo';
-import { COLORS, LIGHT_THEME, DARK_THEME } from './src/theme';
+import { LIGHT_THEME, DARK_THEME } from './src/theme';
 import { getTracksForGrade } from './src/data/curriculum';
 import LandingScreen from './src/screens/LandingScreen';
 import AuthScreen from './src/screens/AuthScreen';
@@ -24,6 +25,7 @@ import {
   StoryModal,
   MistakesModal,
   ProfileModal,
+  ShareInviteModal,
 } from './src/screens/Modals';
 import { AR_STRINGS } from './src/i18n/strings.ar';
 import {
@@ -78,20 +80,43 @@ export default function App() {
   const toggleThemeMode = () => setThemePref(effectiveMode === 'light' ? 'dark' : 'light');
 
   useEffect(() => {
-    loadSavedSession().then((saved) => {
-      if (saved) {
-        handleLogin(saved);
-      }
-    });
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.title = 'شنطة التفوق';
+      if (!document.getElementById('shantat-google-fonts')) {
+        const link = document.createElement('link');
+        link.id = 'shantat-google-fonts';
+        link.rel = 'stylesheet';
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,600;1,600;1,700&display=swap';
+        document.head.appendChild(link);
+      }
       if (!document.getElementById('cairo-font-style')) {
         const style = document.createElement('style');
         style.id = 'cairo-font-style';
         style.textContent = `
-          body, input, textarea, button, [dir="auto"] {
-            font-family: 'Cairo_500Medium', 'Cairo', system-ui, -apple-system, sans-serif;
+          html {
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
           }
+          body, input, textarea, button {
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Cairo_600SemiBold', system-ui, -apple-system, sans-serif;
+            font-feature-settings: "tnum" on;
+          }
+          [dir="auto"]:not([style*="font-family"]),
+          .css-text-146c3p1:not([style*="font-family"]) {
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Cairo_600SemiBold', system-ui, -apple-system, sans-serif !important;
+            font-feature-settings: "tnum" on;
+          }
+          [role="button"], button {
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease, border-color 0.18s ease !important;
+          }
+          [role="button"]:hover {
+            filter: brightness(0.985);
+          }
+          ::-webkit-scrollbar { width: 8px; height: 8px; }
+          ::-webkit-scrollbar-track { background: transparent; }
+          ::-webkit-scrollbar-thumb { background: rgba(109, 40, 217, 0.28); border-radius: 999px; }
+          ::-webkit-scrollbar-thumb:hover { background: rgba(109, 40, 217, 0.5); }
         `;
         document.head.appendChild(style);
       }
@@ -139,6 +164,27 @@ export default function App() {
   const [showTeacher, setShowTeacher] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
+  const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadSavedSession().then((saved) => {
+      if (!active || !saved) return;
+      setUser(saved);
+      const trs = getTracksForGrade(saved.system, saved.grade);
+      const tr = trs.find((t) => t.id === saved.track) || trs[0];
+      setSelectedSubject(tr.subjects[0].id);
+      setScreen('hub');
+      if (saved.isNewSignup && !saved.isGuest) {
+        setStudyPlanOnboarding(true);
+        setShowStudyPlan(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [studyPlan, setStudyPlan] = useState(null);
   const [completedNodes, setCompletedNodes] = useState([]);
   const stateHydratedForRef = useRef(null);
@@ -332,6 +378,7 @@ export default function App() {
   };
 
   const handleClaimDailyMission = (mission) => {
+    if (!requireAuth()) return;
     if (!mission) return;
     if ((dailyStats.claimedIds || []).includes(mission.id)) return;
     addXp(mission.rewardXp);
@@ -344,6 +391,7 @@ export default function App() {
   };
 
   const handleClaimWeeklyMission = (mission) => {
+    if (!requireAuth()) return;
     if (!mission) return;
     if ((weeklyStats.claimedIds || []).includes(mission.id)) return;
     addXp(mission.rewardXp);
@@ -363,7 +411,11 @@ export default function App() {
     return true;
   };
 
-  const handleShareApp = async () => {
+  const handleShareApp = () => {
+    setShowShareModal(true);
+  };
+
+  const handleNativeShareFallback = async () => {
     const res = await shareAppWithFriends(APK_INSTALL_URL);
     if (res?.copied) {
       showToast('تم نسخ رابط «شنطة التفوق» للحافظة — أرسله لأصدقائك الآن!', 'ok');
@@ -587,10 +639,14 @@ export default function App() {
           onOpenAdmin={() => setShowAdmin(true)}
           onOpenTeacher={() => setShowTeacher(true)}
           onOpenStudyPlan={() => {
+            if (!requireAuth()) return;
             setStudyPlanOnboarding(false);
             setShowStudyPlan(true);
           }}
-          onOpenTutor={() => setShowTutor(true)}
+          onOpenTutor={() => {
+            if (!requireAuth()) return;
+            setShowTutor(true);
+          }}
           onOpenFriends={() => {
             if (!requireAuth()) return;
             setShowFriends(true);
@@ -599,7 +655,10 @@ export default function App() {
             if (!requireAuth()) return;
             setShowWheel(true);
           }}
-          onOpenStory={() => setShowStory(true)}
+          onOpenStory={() => {
+            if (!requireAuth()) return;
+            setShowStory(true);
+          }}
           onOpenBoss={() => {
             if (!requireAuth()) return;
             setScreen('boss');
@@ -608,7 +667,10 @@ export default function App() {
             if (!requireAuth()) return;
             setShowMistakes(true);
           }}
-          onOpenProfile={() => setShowProfile(true)}
+          onOpenProfile={() => {
+            if (!requireAuth()) return;
+            setShowProfile(true);
+          }}
           onOpenStreak={() => {
             if (!requireAuth()) return;
             setShowStreak(true);
@@ -714,7 +776,11 @@ export default function App() {
           visible={showTutor}
           user={user}
           selectedSubject={selectedSubject}
-          onClose={() => setShowTutor(false)}
+          initialQuestion={tutorInitialQuestion}
+          onClose={() => {
+            setShowTutor(false);
+            setTutorInitialQuestion('');
+          }}
         />
       )}
 
@@ -778,6 +844,11 @@ export default function App() {
         visible={showMistakes}
         mistakes={mistakes}
         onRemove={(idx) => setMistakes((prev) => prev.filter((_, i) => i !== idx))}
+        onExplainMistake={(m) => {
+          setShowMistakes(false);
+          setTutorInitialQuestion(`اشرحلي سبب الخطأ في السؤال ده خطوة بخطوة: ${m.question}`);
+          setShowTutor(true);
+        }}
         onClose={() => setShowMistakes(false)}
       />
 
@@ -817,6 +888,14 @@ export default function App() {
           onClose={() => setShowProfile(false)}
         />
       )}
+
+      <ShareInviteModal
+        theme={theme}
+        visible={showShareModal}
+        shareUrl={APK_INSTALL_URL}
+        onNativeShare={handleNativeShareFallback}
+        onClose={() => setShowShareModal(false)}
+      />
 
       <LoginRequiredModal
         theme={theme}
@@ -887,46 +966,3 @@ export default function App() {
 
   return <SafeAreaProvider>{content}</SafeAreaProvider>;
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    width: '100%',
-    backgroundColor: '#f3f6fa',
-  },
-  webAppContainer: {
-    flex: 1,
-    width: '100%',
-    minHeight: 0,
-    overflow: Platform.OS === 'web' ? 'hidden' : undefined,
-  },
-  webFixedViewport: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    minHeight: 0,
-    overflow: 'hidden',
-  },
-  toastBanner: {
-    position: 'absolute',
-    top: 16,
-    left: 16,
-    right: 16,
-    maxWidth: 520,
-    alignSelf: 'center',
-    borderRadius: 14,
-    borderWidth: 1.5,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    zIndex: 9999,
-    elevation: 10,
-  },
-  toastText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-});

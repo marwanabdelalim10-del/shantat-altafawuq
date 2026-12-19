@@ -128,7 +128,7 @@ function draw3DHandWithFingers(ctx, x, y, { side = 'left', pose = 'idle', angle 
   ctx.restore();
 }
 
-export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
+function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0, waveUntil: 0 });
   const stateRef = useRef(state);
@@ -237,7 +237,7 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
 
       // Left Articulated 3D Arm (waves UPWARD naturally with elbow bend & fingers!)
       // Note: On Canvas (+x right, +y down), POSITIVE rotation raises the left (-x) arm UPWARD!
-      const isRaisedWave = celebEnergy || isWaving;
+      const isRaisedWave = celebEnergy || isWaving || mode === 'waving';
       const leftArmAngle = isRaisedWave
         ? 0.52 + Math.sin(t * 9.5) * 0.18
         : talkEnergy
@@ -421,7 +421,7 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
 
       // Real-time Animated Mouth (lip-syncing in syllables when talking!)
       const mouthY = fy + 13;
-      if (mode === 'talking') {
+      if (mode === 'talking' || mode === 'waving') {
         const openH = 3.5 + Math.abs(Math.sin(t * 14) * Math.cos(t * 5.3)) * 8.5;
         ctx.fillStyle = '#7F1D1D';
         ctx.beginPath();
@@ -569,3 +569,5 @@ export default function TutorMascot3D({ state = 'idle', subjectId = 'arabic', si
     </View>
   );
 }
+
+export default React.memo(TutorMascot3D);

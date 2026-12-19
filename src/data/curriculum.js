@@ -3,76 +3,42 @@ import {
   loadTextbookBank,
   isTextbookBankLoaded,
 } from './questionBank';
+import { loadVerifiedSecondaryBank } from '../services/questionBankLoader';
+
+const { FEATURE_FLAGS } = require('../config/featureFlags');
 
 export const OFFICIAL_BANKS = {};
 export const VERIFIED_SECONDARY_BANKS = {};
 export const VERIFIED_PREP_BANKS = {};
 
 let verifiedSecondaryLoaded = false;
-let verifiedSecondaryPromise = null;
-let verifiedPrepLoaded = false;
-let verifiedPrepPromise = null;
-let prep1ArabicPromise = null;
 
 export function isSubjectBankReady(grade, subject) {
-  const key = `${grade}_${subject}`;
   const isSec = String(grade || '').endsWith('sec') || String(grade || '').endsWith('bac');
   const isPrep = String(grade || '').endsWith('prep');
-  if (key === '1prep_arabic' && !OFFICIAL_BANKS['1prep_arabic']) return false;
   if (isSec && !verifiedSecondaryLoaded) return false;
-  if (isPrep && !verifiedPrepLoaded) return false;
+  if (isPrep && !FEATURE_FLAGS.ENABLE_PREP_STAGE) return true;
   return isTextbookBankLoaded(grade, subject);
 }
 
 export async function ensureSubjectBankLoaded(system, grade, subject) {
-  const tasks = [loadTextbookBank(grade, subject)];
-  const key = `${grade}_${subject}`;
-
-  if (key === '1prep_arabic' && !OFFICIAL_BANKS['1prep_arabic']) {
-    if (!prep1ArabicPromise) {
-      prep1ArabicPromise = import('./questionBank/prep1_arabic.json')
-        .then((mod) => {
-          OFFICIAL_BANKS['1prep_arabic'] = mod?.default || mod;
-        })
-        .catch(() => {});
-    }
-    tasks.push(prep1ArabicPromise);
+  const isPrep = String(grade || '').endsWith('prep');
+  if (isPrep && !FEATURE_FLAGS.ENABLE_PREP_STAGE) {
+    return true;
   }
+
+  const tasks = [loadTextbookBank(grade, subject)];
 
   const isSec = String(grade || '').endsWith('sec') || String(grade || '').endsWith('bac');
   if (isSec && !verifiedSecondaryLoaded) {
-    if (!verifiedSecondaryPromise) {
-      verifiedSecondaryPromise = import('./questionBank/verified_secondary.json')
-        .then((mod) => {
-          const data = mod?.default || mod;
-          if (data && typeof data === 'object') {
-            Object.assign(VERIFIED_SECONDARY_BANKS, data);
-          }
-          verifiedSecondaryLoaded = true;
-        })
-        .catch(() => {
-          verifiedSecondaryLoaded = true;
-        });
-    }
-    tasks.push(verifiedSecondaryPromise);
-  }
-
-  const isPrep = String(grade || '').endsWith('prep');
-  if (isPrep && !verifiedPrepLoaded) {
-    if (!verifiedPrepPromise) {
-      verifiedPrepPromise = import('./questionBank/verified_prep.json')
-        .then((mod) => {
-          const data = mod?.default || mod;
-          if (data && typeof data === 'object') {
-            Object.assign(VERIFIED_PREP_BANKS, data);
-          }
-          verifiedPrepLoaded = true;
-        })
-        .catch(() => {
-          verifiedPrepLoaded = true;
-        });
-    }
-    tasks.push(verifiedPrepPromise);
+    tasks.push(
+      loadVerifiedSecondaryBank().then((data) => {
+        if (data && typeof data === 'object') {
+          Object.assign(VERIFIED_SECONDARY_BANKS, data);
+        }
+        verifiedSecondaryLoaded = true;
+      })
+    );
   }
 
   await Promise.all(tasks);
@@ -83,11 +49,30 @@ export const GOVERNORATES = [
   'القاهرة',
   'الجيزة',
   'الإسكندرية',
+  'القليوبية',
   'الدقهلية',
   'الشرقية',
+  'الغربية',
   'المنوفية',
+  'البحيرة',
+  'كفر الشيخ',
+  'دمياط',
+  'بورسعيد',
+  'الإسماعيلية',
+  'السويس',
+  'الفيوم',
+  'بني سويف',
+  'المنيا',
   'أسيوط',
+  'سوهاج',
+  'قنا',
   'الأقصر',
+  'أسوان',
+  'البحر الأحمر',
+  'الوادي الجديد',
+  'مطروح',
+  'شمال سيناء',
+  'جنوب سيناء',
 ];
 
 export const CATEGORY_AVATARS = {
@@ -932,7 +917,6 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
   let totalNodes = 0;
   let completedCount = 0;
   let nextTargetNode = null;
-  let previousUnitCompleted = true;
 
   Array.from(unitsMap.entries())
     .slice(0, 8)
@@ -992,8 +976,6 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
       if (!examDone && !nextTargetNode) {
         nextTargetNode = unitExamNode;
       }
-
-      previousUnitCompleted = true;
 
       regions.push({
         id: `${bankKey}::region_${uIdx}`,

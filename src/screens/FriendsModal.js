@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  ActivityIndicator,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { ListSkeleton } from '../components/Skeleton';
@@ -47,11 +46,18 @@ export default function FriendsModal({
   };
 
   useEffect(() => {
-    if (visible) {
+    if (!visible) return undefined;
+    let active = true;
+    fetchFriendsAndLeaders({ myUser: user }).then((res) => {
+      if (!active) return;
       setStatusMsg({ type: '', text: '' });
-      loadFriends();
-    }
-  }, [visible]);
+      setFriends(res.friends || []);
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, user]);
 
   const handleAdd = async () => {
     setStatusMsg({ type: '', text: '' });

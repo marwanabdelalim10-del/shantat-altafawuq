@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
   StyleSheet,
   AccessibilityInfo,
 } from 'react-native';
@@ -365,8 +364,8 @@ export default function ArenaScreen({
     return (
       <View style={[styles.wrap, { backgroundColor: theme.bg, justifyContent: 'center', padding: 20 }]}>
         <View style={[styles.questionCard, { backgroundColor: theme.card, borderColor: theme.border, alignItems: 'center', gap: 14, padding: 24 }]}>
-          <View style={[styles.qIconBox, { backgroundColor: '#0F172A', width: 72, height: 72, borderRadius: 24, alignSelf: 'center' }]}>
-            <AppIcon name="rocket" size={34} color="#F97316" />
+          <View style={[styles.qIconBox, { backgroundColor: '#14122B', width: 72, height: 72, borderRadius: 24, alignSelf: 'center' }]}>
+            <AppIcon name="rocket" size={34} color="#7C3AED" />
           </View>
           <Text style={{ fontSize: 22, fontWeight: '900', color: theme.text, textAlign: 'center' }}>
             هل أنت مستعد يا بطل؟
@@ -464,7 +463,7 @@ export default function ArenaScreen({
         {arenaNotice ? (
           <View
             style={{
-              backgroundColor: '#0F172A',
+              backgroundColor: '#14122B',
               borderColor: theme.brandAccent,
               borderWidth: 1,
               borderRadius: 12,

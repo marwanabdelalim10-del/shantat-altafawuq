@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
 import { RADII, TYPE_SCALE } from '../../design/tokens';
 
 export default function Button({
@@ -16,14 +16,21 @@ export default function Button({
   const palette = {
     primary: { bg: theme.brand, fg: theme.onBrand, border: theme.brand },
     secondary: { bg: theme.cardSoft, fg: theme.text, border: theme.border },
-    success: { bg: theme.success, fg: theme.onSuccess, border: theme.success },
+    success: { bg: theme.tealSolid || theme.success, fg: theme.onSuccess, border: theme.tealSolid || theme.success },
     danger: { bg: theme.error, fg: theme.onError, border: theme.error },
-    ghost: { bg: 'transparent', fg: theme.primary, border: 'transparent' },
+    ghost: { bg: 'transparent', fg: theme.teal || theme.primary, border: 'transparent' },
   }[variant] || { bg: theme.brand, fg: theme.onBrand, border: theme.brand };
+
+  const webShadow =
+    Platform.OS === 'web' && !disabled && (variant === 'primary' || variant === 'success')
+      ? {
+          boxShadow: '0 6px 18px rgba(109, 40, 217, 0.26)',
+        }
+      : null;
 
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.86}
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
@@ -34,6 +41,7 @@ export default function Button({
           backgroundColor: disabled ? theme.border : palette.bg,
           borderColor: disabled ? theme.border : palette.border,
         },
+        webShadow,
         style,
       ]}
     >
@@ -57,15 +65,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: RADII.lg,
+    borderRadius: RADII.md,
     borderWidth: 1,
-    minHeight: 48,
+    minHeight: 46,
   },
   label: {
     fontSize: TYPE_SCALE.bodySm,
-    fontWeight: '800',
+    fontWeight: '700',
     textAlign: 'center',
   },
 });

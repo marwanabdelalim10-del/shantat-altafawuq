@@ -179,8 +179,8 @@ export default function StudyPlanModal({
                     style={[
                       styles.chip,
                       {
-                        backgroundColor: active ? '#0F172A' : theme.cardSoft,
-                        borderColor: active ? '#0F172A' : theme.border,
+                        backgroundColor: active ? '#14122B' : theme.cardSoft,
+                        borderColor: active ? '#14122B' : theme.border,
                       },
                     ]}
                     onPress={() => {
@@ -188,7 +188,7 @@ export default function StudyPlanModal({
                       setStartLessonId(null);
                     }}
                   >
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#fb923c' : theme.text }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#C4B5FD' : theme.text }}>
                       {s.name}
                     </Text>
                   </TouchableOpacity>

@@ -38,17 +38,15 @@ export default function BossScreen({
     return () => { active = false; };
   }, [user?.grade]);
 
-  const [bankReady, setBankReady] = useState(() => isSubjectBankReady(user.grade, subject));
+  const [bankReadyVersion, setBankReadyVersion] = useState(0);
+  const bankReady = bankReadyVersion >= 0 && isSubjectBankReady(user.grade, subject);
 
   useEffect(() => {
     let active = true;
     if (!isSubjectBankReady(user.grade, subject)) {
-      setBankReady(false);
       ensureSubjectBankLoaded(user.system, user.grade, subject).then(() => {
-        if (active) setBankReady(true);
+        if (active) setBankReadyVersion((v) => v + 1);
       });
-    } else {
-      setBankReady(true);
     }
     return () => { active = false; };
   }, [user.system, user.grade, subject]);

@@ -109,6 +109,14 @@ export default function AppIcon({ name, size = 20, color = '#0f172a' }) {
       return <Feather name="rotate-cw" size={size} color={color} />;
     case 'gift':
       return <Feather name="gift" size={size} color={color} />;
+    case 'messageCircle':
+      return <Feather name="message-circle" size={size} color={color} />;
+    case 'send':
+      return <Feather name="send" size={size} color={color} />;
+    case 'globe':
+      return <Feather name="globe" size={size} color={color} />;
+    case 'mail':
+      return <Feather name="mail" size={size} color={color} />;
     default:
       return <Feather name="star" size={size} color={color} />;
   }

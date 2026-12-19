@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
 import { ListSkeleton } from '../components/Skeleton';
@@ -56,9 +55,9 @@ export function LoginRequiredModal({ theme, visible, onGoToLogin, onClose }) {
           <View style={[styles.iconCircle, { backgroundColor: theme.primarySoft }]}>
             <AppIcon name="lock" size={28} color={theme.primary} />
           </View>
-          <Text style={[styles.title, { color: theme.text }]}>سجّل دخولك يا بطل عشان تبدأ التحدّي!</Text>
+          <Text style={[styles.title, { color: theme.text }]}>سجّل دخولك لاستخدام المنصة بالكامل</Text>
           <Text style={[styles.sub, { color: theme.muted }]}>
-            أنت تتصفح المنصة الآن كزائر. للدخول إلى الأسئلة والتحديات والامتحان الشامل والغرف الخاصة وحفظ نقاطك، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
+            أنت تتصفّح «شنطة التفوق» الآن كزائر للمعاينة فقط. لفتح «سَند AI» والسبورة التفاعلية والدروس والأسئلة والغرف الخاصة، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
           </Text>
 
           <TouchableOpacity
@@ -166,8 +165,8 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
             </View>
           ) : (
             <>
-              <View style={[styles.codeBanner, { backgroundColor: '#0F172A', borderColor: theme.primaryBright }]}>
-                <Text style={[styles.codeLabel, { color: '#fb923c' }]}>كود الغرفة الخاصة — شاركه مع زمايلك</Text>
+              <View style={[styles.codeBanner, { backgroundColor: '#14122B', borderColor: theme.primaryBright }]}>
+                <Text style={[styles.codeLabel, { color: '#C4B5FD' }]}>كود الغرفة الخاصة — شاركه مع زمايلك</Text>
                 <Text style={[styles.codeValue, { color: '#ffffff' }]}>{liveRoom.code}</Text>
                 <Text style={[styles.codeMeta, { color: '#cbd5e1' }]}>
                   {liveRoom.subjName} • {GRADE_LABELS[liveRoom.grade] || liveRoom.grade}
@@ -314,7 +313,7 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
         {/* Executive Dark Navy Header */}
         <View
           style={{
-            backgroundColor: '#0F172A',
+            backgroundColor: '#14122B',
             paddingTop: 16,
             paddingBottom: 14,
             paddingHorizontal: 16,
@@ -342,10 +341,10 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                   borderRadius: 10,
                   backgroundColor: 'rgba(249,115,22,0.2)',
                   borderWidth: 1,
-                  borderColor: '#f97316',
+                  borderColor: '#7C3AED',
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '900', color: '#fb923c' }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: '#C4B5FD' }}>
                   {loading ? 'جاري التحديث...' : 'تحديث'}
                 </Text>
               </TouchableOpacity>
@@ -421,8 +420,8 @@ export function AdminAnalyticsModal({ theme, visible, currentUser, onSwitchPrevi
                     <Text style={[styles.kpiVal, { color: theme.text }]}>{stats?.visitorsCount ?? 0}</Text>
                     <Text style={[styles.kpiLbl, { color: theme.muted }]}>زوّار (بدون حساب)</Text>
                   </View>
-                  <View style={[styles.kpiBox, { backgroundColor: '#0F172A' }]}>
-                    <Text style={[styles.kpiVal, { color: '#fb923c' }]}>{stats?.activeRoomsCount ?? 0}</Text>
+                  <View style={[styles.kpiBox, { backgroundColor: '#14122B' }]}>
+                    <Text style={[styles.kpiVal, { color: '#C4B5FD' }]}>{stats?.activeRoomsCount ?? 0}</Text>
                     <Text style={[styles.kpiLbl, { color: '#e2e8f0' }]}>غرف حية شغّالة الآن</Text>
                   </View>
                   <View style={[styles.kpiBox, { backgroundColor: theme.amberSoft }]}>
