@@ -11,11 +11,9 @@ const { Buffer } = require('buffer');
 const { applyCors } = require('./_lib/cors');
 const { consumeRateLimit, getClientIp } = require('./_lib/rateLimit');
 const { verifySessionRequest } = require('./_lib/authGuard');
+const { cacheGet, cacheSet, DEFAULT_MAX_BYTES } = require('./_lib/cache');
 
-const AUDIO_CACHE = globalThis.__SHANTAT_TTS_CACHE__ || new Map();
-globalThis.__SHANTAT_TTS_CACHE__ = AUDIO_CACHE;
-const MAX_CACHE_ENTRIES = 100;
-
+const AUDIO_CACHE_TTL_SEC = 7 * 24 * 60 * 60;
 const RATE_WINDOW_SEC = 15 * 60;
 const AUTH_RATE_MAX = 40;
 const GUEST_RATE_MAX = 12;
@@ -227,10 +225,18 @@ async function handler(req, res) {
       return res.status(429).json({ ok: false, fallback: 'browser' });
     }
 
-    const cacheKey = crypto.createHash('sha1').update(`${voice}|${rate}|${text}`).digest('hex');
-    if (AUDIO_CACHE.has(cacheKey)) {
+    const providerHint = process.env.AZURE_SPEECH_KEY
+      ? 'azure-ar-EG'
+      : process.env.GEMINI_API_KEY
+        ? 'gemini-tts'
+        : process.env.ELEVENLABS_API_KEY
+          ? 'elevenlabs'
+          : 'none';
+    const cacheKey = `shantat:tts:${crypto.createHash('sha1').update(`${voice}|${rate}|${providerHint}|${text}`).digest('hex')}`;
+    const cachedAudio = await cacheGet(cacheKey);
+    if (cachedAudio) {
       res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
-      return res.status(200).json({ ok: true, cached: true, ...AUDIO_CACHE.get(cacheKey) });
+      return res.status(200).json({ ok: true, cached: true, ...cachedAudio });
     }
 
     let result = await synthesizeAzureEgyptian(text, voice, rate);
@@ -248,11 +254,8 @@ async function handler(req, res) {
       return res.status(200).json({ ok: false, fallback: 'browser', ttsStatus: diagStatus });
     }
 
-    if (AUDIO_CACHE.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = AUDIO_CACHE.keys().next().value;
-      AUDIO_CACHE.delete(oldestKey);
-    }
-    AUDIO_CACHE.set(cacheKey, result);
+    // Skips caching automatically when serialized payload exceeds 256 KB
+    await cacheSet(cacheKey, result, { ttlSec: AUDIO_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES });
 
     res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
     return res.status(200).json({ ok: true, ...result });

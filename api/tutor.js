@@ -11,24 +11,18 @@ const { lookupArabicGuide, formatGuideForPrompt } = require('./_lib/curriculumGu
 const { applyCors } = require('./_lib/cors');
 const { consumeRateLimit, peekQuota, consumeDailyQuota, getClientIp } = require('./_lib/rateLimit');
 const { verifyOwnerRequest, verifySessionRequest } = require('./_lib/authGuard');
+const { cacheGet, cacheSet, cacheDel, DEFAULT_MAX_BYTES } = require('./_lib/cache');
+const { containsPii, scrubPii } = require('./_lib/piiScrubber');
 
 const RATE_WINDOW_SEC = 15 * 60;
 const RATE_MAX = 30;
-
-const LESSON_MEM_CACHE = globalThis.__SHANTAT_LESSON_CACHE__ || new Map();
-globalThis.__SHANTAT_LESSON_CACHE__ = LESSON_MEM_CACHE;
-const MAX_MEM_LESSONS = 100;
+const LESSON_CACHE_TTL_SEC = 7 * 24 * 60 * 60;
+const QA_CACHE_TTL_SEC = 24 * 60 * 60;
 const LESSON_SCHEMA_VERSION = 3;
 
 const DAILY_CHAT_LIMIT = 12;
 const DAILY_QUOTA_MAP = globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ || new Map();
 globalThis.__SHANTAT_DAILY_CHAT_QUOTA__ = DAILY_QUOTA_MAP;
-
-const QA_MEM_CACHE = globalThis.__SHANTAT_QA_CACHE__ || new Map();
-globalThis.__SHANTAT_QA_CACHE__ = QA_MEM_CACHE;
-const MAX_MEM_QA = 200;
-
-const PII_CHECK_RE = /(?:\+?\d[\d\s\-()]{8,}|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/i;
 
 function normalizeArabicQuestion(raw = '') {
   return String(raw || '')
@@ -326,7 +320,9 @@ async function saveQaToSupabase({ qaKey, gradeId, subjectId, lessonTitle, questi
   const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
   const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!baseUrl || !key) return false;
-  if (PII_CHECK_RE.test(questionText) || PII_CHECK_RE.test(answerText)) return false;
+  const qScrub = scrubPii(questionText);
+  const aScrub = scrubPii(answerText);
+  if (!qScrub.text || !aScrub.text) return false;
 
   try {
     const controller = new AbortController();
@@ -339,10 +335,10 @@ async function saveQaToSupabase({ qaKey, gradeId, subjectId, lessonTitle, questi
         grade_id: String(gradeId || 'general').slice(0, 60),
         subject_id: String(subjectId || 'subject').slice(0, 60),
         lesson_title: String(lessonTitle || '').slice(0, 120),
-        question_text: String(questionText || '').trim().slice(0, 400),
-        answer_text: String(answerText || '').trim().slice(0, 1200),
+        question_text: qScrub.text.slice(0, 400),
+        answer_text: aScrub.text.slice(0, 1200),
         verified_status: 'auto_verified',
-        publish_to_forum: true,
+        publish_to_forum: qScrub.canPublishToForum && aScrub.canPublishToForum,
         ask_count: 1,
         engine: String(engine || 'gemini-verified').slice(0, 60),
         updated_at: new Date().toISOString(),
@@ -939,12 +935,19 @@ async function callGeminiTutor({
   return { text: null, status: statuses.join(',') || 'error' };
 }
 
-function setMemCache(lessonKey, payload) {
-  if (LESSON_MEM_CACHE.size >= MAX_MEM_LESSONS) {
-    const oldest = LESSON_MEM_CACHE.keys().next().value;
-    LESSON_MEM_CACHE.delete(oldest);
-  }
-  LESSON_MEM_CACHE.set(lessonKey, payload);
+function lessonCacheKey(lessonKey) {
+  return `shantat:lesson:${String(lessonKey || '').slice(0, 160)}`;
+}
+
+function qaCacheKey(qaKey) {
+  return `shantat:qa:${String(qaKey || '').slice(0, 180)}`;
+}
+
+async function setLessonCache(lessonKey, payload) {
+  await cacheSet(lessonCacheKey(lessonKey), payload, {
+    ttlSec: LESSON_CACHE_TTL_SEC,
+    maxBytes: DEFAULT_MAX_BYTES,
+  });
 }
 
 async function handler(req, res) {
@@ -973,7 +976,7 @@ async function handler(req, res) {
       if (mode === 'admin_delete') {
         const keyToDelete = String(body.lessonKey || '').trim();
         if (!keyToDelete) return res.status(400).json({ ok: false, error: 'مفتاح الدرس مطلوب.' });
-        LESSON_MEM_CACHE.delete(keyToDelete);
+        await cacheDel(lessonCacheKey(keyToDelete));
         const deleted = await deleteLessonFromSupabase(keyToDelete);
         return res.status(200).json({ ok: deleted, lessonKey: keyToDelete });
       }
@@ -993,7 +996,7 @@ async function handler(req, res) {
           engine: 'admin-curated-v3',
           segments: validSegments,
         });
-        setMemCache(keyToSave, {
+        await setLessonCache(keyToSave, {
           version: LESSON_SCHEMA_VERSION,
           engine: 'admin-curated-v3',
           segments: validSegments,
@@ -1034,19 +1037,17 @@ async function handler(req, res) {
         prefix: isReview ? 'review' : styleVariant === 'simple' ? 'simple' : '',
       });
 
-      if (LESSON_MEM_CACHE.has(lessonKey)) {
-        const hit = LESSON_MEM_CACHE.get(lessonKey);
-        if (hit.version === LESSON_SCHEMA_VERSION) {
-          return res.status(200).json({
-            ok: true,
-            canonical: true,
-            version: LESSON_SCHEMA_VERSION,
-            cached: 'memory',
-            lessonKey,
-            engine: hit.engine,
-            segments: hit.segments,
-          });
-        }
+      const cachedLesson = await cacheGet(lessonCacheKey(lessonKey));
+      if (cachedLesson && cachedLesson.version === LESSON_SCHEMA_VERSION) {
+        return res.status(200).json({
+          ok: true,
+          canonical: true,
+          version: LESSON_SCHEMA_VERSION,
+          cached: 'redis',
+          lessonKey,
+          engine: cachedLesson.engine,
+          segments: cachedLesson.segments,
+        });
       }
 
       const dbRow = await fetchCachedLessonFromSupabase(lessonKey);
@@ -1056,7 +1057,7 @@ async function handler(req, res) {
           engine: dbRow.engine || 'supabase-canonical-v3',
           segments: dbRow.segments,
         };
-        setMemCache(lessonKey, payload);
+        await setLessonCache(lessonKey, payload);
         return res.status(200).json({
           ok: true,
           canonical: true,
@@ -1074,7 +1075,7 @@ async function handler(req, res) {
 
       if (generated?.segments) {
         const engineTag = `${generated.model}-${isReview ? 'review' : 'master'}-v3`;
-        setMemCache(lessonKey, { version: LESSON_SCHEMA_VERSION, engine: engineTag, segments: generated.segments });
+        await setLessonCache(lessonKey, { version: LESSON_SCHEMA_VERSION, engine: engineTag, segments: generated.segments });
         await saveCanonicalLessonToSupabase({
           lessonKey,
           gradeId: gradeId || gradeName,
@@ -1152,15 +1153,15 @@ async function handler(req, res) {
     const qaKey = buildQaKey({ gradeId, subjectId, gradeName, subjectName, question: message });
 
     // L1 & L2 Shared Scientific Q&A Bank lookup for text/voice questions (0 AI cost & DOES NOT deduct quota!)
-    if (!hasImage && normalizedQ.length >= 4 && !PII_CHECK_RE.test(message)) {
-      if (QA_MEM_CACHE.has(qaKey)) {
-        const hit = QA_MEM_CACHE.get(qaKey);
+    if (!hasImage && normalizedQ.length >= 4 && !containsPii(message)) {
+      const cachedQa = await cacheGet(qaCacheKey(qaKey));
+      if (cachedQa?.answer_text) {
         return res.status(200).json({
           ok: true,
           qaCached: true,
-          engine: 'qa-bank-memory',
+          engine: 'qa-bank-cache',
           dailyQuota: await peekQuota(dailyQuotaKey, DAILY_CHAT_LIMIT),
-          reply: hit.answer_text,
+          reply: cachedQa.answer_text,
           boardHighlight: lessonTitle,
         });
       }
@@ -1173,10 +1174,7 @@ async function handler(req, res) {
         normalizedQ,
       });
       if (dbQa?.answer_text) {
-        if (QA_MEM_CACHE.size >= MAX_MEM_QA) {
-          QA_MEM_CACHE.delete(QA_MEM_CACHE.keys().next().value);
-        }
-        QA_MEM_CACHE.set(qaKey, dbQa);
+        await cacheSet(qaCacheKey(qaKey), dbQa, { ttlSec: QA_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES });
         incrementQaAskCount(dbQa);
         return res.status(200).json({
           ok: true,
@@ -1217,19 +1215,24 @@ async function handler(req, res) {
     });
 
     if (aiRes?.text) {
-      // Persist verified text/voice Q&A permanently in Supabase (NEVER store student images for minors' privacy!)
-      if (!hasImage && normalizedQ.length >= 4 && !PII_CHECK_RE.test(message) && !PII_CHECK_RE.test(aiRes.text)) {
-        if (QA_MEM_CACHE.size >= MAX_MEM_QA) {
-          QA_MEM_CACHE.delete(QA_MEM_CACHE.keys().next().value);
+      // Persist scrubbed text/voice Q&A permanently in cache/Supabase (NEVER store student images for minors' privacy!)
+      if (!hasImage && normalizedQ.length >= 4) {
+        const qScrub = scrubPii(message);
+        const aScrub = scrubPii(aiRes.text);
+        if (qScrub.canPublishToForum && aScrub.canPublishToForum) {
+          await cacheSet(
+            qaCacheKey(qaKey),
+            { question_text: qScrub.text, answer_text: aScrub.text },
+            { ttlSec: QA_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES }
+          );
         }
-        QA_MEM_CACHE.set(qaKey, { question_text: message, answer_text: aiRes.text });
         await saveQaToSupabase({
           qaKey,
           gradeId: gradeId || gradeName,
           subjectId: subjectId || subjectName,
           lessonTitle,
-          questionText: message,
-          answerText: aiRes.text,
+          questionText: qScrub.text,
+          answerText: aScrub.text,
           engine: aiRes.model || 'gemini-verified',
         });
       }
