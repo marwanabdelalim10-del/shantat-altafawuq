@@ -6,6 +6,7 @@ const { consumeRateLimit, peekQuota, consumeDailyQuota, getClientIp } = require(
 const { verifyOwnerRequest, verifySessionRequest } = require('./_lib/authGuard');
 const { cacheGet, cacheSet, cacheDel, DEFAULT_MAX_BYTES } = require('./_lib/cache');
 const { containsPii, scrubPii } = require('./_lib/piiScrubber');
+const { recordUsageMetric } = require('./_lib/usageTracker');
 
 const {
   RATE_WINDOW_SEC,
@@ -130,6 +131,7 @@ async function handler(req, res) {
 
       const cachedLesson = await cacheGet(lessonCacheKey(lessonKey));
       if (cachedLesson && cachedLesson.version === LESSON_SCHEMA_VERSION) {
+        recordUsageMetric('ai_cache_hits').catch(() => {});
         return res.status(200).json({
           ok: true,
           canonical: true,
@@ -149,6 +151,7 @@ async function handler(req, res) {
           segments: dbRow.segments,
         };
         await setLessonCache(lessonKey, payload);
+        recordUsageMetric('ai_cache_hits').catch(() => {});
         return res.status(200).json({
           ok: true,
           canonical: true,
@@ -165,6 +168,7 @@ async function handler(req, res) {
         : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, styleVariant });
 
       if (generated?.segments) {
+        recordUsageMetric('ai_calls').catch(() => {});
         const engineTag = `${generated.model}-${isReview ? 'review' : 'master'}-v3`;
         await setLessonCache(lessonKey, { version: LESSON_SCHEMA_VERSION, engine: engineTag, segments: generated.segments });
         await saveCanonicalLessonToSupabase({
@@ -247,6 +251,7 @@ async function handler(req, res) {
     if (!hasImage && normalizedQ.length >= 4 && !containsPii(message)) {
       const cachedQa = await cacheGet(qaCacheKey(qaKey));
       if (cachedQa?.answer_text) {
+        recordUsageMetric('ai_cache_hits').catch(() => {});
         return res.status(200).json({
           ok: true,
           qaCached: true,
@@ -267,6 +272,7 @@ async function handler(req, res) {
       if (dbQa?.answer_text) {
         await cacheSet(qaCacheKey(qaKey), dbQa, { ttlSec: QA_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES });
         incrementQaAskCount(dbQa);
+        recordUsageMetric('ai_cache_hits').catch(() => {});
         return res.status(200).json({
           ok: true,
           qaCached: true,
@@ -306,6 +312,7 @@ async function handler(req, res) {
     });
 
     if (aiRes?.text) {
+      recordUsageMetric('ai_calls').catch(() => {});
       // Persist scrubbed text/voice Q&A permanently in cache/Supabase (NEVER store student images for minors' privacy!)
       if (!hasImage && normalizedQ.length >= 4) {
         const qScrub = scrubPii(message);

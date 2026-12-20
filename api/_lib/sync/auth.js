@@ -77,6 +77,11 @@ async function handleRegister(ctx) {
         tokenVersion: 1,
         // Never grant admin rights on unverified registration
         emailVerified: false,
+        phoneVerified: false,
+        aiBonusCredits: 0,
+        questionsSolvedCount: 0,
+        planTier: 'free',
+        deviceIds: body.deviceId ? [String(body.deviceId).trim().slice(0, 80)] : [],
         isAdmin: false,
         // Teacher role always starts unverified with zero public publishing rights
         ...(cleanRole === 'teacher'

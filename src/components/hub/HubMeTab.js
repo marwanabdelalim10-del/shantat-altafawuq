@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import AppIcon from '../AppIcon';
+import ReferralCard from './ReferralCard';
 import { isOwnerUser } from '../../services/appBackend';
 import { styles } from '../../styles/hubScreenStyles';
 
@@ -73,6 +74,9 @@ function HubMeTab({
             <AppIcon name="target" size={18} color={theme.amber} />
             <Text style={{ fontWeight: '900', color: theme.amber }}>عجلة التفوق اليومية ({spinsLeft} لفة متاحة)</Text>
           </TouchableOpacity>
+        )}
+        {!user.isGuest && (
+          <ReferralCard theme={theme} user={user} />
         )}
         {!user.isGuest && (
           <TouchableOpacity

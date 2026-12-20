@@ -12,6 +12,7 @@ const { applyCors } = require('./_lib/cors');
 const { consumeRateLimit, getClientIp } = require('./_lib/rateLimit');
 const { verifySessionRequest } = require('./_lib/authGuard');
 const { cacheGet, cacheSet, DEFAULT_MAX_BYTES } = require('./_lib/cache');
+const { recordUsageMetric } = require('./_lib/usageTracker');
 
 const AUDIO_CACHE_TTL_SEC = 7 * 24 * 60 * 60;
 const RATE_WINDOW_SEC = 15 * 60;
@@ -235,6 +236,7 @@ async function handler(req, res) {
     const cacheKey = `shantat:tts:${crypto.createHash('sha1').update(`${voice}|${rate}|${providerHint}|${text}`).digest('hex')}`;
     const cachedAudio = await cacheGet(cacheKey);
     if (cachedAudio) {
+      recordUsageMetric('tts_cache_hits').catch(() => {});
       res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
       return res.status(200).json({ ok: true, cached: true, ...cachedAudio });
     }
@@ -254,6 +256,7 @@ async function handler(req, res) {
       return res.status(200).json({ ok: false, fallback: 'browser', ttsStatus: diagStatus });
     }
 
+    recordUsageMetric('tts_calls').catch(() => {});
     // Skips caching automatically when serialized payload exceeds 256 KB
     await cacheSet(cacheKey, result, { ttlSec: AUDIO_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES });
 

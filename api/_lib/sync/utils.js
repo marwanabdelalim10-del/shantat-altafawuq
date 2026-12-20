@@ -191,7 +191,12 @@ function sanitizeUserForClient(u) {
   const safe = { ...u };
   delete safe.passwordHash;
   delete safe.password;
+  delete safe.deviceIds;
   safe.emailVerified = Boolean(u.emailVerified === true);
+  safe.phoneVerified = Boolean(u.phoneVerified === true);
+  safe.aiBonusCredits = Math.max(0, Number(u.aiBonusCredits || 0));
+  safe.questionsSolvedCount = Math.max(0, Number(u.questionsSolvedCount || 0));
+  safe.planTier = String(u.planTier || 'free');
   safe.isAdmin = isVerifiedAdmin(u);
   if (u.role === 'teacher') {
     safe.teacherVerified = Boolean(u.teacherVerified === true);
