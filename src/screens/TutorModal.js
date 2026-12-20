@@ -921,7 +921,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   : null,
               ]}
             >
-              <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.0} />
+              <TutorMascot
+                state={isLessonPlaying && mascotState === 'idle' ? 'talking' : mascotState}
+                mood={tutorMode}
+                subjectId={subjObj.id}
+                theme={theme}
+                size={1.0}
+              />
 
               <TutorModePicker theme={theme} mode={tutorMode} onChange={handleChangeTutorMode} />
 
