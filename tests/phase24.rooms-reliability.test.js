@@ -44,7 +44,7 @@ async function callSync(body, token = '') {
 }
 
 test('Private room full lifecycle: create, 4-player cap, grade lock, ready, score clamp, late join block, reconnect, host transfer, auto-close', async () => {
-  const code = 'EG-7391';
+  const code = '7391';
   const createRes = await callSync({
     action: 'create_room',
     room: {
@@ -96,7 +96,7 @@ test('Private room full lifecycle: create, 4-player cap, grade lock, ready, scor
   // Ready toggle & score clamp
   const readyRes = await callSync({
     action: 'sync_room',
-    code: 'eg-7391',
+    code: '٧٣٩١',
     updates: { playerReady: { id: 'p2', ready: false } },
   });
   assert.equal(readyRes.payload.room.players.find((p) => p.id === 'p2').ready, false);

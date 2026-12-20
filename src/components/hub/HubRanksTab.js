@@ -111,7 +111,7 @@ function HubRanksTab({
           <AppIcon name="rocket" size={18} color={theme.brand} />
         </View>
         <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
-          أنشئ غرفة خاصة بكود (EG-XXXX) وتنافس مع زمايلك في نفس الصف، أو ادخل بكود غرفة جاهزة.
+          أنشئ غرفة خاصة بكود من 4 أرقام وتنافس مع زمايلك في نفس الصف، أو ادخل بكود غرفة جاهزة.
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
@@ -166,11 +166,12 @@ function HubRanksTab({
               fontSize: 14,
               color: theme.text,
             }}
-            placeholder="أدخل كود الغرفة مثل EG-4821"
+            placeholder="أدخل كود الغرفة مثل 4821"
             placeholderTextColor={theme.muted}
             value={joinCode}
             onChangeText={setJoinCode}
-            autoCapitalize="characters"
+            keyboardType="number-pad"
+            maxLength={6}
             textAlign="right"
           />
         </View>

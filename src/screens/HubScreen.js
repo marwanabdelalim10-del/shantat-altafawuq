@@ -381,8 +381,8 @@ export default function HubScreen({
 
   const handleJoinCode = () => {
     if (!joinCode.trim()) {
-      if (onNotify) onNotify('اكتب كود الغرفة الخاصة (مثال: EG-4821) ثم اضغط دخول.', 'err');
-      else Alert.alert('تنبيه', 'اكتب كود الغرفة الخاصة (مثال: EG-4821) ثم اضغط دخول.');
+      if (onNotify) onNotify('اكتب كود الغرفة الخاصة (4 أرقام مثل: 4821) ثم اضغط دخول.', 'err');
+      else Alert.alert('تنبيه', 'اكتب كود الغرفة الخاصة (4 أرقام مثل: 4821) ثم اضغط دخول.');
       return;
     }
     onJoinRoom(joinCode);

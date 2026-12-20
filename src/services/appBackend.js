@@ -67,16 +67,10 @@ export function normalizeRoomCode(raw = '') {
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
   if (!cleaned) return '';
-  if (cleaned.startsWith('EG') && cleaned.length === 6) {
-    return `EG-${cleaned.slice(2)}`;
-  }
-  if (/^\d{4}$/.test(cleaned)) {
-    return `EG-${cleaned}`;
-  }
-  if (cleaned.length > 2 && !raw.includes('-')) {
-    return `${cleaned.slice(0, 2)}-${cleaned.slice(2, 6)}`;
-  }
-  return cleaned;
+  const stripped = cleaned.replace(/^EG(?=\d)/, '');
+  const digitsOnly = stripped.replace(/\D/g, '');
+  if (digitsOnly.length >= 4) return digitsOnly.slice(0, 8);
+  return stripped.slice(0, 12);
 }
 
 export function isOwnerUser(user) {
@@ -438,7 +432,7 @@ export async function createPrivateRoom({ hostUser, subject, subjName, isBlitz =
   }
 
   const rand4 = Math.floor(1000 + Math.random() * 9000);
-  const code = `EG-${rand4}`;
+  const code = String(rand4);
   const room = {
     code,
     hostId: hostUser.id || hostUser.identifier,
@@ -478,8 +472,8 @@ export async function joinPrivateRoom({ rawCode, user }) {
   }
 
   const code = normalizeRoomCode(rawCode);
-  if (!code || code.length < 5) {
-    return { ok: false, error: 'يرجى إدخال كود غرفة صحيح (مثال: EG-4821).' };
+  if (!code || code.length < 4) {
+    return { ok: false, error: 'يرجى إدخال كود غرفة مكوّن من 4 أرقام (مثال: 4821).' };
   }
 
   const playerObj = {
