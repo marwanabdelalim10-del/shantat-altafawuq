@@ -654,10 +654,18 @@ export default function App() {
             setStudyPlanOnboarding(false);
             setShowStudyPlan(true);
           }}
-          onOpenTutor={(lessonArg) => {
+          onOpenTutor={(lessonArg, questionArg) => {
             if (!requireAuth()) return;
             setTutorInitialLesson(lessonArg && lessonArg.lessonTitle ? lessonArg : null);
+            setTutorInitialQuestion(typeof questionArg === 'string' ? questionArg : '');
             setShowTutor(true);
+          }}
+          onCompleteLessonNode={(nodeId) => {
+            if (!nodeId) return;
+            setCompletedNodes((prev) => (prev.includes(nodeId) ? prev : [...prev, nodeId]));
+            persistDaily((prev) => ({ ...prev, lessonsToday: (prev.lessonsToday || 0) + 1 }));
+            persistWeekly((prev) => ({ ...prev, lessonsWeek: (prev.lessonsWeek || 0) + 1 }));
+            addXp(150);
           }}
           onOpenFriends={() => {
             if (!requireAuth()) return;
