@@ -14,7 +14,7 @@ function AdminSecurityTab({ theme, stats }) {
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <Text style={[styles.title, { color: theme.text }]}>حالة بوابة الإدارة والأمان</Text>
         <Text style={[styles.info, { color: theme.muted }]}>
-          بوابة دخول الإدارة مخفية عن الطلاب وتعمل حصريًا عبر المسار `/admin-portal` (يتطلب بريد مالك + كلمة مرور + رمز تحقق إداري).
+          بوابة دخول الإدارة مخفية عن الطلاب وتعمل حصريًا عبر المسار «/admin-portal» (يتطلب بريد مالك + كلمة مرور + رمز تحقق إداري).
         </Text>
         <View style={styles.pillRow}>
           <View style={[styles.statusPill, { backgroundColor: 'rgba(5,150,105,0.12)', borderColor: '#059669' }]}>
