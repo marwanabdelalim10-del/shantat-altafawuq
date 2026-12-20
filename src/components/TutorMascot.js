@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, Animated, StyleSheet } from 'react-native';
+import { View, Text, Image, Animated, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
+import TutorMascot3D from './TutorMascot3D';
 
 const MASCOT_PIXAR_3D = require('../../assets/mascot-3d.png');
 const MASCOT_LANGUAGE = MASCOT_PIXAR_3D;
@@ -162,9 +163,13 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
         ? { text: 'بيشرحلك الآن...', color: '#8B5CF6' }
         : state === 'thinking'
           ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
-          : state === 'celebrating'
+          : state === 'celebrating' || state === 'happy'
             ? { text: 'ممتاز!', color: '#10B981' }
-            : { text: persona.title, color: theme?.teal || '#6D28D9' };
+            : state === 'sad'
+              ? { text: 'لا تقلق، نجرب تاني', color: '#60A5FA' }
+              : state === 'angry' || state === 'strict'
+                ? { text: 'ركّز معايا كويس!', color: '#FB7185' }
+                : { text: persona.title, color: theme?.teal || '#6D28D9' };
 
   const WAVE_BARS = [16, 26, 40, 28, 52, 68, 44, 78, 86, 58, 72, 46, 46, 72, 86, 76, 52, 64, 42, 28, 38, 24, 18, 14];
   const isWaveActive = state === 'talking' || state === 'listening';
@@ -172,30 +177,40 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
   return (
     <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
       <View style={styles.stage3D}>
-        <Animated.View
-          style={[
-            styles.pixarGlow,
-            {
-              backgroundColor: stateBadge.color || '#8B5CF6',
-              opacity: isWaveActive ? 0.34 : 0.2,
-              transform: [{ scale: isWaveActive ? talkScale : 1 }],
-            },
-          ]}
-        />
-        <Animated.View
-          style={[
-            { alignItems: 'center', justifyContent: 'center' },
-            {
-              transform: [
-                { translateY: floatAnim },
-                { scale: isWaveActive ? talkScale : state === 'celebrating' ? 1.07 : 1 },
-                { rotate: state === 'talking' ? talkTilt : '0deg' },
-              ],
-            },
-          ]}
-        >
-          <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
-        </Animated.View>
+        {Platform.OS === 'web' ? (
+          <TutorMascot3D
+            state={state === 'listening' ? 'thinking' : state}
+            subjectId={subjectId}
+            size={156}
+          />
+        ) : (
+          <>
+            <Animated.View
+              style={[
+                styles.pixarGlow,
+                {
+                  backgroundColor: stateBadge.color || '#8B5CF6',
+                  opacity: isWaveActive ? 0.34 : 0.2,
+                  transform: [{ scale: isWaveActive ? talkScale : 1 }],
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                { alignItems: 'center', justifyContent: 'center' },
+                {
+                  transform: [
+                    { translateY: floatAnim },
+                    { scale: isWaveActive ? talkScale : state === 'celebrating' || state === 'happy' ? 1.07 : 1 },
+                    { rotate: state === 'talking' ? talkTilt : '0deg' },
+                  ],
+                },
+              ]}
+            >
+              <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
+            </Animated.View>
+          </>
+        )}
 
         {/* Reactive Status Bubble */}
         {state === 'thinking' && (
