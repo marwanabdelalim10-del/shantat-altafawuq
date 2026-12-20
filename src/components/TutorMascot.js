@@ -97,7 +97,7 @@ export const SUBJECT_PERSONAS = {
 // Expressive Pixar-style Animated Mascot for Shantat Al-Tafawuq
 // Adapts outfit & persona badge to the student's current subject
 // States: 'idle' | 'talking' | 'thinking' | 'celebrating'
-export default function TutorMascot({ state = 'idle', mood = 'calm', subjectId = 'arabic', theme, size = 1 }) {
+export default function TutorMascot({ state = 'idle', subjectId = 'arabic', theme, size = 1 }) {
   const persona = SUBJECT_PERSONAS[subjectId] || SUBJECT_PERSONAS.arabic;
 
   const [floatAnim] = useState(() => new Animated.Value(0));
@@ -159,26 +159,28 @@ export default function TutorMascot({ state = 'idle', mood = 'calm', subjectId =
   const stateBadge =
     state === 'listening'
       ? { text: 'سامعك — اتكلم الآن', color: '#22D3EE' }
-      : state === 'talking'
-        ? mood === 'strict'
-          ? { text: 'ركّز كويس وأنا بشرح!', color: '#FB7185' }
-          : mood === 'fun'
-            ? { text: 'يلا نفهمها بضحكة!', color: '#F59E0B' }
-            : { text: 'بيشرحلك الآن...', color: '#8B5CF6' }
-        : state === 'thinking'
-          ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
-          : state === 'celebrating' || state === 'happy'
-            ? { text: 'ممتاز!', color: '#10B981' }
-            : state === 'sad'
-              ? { text: 'لا تقلق، نجرب تاني', color: '#60A5FA' }
-              : state === 'angry' || state === 'strict' || mood === 'strict'
-                ? { text: 'ركّز معايا كويس!', color: '#FB7185' }
-                : mood === 'fun'
-                  ? { text: 'مود مرح ورايق', color: '#F59E0B' }
-                  : { text: persona.title, color: theme?.teal || '#6D28D9' };
+      : state === 'talking_strict'
+        ? { text: 'ركّز كويس هنا!', color: '#FB7185' }
+        : state === 'talking_fun'
+          ? { text: 'يلا نفهمها بضحكة!', color: '#F59E0B' }
+          : state === 'talking'
+            ? { text: 'بيشرحلك الآن...', color: '#8B5CF6' }
+            : state === 'thinking'
+              ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
+              : state === 'celebrating' || state === 'happy'
+                ? { text: 'ممتاز!', color: '#10B981' }
+                : state === 'sad'
+                  ? { text: 'لا تقلق، نجرب تاني', color: '#60A5FA' }
+                  : state === 'angry' || state === 'strict'
+                    ? { text: 'ركّز معايا كويس!', color: '#FB7185' }
+                    : { text: persona.title, color: theme?.teal || '#6D28D9' };
 
   const WAVE_BARS = [16, 26, 40, 28, 52, 68, 44, 78, 86, 58, 72, 46, 46, 72, 86, 76, 52, 64, 42, 28, 38, 24, 18, 14];
-  const isWaveActive = state === 'talking' || state === 'listening';
+  const isWaveActive =
+    state === 'talking' ||
+    state === 'talking_fun' ||
+    state === 'talking_strict' ||
+    state === 'listening';
 
   return (
     <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
@@ -186,7 +188,6 @@ export default function TutorMascot({ state = 'idle', mood = 'calm', subjectId =
         {Platform.OS === 'web' ? (
           <TutorMascot3D
             state={state === 'listening' ? 'thinking' : state}
-            mood={mood}
             subjectId={subjectId}
             size={156}
           />

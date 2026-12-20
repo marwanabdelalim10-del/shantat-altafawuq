@@ -11,26 +11,25 @@ const MASCOT_IMG = require('../../assets/mascot-3d.png');
 //   'talking'          -> lively pulsing eyes + rhythmic neural spark (بيشرح)
 //   'thinking' | 'listening' -> curious eyes + scanning dots (بيفكر)
 
-function normalizeEmotion(state = 'idle', mood = 'calm') {
+function normalizeEmotion(state = 'idle') {
   const s = String(state || 'idle').toLowerCase();
-  const m = String(mood || 'calm').toLowerCase();
   if (s === 'celebrating' || s === 'happy' || s === 'joy' || s === 'excited') return 'happy';
   if (s === 'sad' || s === 'wrong' || s === 'sorry' || s === 'upset') return 'sad';
   if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern') return 'angry';
-  if (s === 'talking' || s === 'speaking') return 'talking';
+  if (s === 'talking' || s === 'speaking' || s === 'talking_fun' || s === 'talking_strict') {
+    return 'talking';
+  }
   if (s === 'thinking' || s === 'listening') return 'thinking';
-  if (m === 'strict' || m === 'angry') return 'angry';
-  if (m === 'fun' || m === 'happy') return 'happy';
+  // General resting appearance is ALWAYS calm & friendly!
   return 'normal';
 }
 
-function getEffectiveMood(state = 'idle', mood = 'calm') {
+function getEffectiveMood(state = 'idle') {
   const s = String(state || 'idle').toLowerCase();
-  const m = String(mood || 'calm').toLowerCase();
-  if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern' || m === 'strict' || m === 'angry') {
+  if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern' || s === 'talking_strict') {
     return 'strict';
   }
-  if (s === 'happy' || s === 'celebrating' || s === 'joy' || m === 'fun' || m === 'happy') {
+  if (s === 'happy' || s === 'celebrating' || s === 'joy' || s === 'talking_fun') {
     return 'fun';
   }
   return 'calm';
@@ -495,19 +494,14 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette, mood = 'c
   ctx.restore();
 }
 
-function TutorMascot3D({ state = 'idle', mood = 'calm', size = 160 }) {
+function TutorMascot3D({ state = 'idle', size = 160 }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const stateRef = useRef(state);
-  const moodRef = useRef(mood);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
-
-  useEffect(() => {
-    moodRef.current = mood;
-  }, [mood]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -538,8 +532,8 @@ function TutorMascot3D({ state = 'idle', mood = 'calm', size = 160 }) {
 
     const render = (now) => {
       const t = (now - startTs) / 1000;
-      const emotion = normalizeEmotion(stateRef.current, moodRef.current);
-      const effectiveMood = getEffectiveMood(stateRef.current, moodRef.current);
+      const emotion = normalizeEmotion(stateRef.current);
+      const effectiveMood = getEffectiveMood(stateRef.current);
       const palette = getEmotionPalette(
         emotion === 'talking'
           ? effectiveMood === 'strict'
