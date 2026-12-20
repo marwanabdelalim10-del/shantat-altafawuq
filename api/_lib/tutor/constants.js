@@ -90,6 +90,8 @@ function getSubjectPlaybook(subjectId = '') {
   return SUBJECT_PLAYBOOKS[key] || SUBJECT_PLAYBOOKS.science;
 }
 
+const { normalizeTutorMode } = require('./personas');
+
 function buildLessonKey({
   gradeId = '',
   subjectId = '',
@@ -97,6 +99,7 @@ function buildLessonKey({
   subjectName = '',
   lessonTitle = '',
   prefix = '',
+  tutorMode = 'calm',
 }) {
   const norm = (s) =>
     String(s || '')
@@ -107,7 +110,9 @@ function buildLessonKey({
   const g = norm(gradeId || gradeName || 'general');
   const s = norm(subjectId || subjectName || 'subject');
   const l = norm(lessonTitle || 'lesson');
-  return prefix ? `${prefix}::${g}::${s}::${l}` : `${g}::${s}::${l}`;
+  const base = prefix ? `${prefix}::${g}::${s}::${l}` : `${g}::${s}::${l}`;
+  const mode = normalizeTutorMode(tutorMode);
+  return mode === 'calm' ? base : `${base}::mode_${mode}`;
 }
 
 function cleanSpeechText(text = '') {
@@ -119,6 +124,25 @@ function cleanSpeechText(text = '') {
 
 const VALID_BLOCK_TYPES = new Set(['hook', 'concept', 'formula', 'example', 'trap', 'summary']);
 const VALID_TIERS = new Set(['basic', 'medium', 'advanced']);
+
+function sanitizeCheckpoint(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const prompt = cleanSpeechText(raw.prompt || '').slice(0, 180);
+  const options = (Array.isArray(raw.options) ? raw.options : [])
+    .map((o) => String(o || '').trim().slice(0, 100))
+    .filter(Boolean)
+    .slice(0, 3);
+  const correctIndex = Number.isInteger(raw.correctIndex) ? raw.correctIndex : Number(raw.correctIndex);
+  if (!prompt || options.length < 2 || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
+    return null;
+  }
+  const out = { prompt, options, correctIndex };
+  const feedbackRight = cleanSpeechText(raw.feedbackRight || '').slice(0, 160);
+  const feedbackWrong = cleanSpeechText(raw.feedbackWrong || '').slice(0, 160);
+  if (feedbackRight) out.feedbackRight = feedbackRight;
+  if (feedbackWrong) out.feedbackWrong = feedbackWrong;
+  return out;
+}
 
 function sanitizeSegments(raw) {
   if (!Array.isArray(raw)) return null;
@@ -151,6 +175,7 @@ function sanitizeSegments(raw) {
         }))
         .filter((kw) => kw.clue && kw.action)
         .slice(0, 3);
+      const checkpoint = sanitizeCheckpoint(seg?.checkpoint);
       if (!speechText || boardPoints.length === 0) return null;
       const out = { title, blockType, difficultyTier, boardTitle, boardPoints, speechText };
       if (beatExplanations.length > 0) {
@@ -162,6 +187,9 @@ function sanitizeSegments(raw) {
       }
       if (examKeywords.length > 0) {
         out.examKeywords = examKeywords;
+      }
+      if (checkpoint) {
+        out.checkpoint = checkpoint;
       }
       return out;
     })
@@ -184,5 +212,6 @@ module.exports = {
   getSubjectPlaybook,
   buildLessonKey,
   cleanSpeechText,
+  sanitizeCheckpoint,
   sanitizeSegments,
 };

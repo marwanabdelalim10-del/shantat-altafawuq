@@ -2,6 +2,7 @@
 
 const { lookupArabicGuide, formatGuideForPrompt } = require('../curriculumGuides/arabic');
 const { getSubjectPlaybook, cleanSpeechText, sanitizeSegments } = require('./constants');
+const { getTutorPersona } = require('./personas');
 
 async function callGeminiJson(prompt) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
@@ -67,6 +68,7 @@ async function generateMasterLessonWithGemini({
   lessonTitle,
   lessonFacts = [],
   styleVariant = 'standard',
+  tutorMode = 'calm',
 }) {
   const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
     .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
@@ -74,19 +76,21 @@ async function generateMasterLessonWithGemini({
   const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, unitTitle }) : null;
   const guideText = guide ? formatGuideForPrompt(guide) : '';
   const isSimple = styleVariant === 'simple';
+  const persona = getTutorPersona(tutorMode);
 
   const prompt = [
     `أنت «سَند AI» في «شنطة التفوق»، المعلّم المصري المبدع الذي يحوّل أصعب درس لأبسط وأمتع حكاية في الدنيا دون أي تعقيد، مع دقة علمية 100% للمنهج المصري.`,
-    `المطلوب: إعداد حصة شرح كاملة وموحّدة ومبسّطة جدًا وبروح مرحة شبابية لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
+    `المطلوب: إعداد حصة شرح كاملة وموحّدة ومبسّطة جدًا لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
+    persona.promptDirective,
     isSimple
-      ? 'الأسلوب المطلوب (نسخة مبسّطة جدًا بروح مرحة): الطالب يريد شرحًا أسهل وأخف دمًا بمراحل — استخدم تشبيهات مضحكة ولذيذة من حياتنا اليومية في مصر (زي الموبايل والمواصلات واللعب)، وتجنّب أي مصطلحات مكلكعة!'
-      : 'الشخصية والأسلوب (إلزامي في كل فقرة): بسّط المعلومة لأقصى درجة كأنك بتحكي لصاحبك على القهوة بأسلوب مصري مرح وخفيف الظل، وابدأ كل فكرة بتشبيه يومي يخلّي الطالب يبتسم ويفهم المعلومة من أول ثانية بدون حفظ أو ملل!',
+      ? 'إضافة (نسخة مبسّطة جدًا): الطالب يريد شرحًا أسهل بمراحل — استخدم تشبيهات يومية واضحة جدًا وتجنّب أي مصطلحات معقّدة!'
+      : '',
     getSubjectPlaybook(subjectId),
     guideText,
     factsText ? `نقاط وأسئلة حقيقية من منهج هذا الدرس للاستناد إليها:\n${factsText}` : '',
     '',
     'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON، على الشكل التالي بالضبط:',
-    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"beatExplanations":["شرح تفصيلي مصري للنقطة 1 أثناء كتابتها","شرح تفصيلي مصري للنقطة 2 أثناء كتابتها"],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 5)","trapRight":"(للفقرة 5)"}]}',
+    '{"segments":[{"title":"...","blockType":"hook|concept|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"beatExplanations":["شرح تفصيلي مصري للنقطة 1 أثناء كتابتها","شرح تفصيلي مصري للنقطة 2 أثناء كتابتها"],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 5)","trapRight":"(للفقرة 5)","checkpoint":{"prompt":"سؤال تركيز سريع من سطر واحد","options":["اختيار 1","اختيار 2","اختيار 3"],"correctIndex":0,"feedbackRight":"رد تشجيعي مناسب للمود","feedbackWrong":"توضيح سريع مناسب للمود"}}]}',
     '',
     'خطة الحصة التربوية الإلزامية (5 فقرات تغطي المستويات الثلاثة: أساسي -> متوسط -> مستويات عليا):',
     '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): الخطّاف وخريطة الدرس — ابدأ بسؤال حياتي مشوّق يزيل رهبة الدرس ويطمئن الطالب نفسيًا، ثم خريطة من 3 أفكار تلخص الدرس كله.',
@@ -102,7 +106,8 @@ async function generateMasterLessonWithGemini({
     '- boardPoints: من 4 إلى 5 نقاط علمية دسمة ومرتبة على هيئة تخطيط بصري (تعريف + قانون + وحدات + خطوات مسألة بالأرقام الصحيحة + الإجابة النموذجية للامتحان).',
     '- beatExplanations: مصفوفة بنفس عدد عناصر boardPoints بالضبط؛ كل عنصر يشرح بالتفصيل بالعامية المصرية المبسّطة والمرحة (40 إلى 65 كلمة) ما يُكتب في النقطة المقابلة له على السبورة، بتشبيه يومي لطيف وضحكة خفيفة تفك التوتر، مع تفسير «ليه» و«إزاي» بدقة 100%.',
     '- speechText: شرح صوتي مبسّط جدًا، شيّق ومرح بالعامية المصرية المحبّبة لطلاب الثانوي (95 إلى 145 كلمة لكل فقرة) بدون أي رموز مثل * أو # أو _ لتكون القراءة الصوتية سلسة 100%.',
-    '- لهجة دافئة تخفض قلق الامتحان وتبني ثقة الطالب دون أي إحباط أو تقليل.',
+    '- التفاعل والتركيز (إلزامي): أضف حقل checkpoint على الفقرات 2 و3 و4 على الأقل (سؤال اختيار من متعدد سريع من 3 اختيارات يختبر تركيز الطالب فورًا بعد الفقرة مع feedbackRight و feedbackWrong مطابقين لنفس شخصية المود).',
+    '- لهجة محترمة وواضحة تبني ثقة الطالب وتركيزه دون أي إحباط أو تقليل أو ألفاظ غير لائقة.',
     '- ممنوع تمامًا ذكر أسماء أي مدرسين حقيقيين أو قنوات أو منصات خارجية.',
   ]
     .filter(Boolean)
@@ -118,20 +123,23 @@ async function generateUnitReviewWithGemini({
   unitTitle,
   lessonTitle,
   lessonFacts = [],
+  tutorMode = 'calm',
 }) {
   const scopeTitle = unitTitle || lessonTitle;
   const factsText = (Array.isArray(lessonFacts) ? lessonFacts.slice(0, 6) : [])
     .map((f, i) => `${i + 1}) ${f.question} | الإجابة: ${f.answer || ''} | التوضيح: ${f.hint || ''}`)
     .join('\n');
+  const persona = getTutorPersona(tutorMode);
 
   const prompt = [
     `أنت «معلّم شنطة التفوق»، كبير معدّي المراجعات الشهرية وليلة الامتحان للمنهج المصري.`,
     `المطلوب: إعداد حصة «المراجعة الشهرية ومراجعة الوحدة» لـ «${scopeTitle}» في مادة «${subjectName}» للصف «${gradeName}».`,
+    persona.promptDirective,
     getSubjectPlaybook(subjectId),
     factsText ? `أهم أسئلة ونقاط الوحدة:\n${factsText}` : '',
     '',
     'أعد الرد بصيغة JSON فقط بدون أي نص خارج الـ JSON:',
-    '{"segments":[{"title":"...","blockType":"hook|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 4)","trapRight":"(للفقرة 4)"}]}',
+    '{"segments":[{"title":"...","blockType":"hook|formula|example|trap","difficultyTier":"basic|medium|advanced","boardTitle":"...","boardPoints":["...","..."],"speechText":"...","examKeywords":[{"clue":"...","action":"..."}],"trapWrong":"(للفقرة 4)","trapRight":"(للفقرة 4)","checkpoint":{"prompt":"...","options":["...","...","..."],"correctIndex":0,"feedbackRight":"...","feedbackWrong":"..."}}]}',
     '',
     'خطة المراجعة الشهرية (4 فقرات مركّزة وقوية جدًا):',
     '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): خريطة الوحدة الكاملة — كيف ترتبط دروس الوحدة ببعضها في ورقة الامتحان.',
@@ -158,6 +166,7 @@ async function callGeminiTutor({
   lessonFacts = [],
   imageBase64 = '',
   imageMimeType = 'image/jpeg',
+  tutorMode = 'calm',
 }) {
   const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return { text: null, status: 'no_key' };
@@ -167,11 +176,13 @@ async function callGeminiTutor({
     .join('\n');
   const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, message }) : null;
   const guideText = guide ? formatGuideForPrompt(guide) : '';
+  const persona = getTutorPersona(tutorMode);
 
   const hasImage = Boolean(imageBase64 && imageBase64.length > 100);
   const systemPrompt = [
     `أنت «معلّم شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `المادة: ${subjectName}. الدرس الحالي: ${lessonTitle}.`,
+    persona.chatDirective,
     getSubjectPlaybook(subjectId),
     guideText,
     'القواعد الصارمة للدقة العلمية والوضوح:',

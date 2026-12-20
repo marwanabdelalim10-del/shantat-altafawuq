@@ -2,8 +2,57 @@
 
 const { lookupArabicGuide } = require('../curriculumGuides/arabic');
 const { OFF_TOPIC_RE } = require('./constants');
+const { getTutorPersona, normalizeTutorMode } = require('./personas');
 
-function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
+function buildPilotCheckpoint({ lessonTitle, fact = null, mode = 'calm', variant = 'concept' }) {
+  const persona = getTutorPersona(mode);
+  if (fact && fact.question && fact.answer) {
+    return {
+      prompt: `اختبار تركيز سريع: ${fact.question}`,
+      options: [fact.answer, 'الإجابة العكسية تمامًا', 'ليس مما سبق'],
+      correctIndex: 0,
+      feedbackRight: persona.checkpointRight,
+      feedbackWrong: `${persona.checkpointWrong} الإجابة الصح: «${fact.answer}».`,
+    };
+  }
+  if (variant === 'trap') {
+    return {
+      prompt: `إيه أخطر حاجة لازم تتأكد منها قبل ما تثبّت إجابتك في «${lessonTitle}»؟`,
+      options: [
+        'تحديد الشرط والكلمة المفتاحية ومقارنة كل الاختيارات',
+        'اختيار أول إجابة مألوفة فورًا بدون قراءة الباقي',
+        'تجاهل الوحدات أو علامات الإعراب',
+      ],
+      correctIndex: 0,
+      feedbackRight: persona.checkpointRight,
+      feedbackWrong: persona.checkpointWrong,
+    };
+  }
+  return {
+    prompt: `تأكيد فهم سريع: عشان تثبّت «${lessonTitle}» في دماغك تعمل إيه؟`,
+    options: [
+      'تربط القاعدة بمثال تطبيقي وتحل عليه فورًا',
+      'تحفظ العنوان فقط بدون تطبيق',
+      'تقرأ بسرعة بدون ما تنتبه للتفاصيل',
+    ],
+    correctIndex: 0,
+    feedbackRight: persona.checkpointRight,
+    feedbackWrong: persona.checkpointWrong,
+  };
+}
+
+function modeOpeningPrefix(mode, lessonTitle, subjectName) {
+  if (mode === 'fun') {
+    return `يا مساء الروقان يا فنان! اللي فات حمادة واللي جاي حمادة تاني في درس ${lessonTitle} (${subjectName}) — مش محتاجة فقاقه، هتفهمه وتضحك كمان.`;
+  }
+  if (mode === 'strict') {
+    return `ركّز معايا هنا وسيب الموبايل فورًا! درس ${lessonTitle} في مادة ${subjectName} بييجي في الامتحان وبيفرّق اللي مذاكر بجد عن اللي بيستهتر.`;
+  }
+  return `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. ما تقلقش أبدًا من حجم درس ${lessonTitle}، في الحقيقة هو تلات أفكار سهلة جدًا لو فهمتهم خطوة بخطوة هتضمن درجته كاملة.`;
+}
+
+function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts = [], tutorMode = 'calm' }) {
+  const mode = normalizeTutorMode(tutorMode);
   const facts = Array.isArray(lessonFacts) ? lessonFacts.slice(0, 5) : [];
   const guide = subjectId === 'arabic' ? lookupArabicGuide({ gradeId, lessonTitle, unitTitle }) : null;
   if (guide && Array.isArray(guide.rules) && guide.rules.length >= 2) {
@@ -15,7 +64,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
         difficultyTier: 'basic',
         boardTitle: guide.title,
         boardPoints: guide.rules.slice(0, 3),
-        speechText: `أهلاً بك في درس ${guide.title}. القواعد الأساسية على السبورة تلخّص لك الدرس كله بوضوح ودقة طبقًا للمنهج المصري المعتمد.`,
+        speechText: `${modeOpeningPrefix(mode, guide.title, subjectName || 'اللغة العربية')} القواعد الأساسية على السبورة تلخّص لك الدرس كله بوضوح ودقة طبقًا للمنهج المصري المعتمد.`,
       },
       {
         title: '2. الضوابط والأمثلة التطبيقية',
@@ -27,6 +76,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
           ...(Array.isArray(guide.examples) ? guide.examples.slice(0, 3) : []),
         ].filter(Boolean),
         speechText: `خلينا نطبّق القواعد فورًا على أمثلة امتحانات حقيقية عشان تثبت القاعدة في دماغك بدون حفظ.`,
+        checkpoint: buildPilotCheckpoint({ lessonTitle: guide.title, fact: facts[0] || null, mode, variant: 'concept' }),
       },
       {
         title: '3. تطبيق سؤال امتحان',
@@ -43,6 +93,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
         speechText: facts[0]
           ? `جرّب تفكّر معايا في سؤال الامتحان ده: ${facts[0].question}. التحليل الصحيح: ${facts[0].hint || guide.rules[0]}.`
           : `طبّق نفس خطوات التحليل على أي سؤال اختيار من متعدد وهتختار الإجابة الصح من أول مرة.`,
+        checkpoint: buildPilotCheckpoint({ lessonTitle: guide.title, fact: facts[1] || facts[0] || null, mode, variant: 'concept' }),
       },
       {
         title: '4. فخ الامتحان والزيتونة',
@@ -57,6 +108,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
         speechText: trap0
           ? `وخلي بالك جدًا من فخ الامتحان ده: ${trap0.wrong}. لكن الصح هو: ${trap0.right}.`
           : `راجع القواعد الأساسية على السبورة قبل اختيار الإجابة وهتضمن الدرجة النهائية.`,
+        checkpoint: buildPilotCheckpoint({ lessonTitle: guide.title, mode, variant: 'trap' }),
       },
     ];
   }
@@ -70,7 +122,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
       'الدرس كله 3 أفكار رئيسية فقط — سنمشي فيها بهدوء وثقة.',
       'تدرّج الحصة: التأسيس الأساسي ← المستوى المتوسط ← فكرة المستويات العليا.',
     ],
-    speechText: `أهلاً بك يا بطل في حصة الأسبوع لمادة ${subjectName}. ما تقلقش أبدًا من حجم درس ${lessonTitle}، في الحقيقة هو تلات أفكار سهلة جدًا لو فهمتهم خطوة بخطوة هتضمن درجته كاملة. ركّز معايا على السبورة ويلا نبدأ.`,
+    speechText: `${modeOpeningPrefix(mode, lessonTitle, subjectName)} ركّز معايا على السبورة ويلا نبدأ.`,
   };
 
   const seg2 = {
@@ -90,6 +142,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
     speechText: facts[0]?.hint
       ? `نبدأ بالأساس اللي يبني ثقتك يا بطل: ${facts[0].hint}. وعشان الفكرة تثبت فورًا، بص على المثال المباشر اللي على السبورة وهتشوف قد إيه التطبيق سهل.`
       : `نبدأ بالتأسيس السهل في درس ${lessonTitle}. دايمًا اربط المفهوم الأساسي بمثال من حياتنا اليومية عشان تفهم السبب ورا كل خطوة بدون حفظ.`,
+    checkpoint: buildPilotCheckpoint({ lessonTitle, fact: facts[0] || null, mode, variant: 'concept' }),
   };
 
   const seg3 = {
@@ -107,6 +160,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
     speechText: facts[1]?.hint
       ? `ننقل للمستوى المتوسط والتفصيلة اللي بتفرق في الامتحان: ${facts[1].hint}. وبص تحت السبورة على مفاتيح أسئلة النظام الجديد عشان تعرف أول ما تشوف الكلمة تفكّر في إيه فورًا.`
       : `في المستوى المتوسط، خلي بالك من التفاصيل الدقيقة ومفاتيح أسئلة النظام الجديد اللي على السبورة، لأنها بتخلّيك تحل أسرع وبثقة أكبر.`,
+    checkpoint: buildPilotCheckpoint({ lessonTitle, fact: facts[1] || null, mode, variant: 'concept' }),
   };
 
   const seg4 = {
@@ -128,6 +182,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
     speechText: facts[0]
       ? `ودلوقتي سؤال مستويات عليا عشان نقفّل الدرجة النهائية: ${facts[0].question}. نفكّر إزاي؟ ${facts[0].hint || 'نرجع للقاعدة الأساسية'}. ومن هنا تطلع الإجابة الصح بثقة وهي ${facts[0].answer || 'الاختيار المطابق للقاعدة'}.`
       : `عشان تقفّل أسئلة المستويات العليا في درس ${lessonTitle}، امشي على التلات خطوات اللي على السبورة بالترتيب وهتلاقي أصعب سؤال بقى سهل جدًا في إيدك.`,
+    checkpoint: buildPilotCheckpoint({ lessonTitle, fact: facts[2] || null, mode, variant: 'trap' }),
   };
 
   const seg5 = {
@@ -148,7 +203,8 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
   return [seg1, seg2, seg3, seg4, seg5];
 }
 
-function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts = [] }) {
+function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts = [], tutorMode = 'calm' }) {
+  const mode = normalizeTutorMode(tutorMode);
   const scope = unitTitle || lessonTitle;
   const facts = Array.isArray(lessonFacts) ? lessonFacts.slice(0, 4) : [];
   return [
@@ -162,7 +218,7 @@ function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts
         'الهدف: ربط كل دروس الوحدة في خريطة ذهنية واحدة للامتحان الشهري.',
         'مغطّي كل المستويات: أساسي ← متوسط ← مستويات عليا.',
       ],
-      speechText: `أهلاً بك يا بطل في المراجعة الشهرية المركّزة لـ ${scope} في مادة ${subjectName}. في الحصة دي هنربط كل الأفكار والقوانين ببعض عشان تدخل امتحان الشهر وإنت مطمئن تمامًا.`,
+      speechText: `${modeOpeningPrefix(mode, scope, subjectName)} في الحصة دي هنربط كل الأفكار والقوانين ببعض عشان تدخل امتحان الشهر وإنت جاهز تمامًا.`,
     },
     {
       title: '2. موسوعة القواعد والمقارنات الذهبية',
@@ -176,6 +232,7 @@ function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts
         { clue: 'أسئلة المقارنة بين درسين في الوحدة', action: 'اكتب الفرق الجوهري بينهما في ذهنك قبل قراءة الاختيارات.' },
       ],
       speechText: `دي أهم القوانين والقواعد اللي بتتجمع عليها أسئلة امتحان الشهر في ${scope}. ركّز في المقارنات ومفاتيح الحل اللي تحت السبورة.`,
+      checkpoint: buildPilotCheckpoint({ lessonTitle: scope, fact: facts[0] || null, mode, variant: 'concept' }),
     },
     {
       title: '3. أفكار امتحانات متدرجة (أساسي ← عليا)',
@@ -206,11 +263,18 @@ function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts
   ];
 }
 
-function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [] }) {
+function buildPilotReply({ message, lessonTitle, subjectName, lessonFacts = [], tutorMode = 'calm' }) {
+  const mode = normalizeTutorMode(tutorMode);
+  const modeLead =
+    mode === 'fun'
+      ? 'على مهلك يا فنان — '
+      : mode === 'strict'
+        ? 'ركّز كويس هنا: '
+        : '';
   const cleanMsg = String(message || '').trim();
   if (OFF_TOPIC_RE.test(cleanMsg)) {
     return {
-      reply: `أنا معلمك الذكي لمادة ${subjectName}، ودوري أساعدك تفهم درس «${lessonTitle}» وتحل أسئلته بس. اسألني أي سؤال في الدرس وأنا معاك!`,
+      reply: `${modeLead}أنا معلمك الذكي لمادة ${subjectName}، ودوري أساعدك تفهم درس «${lessonTitle}» وتحل أسئلته بس. اسألني أي سؤال في الدرس وأنا معاك!`,
       boardHighlight: lessonTitle,
     };
   }

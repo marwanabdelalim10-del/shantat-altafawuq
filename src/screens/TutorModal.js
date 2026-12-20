@@ -11,9 +11,12 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
+import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/TutorModePicker';
+import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import { PUBLIC_APP_URL } from '../services/appBackend';
 import {
   speakTutorText,
@@ -50,6 +53,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [bankReady, setBankReady] = useState(false);
   const [contentMode, setContentMode] = useState('lesson'); // 'lesson' | 'review'
   const [styleVariant, setStyleVariant] = useState('standard'); // 'standard' | 'simple'
+  const [tutorMode, setTutorMode] = useState('calm'); // 'calm' | 'fun' | 'strict'
+  const [checkpointResults, setCheckpointResults] = useState({});
   const [stepTab, setStepTab] = useState('explain'); // 'explain' | 'chat' | 'practice'
   const [mascotState, setMascotState] = useState('idle'); // 'idle' | 'talking' | 'thinking' | 'celebrating'
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -154,6 +159,49 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     });
   };
 
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem('@shantat_tutor_mode_v1')
+      .then((saved) => {
+        if (!mounted) return;
+        if (saved === 'calm' || saved === 'fun' || saved === 'strict') {
+          setTutorMode(saved);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const focusStats = useMemo(() => {
+    const vals = Object.values(checkpointResults);
+    const answered = vals.length;
+    const correct = vals.filter((v) => v?.isCorrect).length;
+    return { answered, correct };
+  }, [checkpointResults]);
+
+  const handleChangeTutorMode = (nextMode) => {
+    if (nextMode === tutorMode) return;
+    beatSessionRef.current += 1;
+    stopTutorSpeech();
+    setIsLessonPlaying(false);
+    setIsPreparingVoice(false);
+    setMascotState('idle');
+    setLoadingIntro(true);
+    setCheckpointResults({});
+    setStepTab('explain');
+    setTutorMode(nextMode);
+    AsyncStorage.setItem('@shantat_tutor_mode_v1', nextMode).catch(() => {});
+  };
+
+  const handleCheckpointAnswer = (idx, resObj) => {
+    setCheckpointResults((prev) => ({ ...prev, [idx]: resObj }));
+    if (resObj?.isCorrect) {
+      setMascotState('celebrating');
+    }
+  };
+
   // Fetch lesson intro segments when lesson opens
   useEffect(() => {
     if (!visible || !bankReady) return undefined;
@@ -181,6 +229,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       body: JSON.stringify({
         mode: contentMode === 'review' ? 'unit_review' : 'lesson_intro',
         styleVariant,
+        tutorMode,
         gradeId: gradeObj.id,
         subjectId: subjObj.id,
         gradeName: gradeObj.name,
@@ -202,6 +251,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         setActiveBeatKind('idle');
         setActiveStepIndex(-1);
         setPausedBeatIdx(0);
+        setCheckpointResults({});
         setPracticeIdx(0);
         setPracticeSelected(null);
         setChatHistory([
@@ -249,7 +299,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (controller) controller.abort();
       stopTutorSpeech();
     };
-  }, [visible, bankReady, contentMode, styleVariant, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
+  }, [visible, bankReady, contentMode, styleVariant, tutorMode, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
 
   const currentSegment = segments[segIdx] || null;
 
@@ -320,6 +370,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'chat',
+          tutorMode,
           userId: user?.id || user?.identifier || '',
           gradeId: gradeObj.id,
           subjectId: subjObj.id,
@@ -495,7 +546,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     if (isFirstSeg) {
       beats.push({
         kind: 'welcome',
-        text: `أهلاً بك يا ${studentFirst}! عامل إيه النهاردة؟ يا رب تكون بخير وجاهز للمذاكرة براحة وتركيز. النهاردة هنتكلم مع بعض عن درس «${lessonTitle}» في مادة ${subjObj.name}، وهنخطّطه ونفهمه خطوة بخطوة على السبورة عشان تضمن كل درجاته في الامتحان. يلا نبدأ!`,
+        text: getPersonaWelcomeText(tutorMode, studentFirst, lessonTitle, subjObj.name),
       });
     }
 
@@ -871,6 +922,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
             >
               <TutorMascot state={mascotState} subjectId={subjObj.id} theme={theme} size={1.0} />
 
+              <TutorModePicker theme={theme} mode={tutorMode} onChange={handleChangeTutorMode} />
+
               {/* Control 1: Unified Primary Button — ابدأ الدرس / إيقاف / كمّل الدرس */}
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -1058,6 +1111,25 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       });
                     }}
                     renderInteractiveLine={renderInteractiveLine}
+                  />
+
+                  <LessonCheckpointCard
+                    theme={theme}
+                    segment={currentSegment}
+                    segIdx={segIdx}
+                    tutorMode={tutorMode}
+                    result={checkpointResults[segIdx] || null}
+                    focusStats={focusStats}
+                    hasNextSegment={segIdx + 1 < segments.length}
+                    onAnswer={handleCheckpointAnswer}
+                    onNextSegment={() => handleSelectSegment(segIdx + 1)}
+                    onSimplify={() => {
+                      setStepTab('chat');
+                      handleSendChat(`بسّطلي «${currentSegment.title}» بمثال تاني سهل`);
+                    }}
+                    onSpeakFeedback={(text) => {
+                      if (voiceEnabled && text) playVoice(text);
+                    }}
                   />
 
                   {/* Floating Glossary Definition Box (when a keycap is tapped) */}
