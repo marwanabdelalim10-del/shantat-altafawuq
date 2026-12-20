@@ -36,6 +36,7 @@ const {
   setLessonCache,
 } = require('./_lib/tutor/storage');
 const { buildPilotSegments, buildPilotUnitReview, buildPilotReply } = require('./_lib/tutor/pilots');
+const { normalizeTutorMode } = require('./_lib/tutor/personas');
 const {
   generateMasterLessonWithGemini,
   generateUnitReviewWithGemini,
@@ -115,6 +116,7 @@ async function handler(req, res) {
     const unitTitle = String(body.unitTitle || '').slice(0, 80);
     const lessonTitle = String(body.lessonTitle || 'الدرس الأول').slice(0, 80);
     const lessonFacts = Array.isArray(body.lessonFacts) ? body.lessonFacts.slice(0, 6) : [];
+    const tutorMode = normalizeTutorMode(body.tutorMode);
 
     // ==================== CANONICAL FULL LESSON OR MONTHLY UNIT REVIEW ====================
     if (mode === 'lesson_intro' || mode === 'unit_review') {
@@ -127,6 +129,7 @@ async function handler(req, res) {
         subjectName,
         lessonTitle: isReview ? unitTitle || lessonTitle : lessonTitle,
         prefix: isReview ? 'review' : styleVariant === 'simple' ? 'simple' : '',
+        tutorMode,
       });
 
       const cachedLesson = await cacheGet(lessonCacheKey(lessonKey));
@@ -137,6 +140,7 @@ async function handler(req, res) {
           canonical: true,
           version: LESSON_SCHEMA_VERSION,
           cached: 'redis',
+          tutorMode,
           lessonKey,
           engine: cachedLesson.engine,
           segments: cachedLesson.segments,
@@ -157,6 +161,7 @@ async function handler(req, res) {
           canonical: true,
           version: LESSON_SCHEMA_VERSION,
           cached: 'supabase',
+          tutorMode,
           lessonKey,
           engine: payload.engine,
           segments: payload.segments,
@@ -164,8 +169,8 @@ async function handler(req, res) {
       }
 
       const generated = isReview
-        ? await generateUnitReviewWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts })
-        : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, styleVariant });
+        ? await generateUnitReviewWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, tutorMode })
+        : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, styleVariant, tutorMode });
 
       if (generated?.segments) {
         recordUsageMetric('ai_calls').catch(() => {});
@@ -185,6 +190,7 @@ async function handler(req, res) {
           canonical: true,
           version: LESSON_SCHEMA_VERSION,
           cached: 'generated_and_saved',
+          tutorMode,
           lessonKey,
           engine: engineTag,
           segments: generated.segments,
@@ -192,14 +198,15 @@ async function handler(req, res) {
       }
 
       const segments = isReview
-        ? buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts })
-        : buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts });
+        ? buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts, tutorMode })
+        : buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, tutorMode });
 
       return res.status(200).json({
         ok: true,
         canonical: false,
         version: LESSON_SCHEMA_VERSION,
         cached: 'pilot',
+        tutorMode,
         lessonKey,
         engine: 'curriculum-pilot',
         aiStatus: generated?.status || 'fallback',
@@ -287,11 +294,12 @@ async function handler(req, res) {
     const dailyQuota = await consumeDailyQuota(actorKey, DAILY_CHAT_LIMIT);
 
     if (!dailyQuota.allowed) {
-      const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts });
+      const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts, tutorMode });
       return res.status(200).json({
         ok: true,
         engine: 'daily-quota-pilot',
         quotaExhausted: true,
+        tutorMode,
         dailyQuota,
         reply: `استفدت بـ ${DAILY_CHAT_LIMIT} سؤالًا مباشرًا اليوم يا بطل 🌟 تتجدد حصتك تلقائيًا غدًا! وإليك مساعدة سريعة من مرجع الدرس: ${pilot.reply}`,
         boardHighlight: pilot.boardHighlight,
@@ -309,6 +317,7 @@ async function handler(req, res) {
       lessonFacts,
       imageBase64: hasImage ? rawImage : '',
       imageMimeType,
+      tutorMode,
     });
 
     if (aiRes?.text) {
@@ -338,6 +347,7 @@ async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         qaSaved: true,
+        tutorMode,
         engine: aiRes.model || 'gemini-flash',
         dailyQuota,
         reply: aiRes.text,
@@ -345,10 +355,11 @@ async function handler(req, res) {
       });
     }
 
-    const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts });
+    const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts, tutorMode });
     return res.status(200).json({
       ok: true,
       engine: 'curriculum-pilot',
+      tutorMode,
       dailyQuota,
       aiStatus: aiRes?.status || 'fallback',
       reply: pilot.reply,
