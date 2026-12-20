@@ -76,10 +76,13 @@ function normalizeIdentifier(raw = '') {
 }
 
 function normalizeRoomCode(raw = '') {
-  return normalizeDigits(raw)
+  const cleaned = normalizeDigits(raw)
     .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '')
-    .slice(0, 12);
+    .replace(/[^A-Z0-9-]/g, '');
+  const egMatch = cleaned.match(/^EG-?(\d{4,6})$/);
+  if (egMatch) return `EG-${egMatch[1]}`;
+  if (/^\d{4,6}$/.test(cleaned)) return `EG-${cleaned}`;
+  return cleaned.slice(0, 12);
 }
 
 function isOwnerEmail(identifier) {

@@ -62,10 +62,11 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
   const [liveRoom, setLiveRoom] = useState(room);
   const [myReady, setMyReady] = useState(true);
   const [countdown, setCountdown] = useState(null);
+  const [copiedNotice, setCopiedNotice] = useState(false);
   const countdownStartedRef = useRef(false);
 
   const myId = currentUser?.id || currentUser?.identifier || 'host';
-  const activeRoom = liveRoom?.code === room?.code ? liveRoom : room;
+  const activeRoom = liveRoom?.code && room?.code && liveRoom?.code === room?.code ? liveRoom : room;
 
   useEffect(() => {
     countdownStartedRef.current = false;
@@ -92,12 +93,23 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
   useEffect(() => {
     if (countdown === null) return undefined;
     if (countdown <= 0) {
-      onStartRoomMatch(activeRoom);
-      return undefined;
+      const doneTimer = setTimeout(() => {
+        countdownStartedRef.current = false;
+        setCountdown(null);
+        onStartRoomMatch(activeRoom);
+      }, 0);
+      return () => clearTimeout(doneTimer);
     }
     const t = setTimeout(() => setCountdown((c) => (c !== null ? c - 1 : null)), 850);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdown]);
+
+  useEffect(() => {
+    if (!copiedNotice) return undefined;
+    const t = setTimeout(() => setCopiedNotice(false), 2200);
+    return () => clearTimeout(t);
+  }, [copiedNotice]);
 
   if (!activeRoom) return null;
 
@@ -107,23 +119,38 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
   const handleToggleReady = async () => {
     const next = !myReady;
     setMyReady(next);
-    const updated = await syncRoomState(liveRoom.code, { playerReady: { id: myId, ready: next } });
+    const updated = await syncRoomState(activeRoom.code, { playerReady: { id: myId, ready: next } });
     if (updated) setLiveRoom(updated);
   };
 
   const handleStartAllTogether = async () => {
     if (countdownStartedRef.current) return;
     countdownStartedRef.current = true;
-    await syncRoomState(liveRoom.code, { status: 'playing' });
+    await syncRoomState(activeRoom.code, { status: 'playing' });
     setCountdown(3);
   };
 
+  const handleLeaveLobby = () => {
+    countdownStartedRef.current = false;
+    setCountdown(null);
+    setCopiedNotice(false);
+    if (activeRoom.status === 'waiting') {
+      syncRoomState(activeRoom.code, { leavePlayerId: myId }).catch(() => {});
+    }
+    onClose();
+  };
+
+  const handleShareCode = async () => {
+    await shareRoomInvite(activeRoom);
+    setCopiedNotice(true);
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleLeaveLobby}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.rowBetween}>
-            <TouchableOpacity onPress={onClose} style={[styles.closePill, { backgroundColor: theme.cardSoft }]}>
+            <TouchableOpacity onPress={handleLeaveLobby} style={[styles.closePill, { backgroundColor: theme.cardSoft }]}>
               <AppIcon name="close" size={16} color={theme.text} />
             </TouchableOpacity>
             <Text style={[styles.title, { color: theme.text, marginBottom: 0 }]}>صالة الانتظار — هل أنت مستعد يا بطل؟</Text>
@@ -145,20 +172,20 @@ export function PrivateRoomLobbyModal({ theme, visible, room, currentUser, onSta
             <>
               <View style={[styles.codeBanner, { backgroundColor: '#14122B', borderColor: theme.primaryBright }]}>
                 <Text style={[styles.codeLabel, { color: '#C4B5FD' }]}>كود الغرفة الخاصة — شاركه مع زمايلك</Text>
-                <Text style={[styles.codeValue, { color: '#ffffff' }]}>{liveRoom.code}</Text>
+                <Text style={[styles.codeValue, { color: '#ffffff' }]}>{activeRoom.code}</Text>
                 <Text style={[styles.codeMeta, { color: '#cbd5e1' }]}>
-                  {liveRoom.subjName} • {GRADE_LABELS[liveRoom.grade] || liveRoom.grade}
+                  {activeRoom.subjName} • {GRADE_LABELS[activeRoom.grade] || activeRoom.grade}
                 </Text>
               </View>
 
               <TouchableOpacity
-                style={[styles.shareBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}
-                onPress={() => shareRoomInvite(liveRoom)}
+                style={[styles.shareBtn, { backgroundColor: copiedNotice ? '#ecfdf5' : theme.primarySoft, borderColor: copiedNotice ? '#10b981' : theme.primaryBright }]}
+                onPress={handleShareCode}
               >
-                <Text style={{ fontSize: 13, fontWeight: '900', color: theme.primary }}>
-                  نسخ ومشاركة كود الغرفة مع أصدقائك
+                <Text style={{ fontSize: 13, fontWeight: '900', color: copiedNotice ? '#059669' : theme.primary }}>
+                  {copiedNotice ? 'تم نسخ كود الغرفة ومشاركته ✓' : 'نسخ ومشاركة كود الغرفة مع أصدقائك'}
                 </Text>
-                <AppIcon name="share" size={16} color={theme.primary} />
+                <AppIcon name={copiedNotice ? 'check' : 'share'} size={16} color={copiedNotice ? '#059669' : theme.primary} />
               </TouchableOpacity>
 
               <View style={styles.rowBetween}>

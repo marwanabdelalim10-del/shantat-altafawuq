@@ -61,6 +61,12 @@ async function handleJoinRoom(ctx) {
       };
       const existing = room.players.find((p) => p.id === playerObj.id);
       if (!existing) {
+        if (room.status === 'playing') {
+          return res.status(200).json({
+            ok: true,
+            roomError: 'المباراة بدأت بالفعل في هذه الغرفة — أنشئ غرفة جديدة أو اطلب كودًا جديدًا.',
+          });
+        }
         if (room.players.length >= 4) {
           return res.status(200).json({ ok: true, roomError: 'الغرفة مكتملة العدد (4 طلاب).' });
         }
@@ -151,9 +157,20 @@ async function handleGetFriends(ctx) {
 
 async function handleSyncRoom(ctx) {
   const { body, res } = ctx;
-      const room = await getRoom(body.code);
+      const cleanCode = normalizeRoomCode(body.code);
+      const room = await getRoom(cleanCode);
       if (!room) return res.status(200).json({ ok: true, room: null });
       const updates = body.updates || {};
+      if (updates.leavePlayerId) {
+        const leavingId = String(updates.leavePlayerId).slice(0, 80);
+        room.players = (Array.isArray(room.players) ? room.players : []).filter((x) => x.id !== leavingId);
+        if (room.players.length === 0) {
+          room.status = 'closed';
+        } else if (!room.players.some((x) => x.isHost)) {
+          room.players[0].isHost = true;
+          room.hostId = room.players[0].id;
+        }
+      }
       if (updates.status && ['waiting', 'playing', 'closed'].includes(updates.status)) {
         room.status = updates.status;
       }
