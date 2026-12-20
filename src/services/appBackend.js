@@ -28,7 +28,7 @@ const STORAGE_KEYS = {
 
 let cachedToken = null;
 
-async function getAuthToken() {
+export async function getAuthToken() {
   if (cachedToken) return cachedToken;
   try {
     cachedToken = await getSecureItem(STORAGE_KEYS.TOKEN);

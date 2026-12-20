@@ -4,7 +4,10 @@
 //   2. High-quality Online Natural Browser Voices (Microsoft Shakir/Salma Online Natural in Edge, Google العربية in Chrome)
 //   3. Graceful timed animation fallback if no voice is available
 
-import { PUBLIC_APP_URL } from './appBackend';
+import { PUBLIC_APP_URL, getAuthToken } from './appBackend';
+
+export const LIVE_TTS_TIMEOUT_MS = 12000;
+export const PREFETCH_TTS_TIMEOUT_MS = 14000;
 
 let activeFallbackTimer = null;
 let activeAudioEl = null;
@@ -23,6 +26,7 @@ let activeSessionId = 0;
 const CLOUD_AUDIO_CACHE = new Map();
 const CLOUD_AUDIO_INFLIGHT = new Map();
 let cloudTtsCooldownUntil = 0;
+let lastTtsFailureReason = null;
 let voicesWaitDone = false;
 
 function makeCacheKey(cleanText, voice, rate) {
@@ -41,32 +45,54 @@ function stopProgressLoop() {
 }
 
 // Pre-fetch Cloud Human Egyptian Audio in the background while the previous beat is speaking
-export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, timeoutMs = 11000 } = {}) {
+export async function prefetchTutorAudio(
+  rawText,
+  { voice = 'shakir', rate = 1, timeoutMs = PREFETCH_TTS_TIMEOUT_MS } = {}
+) {
   if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
   const cleanText = normalizeArabicMathSpeech(rawText);
   if (!cleanText) return null;
   const key = makeCacheKey(cleanText, voice, rate);
-  if (CLOUD_AUDIO_CACHE.has(key)) return CLOUD_AUDIO_CACHE.get(key);
+  if (CLOUD_AUDIO_CACHE.has(key)) {
+    lastTtsFailureReason = null;
+    return CLOUD_AUDIO_CACHE.get(key);
+  }
   if (Date.now() < cloudTtsCooldownUntil) return null;
   if (CLOUD_AUDIO_INFLIGHT.has(key)) return CLOUD_AUDIO_INFLIGHT.get(key);
 
   const reqPromise = (async () => {
     let abortTimer = null;
     try {
+      let token = null;
+      try {
+        token = await getAuthToken();
+      } catch {
+        token = null;
+      }
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const controller = typeof AbortController === 'function' ? new AbortController() : null;
       if (controller) {
         abortTimer = setTimeout(() => controller.abort(), timeoutMs);
       }
       const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ text: cleanText, voice, rate }),
         signal: controller ? controller.signal : undefined,
       });
       if (abortTimer) clearTimeout(abortTimer);
+      if (res.status === 429) {
+        lastTtsFailureReason = 'rate-limited';
+        cloudTtsCooldownUntil = Date.now() + 30000;
+        return null;
+      }
       if (res.ok) {
         const data = await res.json();
         if (data?.ok && data?.audioBase64) {
+          lastTtsFailureReason = null;
           const entry = {
             audioBase64: data.audioBase64,
             mimeType: data.mimeType || 'audio/mpeg',
@@ -80,11 +106,15 @@ export async function prefetchTutorAudio(rawText, { voice = 'shakir', rate = 1, 
           return entry;
         }
         if (data?.fallback === 'browser') {
+          lastTtsFailureReason = 'fallback-browser';
           cloudTtsCooldownUntil = Date.now() + 45000;
         }
+      } else {
+        lastTtsFailureReason = 'http-error';
       }
-    } catch {
+    } catch (err) {
       if (abortTimer) clearTimeout(abortTimer);
+      lastTtsFailureReason = err?.name === 'AbortError' ? 'timeout' : 'network-error';
     } finally {
       CLOUD_AUDIO_INFLIGHT.delete(key);
     }
@@ -264,10 +294,14 @@ export async function speakTutorText(
     return;
   }
 
-  // 1. Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency, fast 2.8s live cap so lesson NEVER freezes!)
+  // 1. Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency, 12s live cap for Gemini TTS)
   if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
     try {
-      const entry = await prefetchTutorAudio(cleanText, { voice, rate, timeoutMs: 2800 });
+      const entry = await prefetchTutorAudio(cleanText, {
+        voice,
+        rate,
+        timeoutMs: LIVE_TTS_TIMEOUT_MS,
+      });
       if (mySession !== activeSessionId) return;
       if (entry && entry.audioBase64) {
         const audio = sharedAudioEl || new window.Audio();
@@ -426,7 +460,9 @@ export async function speakTutorText(
   }
 
   // 3. Timed visual animation fallback (ZERO robotic SAPI voice ever!)
-  if (onProvider) onProvider('silent-timer');
+  if (onProvider) {
+    onProvider(lastTtsFailureReason === 'rate-limited' ? 'rate-limited' : 'silent-timer');
+  }
   const startTs = Date.now();
   const estMs = Math.max(2600, Math.min(11000, Math.round((cleanText.length * 60) / (Number(rate) || 1))));
   if (onStart) onStart();
