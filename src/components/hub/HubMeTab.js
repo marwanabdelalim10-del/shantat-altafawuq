@@ -21,6 +21,7 @@ function HubMeTab({
   onOpenAdmin,
   onOpenTeacher,
   onOpenMistakes,
+  onOpenPlans,
   onShareApp,
   onOpenWheel,
   onOpenProfile,
@@ -66,7 +67,7 @@ function HubMeTab({
         {!user.isGuest && (
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }]}
-            onPress={() => setShowPlans(true)}
+            onPress={() => (onOpenPlans ? onOpenPlans() : setShowPlans(true))}
           >
             <AppIcon name="crown" size={18} color={theme.brand || theme.primary} />
             <Text style={{ fontWeight: '900', color: theme.brand || theme.primary }}>

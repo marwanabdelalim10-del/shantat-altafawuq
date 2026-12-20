@@ -23,6 +23,8 @@ import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 import HubCommunityTab from '../components/hub/HubCommunityTab';
 import HubMeTab from '../components/hub/HubMeTab';
 import HubRanksTab from '../components/hub/HubRanksTab';
+import UpgradePlansBanner from '../components/hub/UpgradePlansBanner';
+import SubscriptionPlansModal from '../components/hub/SubscriptionPlansModal';
 import { styles } from '../styles/hubScreenStyles';
 
 export default function HubScreen({
@@ -64,6 +66,7 @@ export default function HubScreen({
   onLogout,
 }) {
   const [bottomTab, setBottomTab] = useState('home'); // 'home' | 'learn' | 'community' | 'ranks' | 'me'
+  const [showPlansModal, setShowPlansModal] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [leaderTab, setLeaderTab] = useState('leaders');
   const [missionTab, setMissionTab] = useState('daily'); // 'daily' | 'weekly'
@@ -286,6 +289,22 @@ export default function HubScreen({
               </Text>
             </View>
 
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="باقات الاشتراك والترقية"
+              style={[
+                styles.topStatChip,
+                {
+                  backgroundColor: theme.brand || '#6D28D9',
+                  borderColor: theme.brand || '#6D28D9',
+                },
+              ]}
+              onPress={() => setShowPlansModal(true)}
+            >
+              <Text style={[styles.topStatVal, { color: '#FFFFFF' }]}>الباقات</Text>
+              <AppIcon name="crown" size={13} color="#FFFFFF" />
+            </TouchableOpacity>
+
             {isWide && (
               <View style={[styles.topStatChip, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
                 <Text style={[styles.topStatVal, { color: theme.text }]}>{coins}</Text>
@@ -422,6 +441,11 @@ export default function HubScreen({
 
         {bottomTab === 'home' && (
           <>
+            <UpgradePlansBanner
+              theme={theme}
+              user={user}
+              onOpenPlans={() => setShowPlansModal(true)}
+            />
             {/* 1. Serene Sage-Mint Hero Banner with Seamless Pixar 3D Mascot */}
             <View
               style={[
@@ -1327,6 +1351,7 @@ export default function HubScreen({
             onOpenAdmin={onOpenAdmin}
             onOpenTeacher={onOpenTeacher}
             onOpenMistakes={onOpenMistakes}
+            onOpenPlans={() => setShowPlansModal(true)}
             onShareApp={onShareApp}
             onOpenWheel={onOpenWheel}
             onOpenProfile={onOpenProfile}
@@ -1438,6 +1463,13 @@ export default function HubScreen({
           </View>
         </View>
       )}
+
+      <SubscriptionPlansModal
+        visible={showPlansModal}
+        theme={theme}
+        user={user}
+        onClose={() => setShowPlansModal(false)}
+      />
     </View>
   );
 }
