@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, Animated, StyleSheet, Platform } from 'react-native';
+import { View, Text, Image, Animated, StyleSheet } from 'react-native';
 import AppIcon from './AppIcon';
-import TutorMascot3D from './TutorMascot3D';
 
 const MASCOT_PIXAR_3D = require('../../assets/mascot-3d.png');
 const MASCOT_LANGUAGE = MASCOT_PIXAR_3D;
@@ -173,28 +172,30 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
   return (
     <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
       <View style={styles.stage3D}>
-        {Platform.OS === 'web' ? (
-          <TutorMascot3D
-            state={state === 'listening' ? 'thinking' : state}
-            subjectId={subjectId}
-            size={154}
-          />
-        ) : (
-          <Animated.View
-            style={[
-              { alignItems: 'center', justifyContent: 'center' },
-              {
-                transform: [
-                  { translateY: floatAnim },
-                  { scale: isWaveActive ? talkScale : state === 'celebrating' ? 1.07 : 1 },
-                  { rotate: state === 'talking' ? talkTilt : '0deg' },
-                ],
-              },
-            ]}
-          >
-            <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
-          </Animated.View>
-        )}
+        <Animated.View
+          style={[
+            styles.pixarGlow,
+            {
+              backgroundColor: stateBadge.color || '#8B5CF6',
+              opacity: isWaveActive ? 0.34 : 0.2,
+              transform: [{ scale: isWaveActive ? talkScale : 1 }],
+            },
+          ]}
+        />
+        <Animated.View
+          style={[
+            { alignItems: 'center', justifyContent: 'center' },
+            {
+              transform: [
+                { translateY: floatAnim },
+                { scale: isWaveActive ? talkScale : state === 'celebrating' ? 1.07 : 1 },
+                { rotate: state === 'talking' ? talkTilt : '0deg' },
+              ],
+            },
+          ]}
+        >
+          <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
+        </Animated.View>
 
         {/* Reactive Status Bubble */}
         {state === 'thinking' && (
