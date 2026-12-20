@@ -97,7 +97,10 @@ function PasswordResetModal({ visible, theme, mode = 'reset', defaultEmail = '',
               {step === 'verify' && (
                 <>
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text, textAlign: 'center' },
+                    ]}
                     placeholder="رمز التحقق (6 أرقام)"
                     placeholderTextColor={theme.muted}
                     value={code}
@@ -196,6 +199,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
+    textAlign: 'right',
   },
   hint: { fontSize: 12, textAlign: 'right', lineHeight: 18 },
   feedback: { fontSize: 13, fontWeight: '700', textAlign: 'right' },

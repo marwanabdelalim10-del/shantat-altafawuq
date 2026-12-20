@@ -114,6 +114,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14,
+    textAlign: 'right',
   },
   error: { fontSize: 13, fontWeight: '700', textAlign: 'right' },
   actions: { flexDirection: 'row-reverse', gap: 10, marginTop: 4 },

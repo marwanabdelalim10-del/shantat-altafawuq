@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   statTxt: { fontSize: 12, fontWeight: '700' },
   claimRow: { flexDirection: 'row', gap: 8 },
   claimBtn: { borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' },
-  claimInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13 },
+  claimInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 13, textAlign: 'right' },
   status: { fontSize: 12, fontWeight: '700', textAlign: 'right' },
 });
 

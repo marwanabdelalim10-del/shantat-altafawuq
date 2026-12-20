@@ -58,8 +58,8 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
   const [showAdminModal, setShowAdminModal] = useState(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const search = String(window.location?.search || '');
-      const pathname = String(window.location?.pathname || '');
-      return search.includes('portal=admin') || pathname === '/admin';
+      const pathname = String(window.location?.pathname || '').replace(/\/+$/, '');
+      return search.includes('portal=admin') || pathname === '/admin-portal' || pathname === '/admin';
     }
     return false;
   });
@@ -650,15 +650,6 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
           </View>
         )}
       </View>
-
-      <TouchableOpacity
-        style={{ alignSelf: 'center', marginTop: 14, paddingVertical: 6, paddingHorizontal: 12 }}
-        onPress={() => setShowAdminModal(true)}
-      >
-        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted }}>
-          بوابة دخول الإدارة (منفصلة)
-        </Text>
-      </TouchableOpacity>
 
       <PasswordResetModal
         visible={showResetModal}
