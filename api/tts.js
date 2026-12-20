@@ -11,16 +11,17 @@ const { Buffer } = require('buffer');
 const { applyCors } = require('./_lib/cors');
 const { consumeRateLimit, getClientIp } = require('./_lib/rateLimit');
 const { verifySessionRequest } = require('./_lib/authGuard');
-const { cacheGet, cacheSet, DEFAULT_MAX_BYTES } = require('./_lib/cache');
+const { cacheGet, cacheSet } = require('./_lib/cache');
 const { recordUsageMetric } = require('./_lib/usageTracker');
 
 const AUDIO_CACHE_TTL_SEC = 7 * 24 * 60 * 60;
+const TTS_CACHE_MAX_BYTES = 380 * 1024;
 const RATE_WINDOW_SEC = 15 * 60;
 const AUTH_RATE_MAX = 40;
 const GUEST_RATE_MAX = 12;
 const MAX_TTS_TEXT_LENGTH = 500;
 const AZURE_TIMEOUT_MS = 5000;
-const GEMINI_TIMEOUT_MS = 6000;
+const GEMINI_TIMEOUT_MS = 12000;
 const ELEVENLABS_TIMEOUT_MS = 5000;
 
 function escapeXml(str = '') {
@@ -257,8 +258,8 @@ async function handler(req, res) {
     }
 
     recordUsageMetric('tts_calls').catch(() => {});
-    // Skips caching automatically when serialized payload exceeds 256 KB
-    await cacheSet(cacheKey, result, { ttlSec: AUDIO_CACHE_TTL_SEC, maxBytes: DEFAULT_MAX_BYTES });
+    // Allows typical ~250 KB Gemini WAV beats to cache cleanly in Redis for instant replay
+    await cacheSet(cacheKey, result, { ttlSec: AUDIO_CACHE_TTL_SEC, maxBytes: TTS_CACHE_MAX_BYTES });
 
     res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800');
     return res.status(200).json({ ok: true, ...result });
@@ -270,5 +271,7 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.pcm16ToWav = pcm16ToWav;
 module.exports.MAX_TTS_TEXT_LENGTH = MAX_TTS_TEXT_LENGTH;
+module.exports.GEMINI_TIMEOUT_MS = GEMINI_TIMEOUT_MS;
+module.exports.TTS_CACHE_MAX_BYTES = TTS_CACHE_MAX_BYTES;
 module.exports.AUTH_RATE_MAX = AUTH_RATE_MAX;
 module.exports.GUEST_RATE_MAX = GUEST_RATE_MAX;
