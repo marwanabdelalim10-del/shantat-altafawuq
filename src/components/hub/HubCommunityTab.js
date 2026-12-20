@@ -21,7 +21,7 @@ function HubCommunityTab({
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>غرف التحدّي والأصدقاء</Text>
         <Text style={{ fontSize: 13, fontWeight: '700', color: theme.muted, textAlign: 'right' }}>
-          ادخل غرفة خاصة بكود (EG-XXXX) مع زمايلك في نفس الصف أو تابع أصدقاءك الحقيقيين!
+          ادخل غرفة خاصة بكود من 4 أرقام مع زمايلك في نفس الصف أو تابع أصدقاءك الحقيقيين!
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
@@ -73,11 +73,12 @@ function HubCommunityTab({
               fontSize: 14,
               color: theme.text,
             }}
-            placeholder="أدخل كود الغرفة مثل EG-4821"
+            placeholder="أدخل كود الغرفة مثل 4821"
             placeholderTextColor={theme.muted}
             value={joinCode}
             onChangeText={setJoinCode}
-            autoCapitalize="characters"
+            keyboardType="number-pad"
+            maxLength={6}
             textAlign="right"
           />
         </View>
