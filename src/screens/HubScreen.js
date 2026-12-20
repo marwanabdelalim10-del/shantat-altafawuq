@@ -28,6 +28,16 @@ import {
 } from '../services/placementEngine';
 import PlacementBannerCard from '../components/placement/PlacementBannerCard';
 import PlacementTestModal from '../components/placement/PlacementTestModal';
+import {
+  HOMEWORK_MIN_QUESTIONS,
+  EXAM_MIN_QUESTIONS,
+  buildLessonProgressKey,
+  buildHomeworkQuestions,
+  buildMasteryExamQuestions,
+  normalizeQuestionKey,
+} from '../services/lessonAssessmentEngine';
+import LessonActionSheetModal from '../components/assessment/LessonActionSheetModal';
+import LessonAssessmentModal from '../components/assessment/LessonAssessmentModal';
 import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 import HubCommunityTab from '../components/hub/HubCommunityTab';
 import HubMeTab from '../components/hub/HubMeTab';
@@ -64,6 +74,7 @@ export default function HubScreen({
   onOpenTeacher,
   onOpenStudyPlan,
   onOpenTutor,
+  onCompleteLessonNode,
   onOpenFriends,
   onOpenWheel,
   onOpenStory,
@@ -79,6 +90,9 @@ export default function HubScreen({
   const [showPlacementModal, setShowPlacementModal] = useState(false);
   const [placementQuestions, setPlacementQuestions] = useState([]);
   const [placementResult, setPlacementResult] = useState(null);
+  const [lessonProgressMap, setLessonProgressMap] = useState({});
+  const [activeLessonSheet, setActiveLessonSheet] = useState(null);
+  const [assessmentSession, setAssessmentSession] = useState({ visible: false, mode: 'homework', lesson: null, questions: [] });
   const [joinCode, setJoinCode] = useState('');
   const [leaderTab, setLeaderTab] = useState('leaders');
   const [missionTab, setMissionTab] = useState('daily'); // 'daily' | 'weekly'
@@ -151,6 +165,85 @@ export default function HubScreen({
   const handleCompletePlacement = (evaluated) => {
     setPlacementResult(evaluated);
     AsyncStorage.setItem(placementKey, JSON.stringify(evaluated)).catch(() => {});
+  };
+
+  const lessonProgressKey = buildLessonProgressKey(user?.id || user?.identifier || 'guest', gradeObj.id, selectedSubject);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(lessonProgressKey)
+      .then((raw) => {
+        if (!active) return;
+        const parsed = raw ? JSON.parse(raw) : {};
+        setLessonProgressMap(parsed && typeof parsed === 'object' ? parsed : {});
+      })
+      .catch(() => {
+        if (active) setLessonProgressMap({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [lessonProgressKey]);
+
+  const launchLessonAssessment = (lesson, mode) => {
+    if (!lesson) return;
+    const lessonPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, {
+      unitFilter: lesson.unitTitle || null,
+      lessonFilter: lesson.lessonTitle || null,
+      count: 40,
+    });
+    const unitPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, {
+      unitFilter: lesson.unitTitle || null,
+      count: 40,
+    });
+    const subjectPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, { count: 50 });
+
+    let qs = [];
+    if (mode === 'exam') {
+      const lessonKey = lesson.id || lesson.lessonTitle || lesson.title;
+      const hwKeys = lessonProgressMap[lessonKey]?.hwQuestionKeys || [];
+      qs = buildMasteryExamQuestions({
+        lessonQuestions: lessonPool,
+        unitQuestions: unitPool,
+        subjectQuestions: subjectPool,
+        excludeKeys: hwKeys,
+        targetCount: EXAM_MIN_QUESTIONS,
+      });
+    } else {
+      qs = buildHomeworkQuestions({
+        lessonQuestions: lessonPool,
+        unitQuestions: unitPool,
+        subjectQuestions: subjectPool,
+        targetCount: HOMEWORK_MIN_QUESTIONS,
+      });
+    }
+    setAssessmentSession({ visible: true, mode, lesson, questions: qs });
+  };
+
+  const handleCompleteAssessment = (analysis) => {
+    const lesson = assessmentSession.lesson;
+    if (!lesson) return;
+    const lessonKey = lesson.id || lesson.lessonTitle || lesson.title;
+    const prev = lessonProgressMap[lessonKey] || {};
+    const nextEntry = { ...prev };
+    if (analysis.mode === 'homework') {
+      nextEntry.homeworkDone = true;
+      nextEntry.homeworkScore = analysis.scorePercent;
+      nextEntry.hwQuestionKeys = assessmentSession.questions.map((q) => normalizeQuestionKey(q.question));
+    } else if (analysis.mode === 'exam') {
+      nextEntry.examScore = Math.max(prev.examScore || 0, analysis.scorePercent);
+      if (analysis.passed) {
+        nextEntry.examPassed = true;
+      }
+    }
+    const nextMap = { ...lessonProgressMap, [lessonKey]: nextEntry };
+    setLessonProgressMap(nextMap);
+    AsyncStorage.setItem(lessonProgressKey, JSON.stringify(nextMap)).catch(() => {});
+
+    if (analysis.mode === 'exam' && analysis.passed) {
+      if (onCompleteLessonNode && lesson.id) onCompleteLessonNode(lesson.id);
+      if (onNotify) onNotify(`مبروك! اجتزت امتحان «${lesson.lessonTitle || lesson.title}» وتم فتح المستوى التالي 🎉`, 'ok');
+    }
   };
 
   const dailyMissions = [
@@ -1207,13 +1300,7 @@ export default function HubScreen({
                                   else Alert.alert('درس مقفول', msg);
                                   return;
                                 }
-                                onStartMatch({
-                                  nodeId: lesson.id,
-                                  unitFilter: lesson.unitTitle,
-                                  lessonFilter: lesson.lessonTitle,
-                                  isUnitExam: false,
-                                  stageTitle: lesson.fullTitle,
-                                });
+                                setActiveLessonSheet(lesson);
                               }}
                             >
                               <AppIcon
@@ -1544,6 +1631,47 @@ export default function HubScreen({
           })
         }
         onClose={() => setShowPlacementModal(false)}
+      />
+
+      <LessonActionSheetModal
+        theme={theme}
+        visible={Boolean(activeLessonSheet)}
+        lesson={activeLessonSheet}
+        subjectName={currentSubjName}
+        progress={
+          activeLessonSheet
+            ? lessonProgressMap[activeLessonSheet.id || activeLessonSheet.lessonTitle || activeLessonSheet.title] || null
+            : null
+        }
+        homeworkCount={HOMEWORK_MIN_QUESTIONS}
+        examCount={EXAM_MIN_QUESTIONS}
+        onOpenTutor={(lesson) => onOpenTutor && onOpenTutor(lesson)}
+        onStartHomework={(lesson) => launchLessonAssessment(lesson, 'homework')}
+        onStartExam={(lesson) => launchLessonAssessment(lesson, 'exam')}
+        onClose={() => setActiveLessonSheet(null)}
+      />
+
+      <LessonAssessmentModal
+        theme={theme}
+        visible={assessmentSession.visible}
+        mode={assessmentSession.mode}
+        lesson={assessmentSession.lesson}
+        subjectName={currentSubjName}
+        questions={assessmentSession.questions}
+        onCompleteAssessment={handleCompleteAssessment}
+        onStartExam={() => launchLessonAssessment(assessmentSession.lesson, 'exam')}
+        onRetryExam={() => launchLessonAssessment(assessmentSession.lesson, 'exam')}
+        onExplainGap={(gap) => {
+          const targetLesson = assessmentSession.lesson;
+          setAssessmentSession((s) => ({ ...s, visible: false }));
+          if (onOpenTutor) {
+            onOpenTutor(
+              targetLesson,
+              `اشرحلي النقطة دي ببساطة وليه الإجابة الصح هي «${gap.correctAnswer}»: ${gap.question}`
+            );
+          }
+        }}
+        onClose={() => setAssessmentSession((s) => ({ ...s, visible: false }))}
       />
     </View>
   );
