@@ -115,12 +115,14 @@ function createFreshMem() {
     rooms: {},      // code -> roomObj
     rateLimits: {}, // key -> { count, resetAt }
     coupons: {},    // code -> couponObj
+    adminAuditLog: [], // recent admin actions
   };
 }
 
 const mem = globalThis.__SHANTAT_MEM_V3__ || createFreshMem();
 if (!mem.rateLimits) mem.rateLimits = {};
 if (!mem.coupons) mem.coupons = {};
+if (!Array.isArray(mem.adminAuditLog)) mem.adminAuditLog = [];
 globalThis.__SHANTAT_MEM_V3__ = mem;
 
 async function redisCmd(args) {
