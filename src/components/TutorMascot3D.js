@@ -11,14 +11,29 @@ const MASCOT_IMG = require('../../assets/mascot-3d.png');
 //   'talking'          -> lively pulsing eyes + rhythmic neural spark (بيشرح)
 //   'thinking' | 'listening' -> curious eyes + scanning dots (بيفكر)
 
-function normalizeEmotion(state = 'idle') {
+function normalizeEmotion(state = 'idle', mood = 'calm') {
   const s = String(state || 'idle').toLowerCase();
+  const m = String(mood || 'calm').toLowerCase();
   if (s === 'celebrating' || s === 'happy' || s === 'joy' || s === 'excited') return 'happy';
   if (s === 'sad' || s === 'wrong' || s === 'sorry' || s === 'upset') return 'sad';
   if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern') return 'angry';
   if (s === 'talking' || s === 'speaking') return 'talking';
   if (s === 'thinking' || s === 'listening') return 'thinking';
+  if (m === 'strict' || m === 'angry') return 'angry';
+  if (m === 'fun' || m === 'happy') return 'happy';
   return 'normal';
+}
+
+function getEffectiveMood(state = 'idle', mood = 'calm') {
+  const s = String(state || 'idle').toLowerCase();
+  const m = String(mood || 'calm').toLowerCase();
+  if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern' || m === 'strict' || m === 'angry') {
+    return 'strict';
+  }
+  if (s === 'happy' || s === 'celebrating' || s === 'joy' || m === 'fun' || m === 'happy') {
+    return 'fun';
+  }
+  return 'calm';
 }
 
 function getEmotionPalette(emotion) {
@@ -216,11 +231,41 @@ function drawNeuralPocket(ctx, cx, cy, t, palette, emotion) {
   drawZipperPull(ctx, px + 4, py + 15, 0.08);
 }
 
-function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
+function drawTalkingMouth(ctx, cx, my, t, mood) {
+  // Smooth rhythmic syllable lip-sync wave
+  const wave = Math.abs(Math.sin(t * 11.5)) * 0.65 + Math.abs(Math.sin(t * 19.3 + 0.8)) * 0.35;
+  const openH = Math.max(3.2, 3.2 + wave * (mood === 'fun' ? 8.2 : mood === 'strict' ? 6.2 : 6.8));
+  const halfW = mood === 'fun' ? 11.5 : mood === 'strict' ? 9.5 : 10.2;
+
+  ctx.save();
+  if (mood === 'fun') {
+    // Cheerful open laughing talking mouth
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW, my - 2);
+    ctx.quadraticCurveTo(cx, my - 3.5, cx + halfW, my - 2);
+    ctx.quadraticCurveTo(cx + halfW * 0.85, my + openH + 2.5, cx, my + openH + 3.2);
+    ctx.quadraticCurveTo(cx - halfW * 0.85, my + openH + 2.5, cx - halfW, my - 2);
+    ctx.closePath();
+    ctx.fill();
+  } else if (mood === 'strict') {
+    // Determined sharp talking mouth
+    ctx.beginPath();
+    ctx.roundRect(cx - halfW, my - openH * 0.42 + 1.2, halfW * 2, openH * 0.88, 3.5);
+    ctx.fill();
+  } else {
+    // Friendly rounded oval talking lips
+    ctx.beginPath();
+    ctx.ellipse(cx, my + 1.5, halfW, openH * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette, mood = 'calm') {
   const vx = cx - 49;
   const vy = cy;
   const vw = 98;
-  const vh = 52;
+  const vh = 54;
 
   // Glossy curved bezel
   const bezelGrad = ctx.createLinearGradient(vx, vy, vx, vy + vh);
@@ -264,7 +309,8 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
   ctx.restore();
 
   // Eye positioning with subtle pointer tracking
-  const eyeCenterY = vy + vh * 0.56 + lookY * 2.5;
+  const eyeCenterY = vy + vh * 0.44 + lookY * 2.2;
+  const mouthY = vy + vh * 0.74;
   const eyeOffsetX = 21;
   const lx = cx - eyeOffsetX + lookX * 4;
   const rx = cx + eyeOffsetX + lookX * 4;
@@ -283,7 +329,7 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.shadowColor = palette.eyeStart;
-  ctx.shadowBlur = emotion === 'angry' || emotion === 'happy' ? 14 : 10;
+  ctx.shadowBlur = emotion === 'angry' || emotion === 'happy' || mood === 'strict' ? 14 : 10;
 
   if (isBlinking) {
     ctx.lineWidth = 4.2;
@@ -293,42 +339,64 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
     ctx.moveTo(rx - 9, eyeCenterY);
     ctx.lineTo(rx + 9, eyeCenterY);
     ctx.stroke();
+    // Soft resting mouth during blink
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, mouthY - 3, 7, Math.PI * 0.18, Math.PI * 0.82);
+    ctx.stroke();
   } else if (emotion === 'happy') {
-    // Joyful tall ^ ^ curved eyes + glowing cheeks
+    // Joyful laughing ^ ^ curved eyes + glowing cheeks + wide laugh mouth
     ctx.lineWidth = 5.4;
     ctx.beginPath();
-    ctx.arc(lx, eyeCenterY + 5, 10.5, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(lx, eyeCenterY + 5, 10.2, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(rx, eyeCenterY + 5, 10.5, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(rx, eyeCenterY + 5, 10.2, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
 
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(244, 114, 182, 0.36)';
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(lx - 12, eyeCenterY + 11, 6, 3.2, 0, 0, Math.PI * 2);
-    ctx.ellipse(rx + 12, eyeCenterY + 11, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(lx - 13, eyeCenterY + 10, 6.2, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(rx + 13, eyeCenterY + 10, 6.2, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Big cheerful laughing D-shaped mouth
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = eyeGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11.5, mouthY - 3);
+    ctx.quadraticCurveTo(cx, mouthY - 4.5, cx + 11.5, mouthY - 3);
+    ctx.quadraticCurveTo(cx + 9, mouthY + 8.5, cx, mouthY + 9);
+    ctx.quadraticCurveTo(cx - 9, mouthY + 8.5, cx - 11.5, mouthY - 3);
+    ctx.closePath();
     ctx.fill();
   } else if (emotion === 'sad') {
-    // Soft droopy downturned eyes + tiny glowing teardrop
+    // Soft droopy downturned eyes + tiny glowing teardrop + sad mouth
     ctx.lineWidth = 4.8;
     ctx.beginPath();
-    ctx.arc(lx, eyeCenterY - 5, 9.5, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.arc(lx, eyeCenterY - 4, 9.2, Math.PI * 0.16, Math.PI * 0.84);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(rx, eyeCenterY - 5, 9.5, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.arc(rx, eyeCenterY - 4, 9.2, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+
+    // Sad downturned mouth
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(cx, mouthY + 6.5, 8.5, Math.PI * 1.18, Math.PI * 1.82);
     ctx.stroke();
 
     // Animated tiny teardrop shimmer
-    const dropY = eyeCenterY + 8 + ((t * 14) % 9);
+    const dropY = eyeCenterY + 6 + ((t * 14) % 9);
     const dropAlpha = 1 - ((t * 14) % 9) / 9;
     ctx.globalAlpha = dropAlpha * 0.9;
     ctx.fillStyle = '#93C5FD';
     ctx.beginPath();
-    ctx.arc(lx - 8, dropY, 2.5, 0, Math.PI * 2);
+    ctx.arc(lx - 9, dropY, 2.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (emotion === 'angry') {
-    // Determined sharp angled brows + intense glowing eyes
+    // Fierce angled brows + intense eyes + firm stern frown
     ctx.lineWidth = 5.2;
     ctx.beginPath();
     ctx.moveTo(lx - 10, eyeCenterY - 7);
@@ -338,48 +406,79 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.roundRect(lx - 6.5, eyeCenterY + 1, 13, 8, 4);
-    ctx.roundRect(rx - 6.5, eyeCenterY + 1, 13, 8, 4);
+    ctx.roundRect(lx - 6.5, eyeCenterY + 1, 13, 7.6, 3.8);
+    ctx.roundRect(rx - 6.5, eyeCenterY + 1, 13, 7.6, 3.8);
     ctx.fill();
-  } else if (emotion === 'talking') {
-    // Expressive smiling eyes + mini animated mouth waveform between them
-    const pulse = Math.sin(t * 14) * 2.2;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(lx, eyeCenterY + 3, 9.2, Math.PI * 1.12, Math.PI * 1.88);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(rx, eyeCenterY + 3, 9.2, Math.PI * 1.12, Math.PI * 1.88);
-    ctx.stroke();
 
-    // Small rhythmic voice indicator dots
-    ctx.lineWidth = 2.8;
-    for (let i = -1; i <= 1; i += 1) {
-      const h = Math.max(2, 4 + Math.abs(Math.sin(t * 12 + i * 1.3)) * (5 + pulse * 0.4));
+    // Angry/strict grimace frown
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, mouthY + 4);
+    ctx.lineTo(cx - 4, mouthY);
+    ctx.lineTo(cx + 4, mouthY);
+    ctx.lineTo(cx + 11, mouthY + 4);
+    ctx.stroke();
+  } else if (emotion === 'talking') {
+    // Combine EYES with active mood (strict = angry brows while talking, fun = laughing eyes while talking!)
+    if (mood === 'strict') {
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(cx + i * 6.5, eyeCenterY + 11 - h * 0.5);
-      ctx.lineTo(cx + i * 6.5, eyeCenterY + 11 + h * 0.5);
+      ctx.moveTo(lx - 10, eyeCenterY - 6.5);
+      ctx.lineTo(lx + 9, eyeCenterY - 0.5);
+      ctx.moveTo(rx + 10, eyeCenterY - 6.5);
+      ctx.lineTo(rx - 9, eyeCenterY - 0.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.roundRect(lx - 6.2, eyeCenterY + 1, 12.4, 7.4, 3.6);
+      ctx.roundRect(rx - 6.2, eyeCenterY + 1, 12.4, 7.4, 3.6);
+      ctx.fill();
+    } else if (mood === 'fun') {
+      ctx.lineWidth = 5.4;
+      ctx.beginPath();
+      ctx.arc(lx, eyeCenterY + 5, 10, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(rx, eyeCenterY + 5, 10, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(lx - 13, eyeCenterY + 10, 5.8, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(rx + 13, eyeCenterY + 10, 5.8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = eyeGrad;
+    } else {
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(lx, eyeCenterY + 4, 9.2, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(rx, eyeCenterY + 4, 9.2, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
     }
+
+    // Live animated lip-sync mouth synced to speech rhythm!
+    drawTalkingMouth(ctx, cx, mouthY, t, mood);
   } else if (emotion === 'thinking') {
     // Curious asymmetric eye arcs + subtle pulsing dots
     ctx.lineWidth = 4.8;
     ctx.beginPath();
-    ctx.arc(lx, eyeCenterY + 1, 8.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(lx, eyeCenterY + 2, 8.2, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(rx, eyeCenterY - 2, 6.5, 0, Math.PI * 2);
+    ctx.arc(rx, eyeCenterY - 1, 6.5, 0, Math.PI * 2);
     ctx.stroke();
 
     for (let i = 0; i < 3; i += 1) {
       const active = Math.floor(t * 4) % 3 === i;
       ctx.globalAlpha = active ? 0.95 : 0.35;
       ctx.beginPath();
-      ctx.arc(cx - 8 + i * 8, eyeCenterY + 12, 2.2, 0, Math.PI * 2);
+      ctx.arc(cx - 8 + i * 8, mouthY + 1, 2.3, 0, Math.PI * 2);
       ctx.fill();
     }
   } else {
-    // Default friendly smiling cyan-lavender arcs (matches approved brand logo!)
+    // Default friendly smiling cyan-lavender arcs + soft gentle smile
     ctx.lineWidth = 5.2;
     ctx.beginPath();
     ctx.arc(lx, eyeCenterY + 4, 9.6, Math.PI * 1.1, Math.PI * 1.9);
@@ -387,18 +486,28 @@ function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
     ctx.beginPath();
     ctx.arc(rx, eyeCenterY + 4, 9.6, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
+
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(cx, mouthY - 3, 7.6, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
   }
   ctx.restore();
 }
 
-function TutorMascot3D({ state = 'idle', size = 160 }) {
+function TutorMascot3D({ state = 'idle', mood = 'calm', size = 160 }) {
   const canvasRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const stateRef = useRef(state);
+  const moodRef = useRef(mood);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    moodRef.current = mood;
+  }, [mood]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -429,27 +538,36 @@ function TutorMascot3D({ state = 'idle', size = 160 }) {
 
     const render = (now) => {
       const t = (now - startTs) / 1000;
-      const emotion = normalizeEmotion(stateRef.current);
-      const palette = getEmotionPalette(emotion);
+      const emotion = normalizeEmotion(stateRef.current, moodRef.current);
+      const effectiveMood = getEffectiveMood(stateRef.current, moodRef.current);
+      const palette = getEmotionPalette(
+        emotion === 'talking'
+          ? effectiveMood === 'strict'
+            ? 'angry'
+            : effectiveMood === 'fun'
+              ? 'happy'
+              : 'talking'
+          : emotion
+      );
 
       ctx.clearRect(0, 0, W, H);
 
       const lookX = pointerRef.current.x;
       const lookY = pointerRef.current.y;
 
-      // Motion dynamics per emotion
+      // Motion dynamics per emotion + active mood
       let floatY = Math.sin(t * 2.2) * 4.2;
       let tilt = Math.sin(t * 1.3) * 0.015;
       let shakeX = 0;
-      if (emotion === 'happy') {
-        floatY = -Math.abs(Math.sin(t * 5.2)) * 9;
+      if (emotion === 'happy' || (emotion === 'talking' && effectiveMood === 'fun')) {
+        floatY = -Math.abs(Math.sin(t * 5.2)) * (emotion === 'talking' ? 7 : 9);
         tilt = Math.sin(t * 5.2) * 0.04;
       } else if (emotion === 'sad') {
         floatY = Math.sin(t * 1.2) * 2 + 4;
         tilt = -0.055;
-      } else if (emotion === 'angry') {
+      } else if (emotion === 'angry' || (emotion === 'talking' && effectiveMood === 'strict')) {
         floatY = Math.sin(t * 3.8) * 1.8;
-        shakeX = Math.sin(t * 32) * 1.6;
+        shakeX = Math.sin(t * 32) * (emotion === 'talking' ? 1.8 : 1.5);
         tilt = Math.sin(t * 16) * 0.018;
       } else if (emotion === 'talking') {
         floatY = Math.sin(t * 4.6) * 4.5;
@@ -543,8 +661,8 @@ function TutorMascot3D({ state = 'idle', size = 160 }) {
       // Main gold zipper pull on the left shoulder
       drawZipperPull(ctx, -59, -6, 0.25);
 
-      // Visor screen with expressive emotion eyes
-      drawVisorEyes(ctx, 0, -45, t, lookX, lookY, emotion, palette);
+      // Visor screen with expressive emotion eyes & live lip-sync mouth
+      drawVisorEyes(ctx, 0, -45, t, lookX, lookY, emotion, palette, effectiveMood);
 
       // Front pocket with neural spark & traces
       drawNeuralPocket(ctx, 0, 16, t, palette, emotion);
