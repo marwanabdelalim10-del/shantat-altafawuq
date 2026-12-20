@@ -56,6 +56,13 @@ function rowToUser(row) {
     friends: Array.isArray(row.friends) ? row.friends : [],
     streak: row.streak || null,
     emailVerified: Boolean(row.email_verified),
+    phoneVerified: Boolean(row.phone_verified),
+    referralCode: row.referral_code || null,
+    referredBy: row.referred_by || null,
+    aiBonusCredits: Number(row.ai_bonus_credits || 0),
+    questionsSolvedCount: Number(row.questions_solved_count || 0),
+    planTier: row.plan_tier || 'free',
+    planExpiresAt: row.plan_expires_at || null,
     teacherVerified: Boolean(row.teacher_verified),
     verificationLevel: Number(row.verification_level || 0),
     canPublishPublic: Boolean(row.can_publish_public),
@@ -84,6 +91,13 @@ function userToRow(user) {
     friends: Array.isArray(user.friends) ? user.friends : [],
     streak: user.streak || { currentStreak: 0, longestStreak: 0, lastActiveDate: null, freezes: 0, milestonesClaimed: [] },
     email_verified: Boolean(user.emailVerified),
+    phone_verified: Boolean(user.phoneVerified),
+    referral_code: user.referralCode || null,
+    referred_by: user.referredBy || null,
+    ai_bonus_credits: Math.max(0, Math.floor(Number(user.aiBonusCredits) || 0)),
+    questions_solved_count: Math.max(0, Math.floor(Number(user.questionsSolvedCount) || 0)),
+    plan_tier: String(user.planTier || 'free').slice(0, 24),
+    plan_expires_at: user.planExpiresAt || null,
     teacher_verified: Boolean(user.teacherVerified),
     verification_level: Number(user.verificationLevel || 0),
     can_publish_public: Boolean(user.canPublishPublic),
@@ -100,11 +114,13 @@ function createFreshMem() {
     presence: {},   // key -> { ts, name, grade, isGuest }
     rooms: {},      // code -> roomObj
     rateLimits: {}, // key -> { count, resetAt }
+    coupons: {},    // code -> couponObj
   };
 }
 
 const mem = globalThis.__SHANTAT_MEM_V3__ || createFreshMem();
 if (!mem.rateLimits) mem.rateLimits = {};
+if (!mem.coupons) mem.coupons = {};
 globalThis.__SHANTAT_MEM_V3__ = mem;
 
 async function redisCmd(args) {

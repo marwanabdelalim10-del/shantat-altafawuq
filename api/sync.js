@@ -26,11 +26,35 @@ const {
   handleGetFriends,
   handleSyncRoom,
 } = require('./_lib/sync/social');
+const {
+  handleRequestVerificationOtp,
+  handleVerifyContactOtp,
+  handleRequestPasswordReset,
+  handleResetPassword,
+  handleChangePassword,
+} = require('./_lib/sync/otpActions');
+const { handleAdminLogin, handleAdminUsageStats } = require('./_lib/sync/adminPortal');
+const {
+  handleGetReferralInfo,
+  handleClaimReferral,
+  handleAdminCoupons,
+  handleValidateCoupon,
+} = require('./_lib/sync/growth');
 
 const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
   'register',
   'login',
   'verify_owner',
+  'admin_login',
+  'admin_usage_stats',
+  'admin_coupons',
+  'request_verification_otp',
+  'verify_contact_otp',
+  'request_password_reset',
+  'reset_password',
+  'change_password',
+  'get_referral_info',
+  'claim_referral',
   'logout_all',
   'delete_account',
   'analytics',
@@ -45,6 +69,17 @@ const ACTION_HANDLERS = {
   register: handleRegister,
   login: handleLogin,
   verify_owner: handleVerifyOwner,
+  admin_login: handleAdminLogin,
+  admin_usage_stats: handleAdminUsageStats,
+  admin_coupons: handleAdminCoupons,
+  validate_coupon: handleValidateCoupon,
+  request_verification_otp: handleRequestVerificationOtp,
+  verify_contact_otp: handleVerifyContactOtp,
+  request_password_reset: handleRequestPasswordReset,
+  reset_password: handleResetPassword,
+  change_password: handleChangePassword,
+  get_referral_info: handleGetReferralInfo,
+  claim_referral: handleClaimReferral,
   logout_all: handleLogoutAll,
   delete_account: handleDeleteAccount,
   update_profile: handleUpdateProfile,
@@ -100,6 +135,7 @@ handler.__resetMemoryForTests = function __resetMemoryForTests() {
   mem.presence = {};
   mem.rooms = {};
   mem.rateLimits = {};
+  mem.coupons = {};
 };
 
 handler.__seedLegacyUserForTests = function __seedLegacyUserForTests(userObj) {

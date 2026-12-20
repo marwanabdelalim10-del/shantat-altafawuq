@@ -68,7 +68,17 @@ export default function App() {
     Cairo_800ExtraBold,
   });
   const [user, setUser] = useState(null);
-  const [screen, setScreen] = useState(Platform.OS === 'web' ? 'landing' : 'auth'); // 'landing' | 'auth' | 'hub' | 'arena' | 'boss'
+  const [screen, setScreen] = useState(() => {
+    if (Platform.OS !== 'web') return 'auth';
+    if (typeof window !== 'undefined') {
+      const search = String(window.location?.search || '');
+      const pathname = String(window.location?.pathname || '').replace(/\/+$/, '');
+      if (search.includes('portal=admin') || pathname === '/admin-portal' || pathname === '/admin') {
+        return 'auth';
+      }
+    }
+    return 'landing';
+  }); // 'landing' | 'auth' | 'hub' | 'arena' | 'boss'
   const [authInitialTab, setAuthInitialTab] = useState('login');
   const [authInitialRole, setAuthInitialRole] = useState('student');
   const [themePref, setThemePref] = useState('system'); // 'system' | 'light' | 'dark'

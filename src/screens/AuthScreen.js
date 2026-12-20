@@ -11,6 +11,8 @@ import {
   Image,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import PasswordResetModal from '../components/auth/PasswordResetModal';
+import AdminLoginModal from '../components/auth/AdminLoginModal';
 import { SYSTEM_CONFIG, CATEGORY_AVATARS, GOVERNORATES, getTracksForGrade } from '../data/curriculum';
 import { FEATURE_FLAGS } from '../config/featureFlags';
 import { registerAccount, loginAccount, enterAsGuest } from '../services/appBackend';
@@ -52,6 +54,15 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const search = String(window.location?.search || '');
+      const pathname = String(window.location?.pathname || '').replace(/\/+$/, '');
+      return search.includes('portal=admin') || pathname === '/admin-portal' || pathname === '/admin';
+    }
+    return false;
+  });
 
   const activeSys = SYSTEM_CONFIG[system];
   const availableTracks = getTracksForGrade(system, grade);
@@ -275,6 +286,15 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
                 textAlign="right"
               />
             </View>
+
+            <TouchableOpacity
+              style={{ alignSelf: 'flex-start', paddingVertical: 2 }}
+              onPress={() => setShowResetModal(true)}
+            >
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.primary }}>
+                نسيت كلمة المرور؟
+              </Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.primaryBtn, { backgroundColor: theme.brand || theme.primaryBright }]}
@@ -630,6 +650,21 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
           </View>
         )}
       </View>
+
+      <PasswordResetModal
+        visible={showResetModal}
+        theme={theme}
+        mode="reset"
+        defaultEmail={identifier.includes('@') ? identifier : ''}
+        onClose={() => setShowResetModal(false)}
+      />
+
+      <AdminLoginModal
+        visible={showAdminModal}
+        theme={theme}
+        onClose={() => setShowAdminModal(false)}
+        onAdminSuccess={(adminUser) => onLogin(adminUser)}
+      />
     </ScrollView>
   );
 }
