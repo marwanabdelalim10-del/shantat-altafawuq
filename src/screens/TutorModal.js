@@ -146,16 +146,28 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     [practiceQuestions]
   );
 
+  const resolveTalkingEmotion = (text = '') => {
+    const s = String(text || '');
+    if (/(ركّز|ركز|خلي بالك|ممنوع|انتبه|فخ الامتحان|اوعى|اوعي|غلطت|تحذير|بجدية|⚠️)/.test(s)) {
+      return 'talking_strict';
+    }
+    if (/(ممتاز|برافو|عاش|شاطر|يا بطل|هاها|ضحك|فرحان|أحسنت|احسنت|رائع|😂|😄|🎉)/.test(s)) {
+      return 'talking_fun';
+    }
+    return 'talking';
+  };
+
   const playVoice = (text) => {
     if (!voiceEnabled || !text) {
       setMascotState('idle');
       return;
     }
+    const talkState = resolveTalkingEmotion(text);
     speakTutorText(text, {
       voice: voicePersona,
       rate: speechRate,
       onProvider: () => {},
-      onStart: () => setMascotState('talking'),
+      onStart: () => setMascotState(talkState),
       onEnd: () => setMascotState('idle'),
     });
   };
@@ -200,7 +212,16 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setCheckpointResults((prev) => ({ ...prev, [idx]: resObj }));
     if (resObj?.isCorrect) {
       setMascotState('celebrating');
+    } else if (tutorMode === 'strict') {
+      setMascotState('angry');
+    } else {
+      setMascotState('sad');
     }
+    setTimeout(() => {
+      setMascotState((curr) =>
+        curr === 'celebrating' || curr === 'angry' || curr === 'sad' ? 'idle' : curr
+      );
+    }, 2600);
   };
 
   // Fetch lesson intro segments when lesson opens
@@ -630,7 +651,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
       setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.55);
       setBeatProgress(0.02);
-      setMascotState(beat.kind === 'welcome' ? 'waving' : 'talking');
+      setMascotState(beat.kind === 'welcome' ? 'talking_fun' : resolveTalkingEmotion(beat.text));
       if (beat.kind === 'step') {
         setRevealedCount((c) => Math.max(c, beat.stepIndex + 1));
       }
@@ -923,7 +944,6 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
             >
               <TutorMascot
                 state={isLessonPlaying && mascotState === 'idle' ? 'talking' : mascotState}
-                mood={tutorMode}
                 subjectId={subjObj.id}
                 theme={theme}
                 size={1.0}
