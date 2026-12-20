@@ -1,570 +1,590 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
 
-// Ultra-lightweight (<12KB) 60 FPS Real-Time 3D Rigged Character for Shantat Al-Tafawuq
-// Zero Three.js / GLB bloat: uses 3D perspective projection, Phong-like radial shading,
-// articulated head/arms/eyes/mouth, interactive pointer tracking, and subject-specific 3D props.
+const MASCOT_IMG = require('../../assets/mascot-3d.png');
 
-function getOutfitType(subjectId = 'arabic') {
-  if (['physics', 'chemistry', 'biology', 'integrated_science', 'science'].includes(subjectId)) return 'science';
-  if (['math', 'ict'].includes(subjectId)) return 'math';
-  if (['history', 'geography', 'social'].includes(subjectId)) return 'explorer';
-  return 'language';
+// Supported emotions / states:
+//   'idle' | 'normal'  -> calm friendly glowing eyes (عادي)
+//   'happy' | 'celebrating' -> joyful bounce + bright cyan-gold sparkles (فرحان)
+//   'sad'              -> soft downturned blue eyes + gentle droop (حزين)
+//   'angry' | 'strict' -> sharp determined coral-amber eyes + intense glow (عصبي / حازم)
+//   'talking'          -> lively pulsing eyes + rhythmic neural spark (بيشرح)
+//   'thinking' | 'listening' -> curious eyes + scanning dots (بيفكر)
+
+function normalizeEmotion(state = 'idle') {
+  const s = String(state || 'idle').toLowerCase();
+  if (s === 'celebrating' || s === 'happy' || s === 'joy' || s === 'excited') return 'happy';
+  if (s === 'sad' || s === 'wrong' || s === 'sorry' || s === 'upset') return 'sad';
+  if (s === 'angry' || s === 'strict' || s === 'mad' || s === 'stern') return 'angry';
+  if (s === 'talking' || s === 'speaking') return 'talking';
+  if (s === 'thinking' || s === 'listening') return 'thinking';
+  return 'normal';
 }
 
-function draw3DSphere(ctx, x, y, r, lightColor, midColor, darkColor) {
-  const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.35, r * 0.08, x, y, r);
-  g.addColorStop(0, lightColor);
-  g.addColorStop(0.55, midColor);
-  g.addColorStop(1, darkColor);
-  ctx.fillStyle = g;
+function getEmotionPalette(emotion) {
+  switch (emotion) {
+    case 'happy':
+      return {
+        eyeStart: '#67E8F9',
+        eyeEnd: '#FDE047',
+        aura: 'rgba(250, 204, 21, 0.34)',
+        sparkCore: '#FDE047',
+        sparkGlow: 'rgba(103, 232, 249, 0.72)',
+        trace: '#67E8F9',
+        visorRim: 'rgba(253, 224, 71, 0.45)',
+      };
+    case 'sad':
+      return {
+        eyeStart: '#93C5FD',
+        eyeEnd: '#818CF8',
+        aura: 'rgba(96, 165, 250, 0.24)',
+        sparkCore: '#93C5FD',
+        sparkGlow: 'rgba(96, 165, 250, 0.48)',
+        trace: '#60A5FA',
+        visorRim: 'rgba(147, 197, 253, 0.35)',
+      };
+    case 'angry':
+      return {
+        eyeStart: '#FB7185',
+        eyeEnd: '#FBBF24',
+        aura: 'rgba(244, 63, 94, 0.32)',
+        sparkCore: '#FB7185',
+        sparkGlow: 'rgba(251, 191, 36, 0.68)',
+        trace: '#FB923C',
+        visorRim: 'rgba(251, 113, 133, 0.52)',
+      };
+    case 'talking':
+      return {
+        eyeStart: '#67E8F9',
+        eyeEnd: '#C084FC',
+        aura: 'rgba(139, 92, 246, 0.32)',
+        sparkCore: '#E879F9',
+        sparkGlow: 'rgba(34, 211, 238, 0.72)',
+        trace: '#22D3EE',
+        visorRim: 'rgba(196, 181, 253, 0.45)',
+      };
+    case 'thinking':
+      return {
+        eyeStart: '#A5F3FC',
+        eyeEnd: '#FBBF24',
+        aura: 'rgba(56, 189, 248, 0.26)',
+        sparkCore: '#FBBF24',
+        sparkGlow: 'rgba(165, 243, 252, 0.62)',
+        trace: '#A5B4FC',
+        visorRim: 'rgba(165, 243, 252, 0.38)',
+      };
+    default:
+      return {
+        eyeStart: '#67E8F9',
+        eyeEnd: '#A78BFA',
+        aura: 'rgba(139, 92, 246, 0.26)',
+        sparkCore: '#67E8F9',
+        sparkGlow: 'rgba(196, 181, 253, 0.65)',
+        trace: '#67E8F9',
+        visorRim: 'rgba(196, 181, 253, 0.34)',
+      };
+  }
+}
+
+function drawFourPointSpark(ctx, cx, cy, outerR, innerR, color) {
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i * Math.PI) / 4 - Math.PI / 2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
   ctx.fill();
 }
 
-function drawRounded3DBox(ctx, x, y, w, h, r, cTop, cMid, cBot) {
-  const g = ctx.createLinearGradient(x, y, x + w * 0.85, y + h);
-  g.addColorStop(0, cTop);
-  g.addColorStop(0.5, cMid);
-  g.addColorStop(1, cBot);
-  ctx.fillStyle = g;
+function drawIridescentRim(ctx, x, y, w, h, r) {
+  const grad = ctx.createLinearGradient(x, y + h, x + w, y);
+  grad.addColorStop(0, '#38BDF8');
+  grad.addColorStop(0.32, '#A78BFA');
+  grad.addColorStop(0.65, '#F472B6');
+  grad.addColorStop(1, '#FDE047');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
+  ctx.stroke();
 }
 
-// Expressive 3D Cartoon Gloved Hand with Palm, Thumb & Articulated Fingers
-function draw3DHandWithFingers(ctx, x, y, { side = 'left', pose = 'idle', angle = 0 } = {}) {
+function drawZipperPull(ctx, x, y, angle = 0.22) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  const flip = side === 'left' ? -1 : 1;
-
-  // Wrist cuff
-  ctx.fillStyle = '#CBD5E1';
+  const g = ctx.createLinearGradient(-4, 0, 4, 15);
+  g.addColorStop(0, '#FDE68A');
+  g.addColorStop(0.55, '#F59E0B');
+  g.addColorStop(1, '#B45309');
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.roundRect(-4.5, -2, 9, 4, 2);
+  ctx.roundRect(-3.6, 0, 7.2, 13.5, 3);
   ctx.fill();
-
-  // 3D Shaded Palm
-  draw3DSphere(ctx, 0, -5, 6.2, '#FFFFFF', '#F1F5F9', '#94A3B8');
-
-  ctx.lineCap = 'round';
-  if (pose === 'wave' || pose === 'open') {
-    // 4 spread fingers pointing UP + thumb to the inside
-    const fingers = [
-      { ox: -4.2, oy: -8, tx: -6.8, ty: -16.5, w: 3.1 },
-      { ox: -1.4, oy: -9.5, tx: -2.2, ty: -19, w: 3.2 },
-      { ox: 1.6, oy: -9.5, tx: 2.4, ty: -18.5, w: 3.2 },
-      { ox: 4.3, oy: -8, tx: 6.4, ty: -15.5, w: 2.9 },
-    ];
-    for (const f of fingers) {
-      // Subtle dark outline for depth
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = f.w + 1.2;
-      ctx.beginPath();
-      ctx.moveTo(f.ox * flip, f.oy);
-      ctx.lineTo(f.tx * flip, f.ty);
-      ctx.stroke();
-      // White 3D finger body
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = f.w;
-      ctx.beginPath();
-      ctx.moveTo(f.ox * flip, f.oy);
-      ctx.lineTo(f.tx * flip, f.ty);
-      ctx.stroke();
-    }
-    // Thumb
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 4.3;
-    ctx.beginPath();
-    ctx.moveTo(4.5 * flip, -4);
-    ctx.lineTo(9.5 * flip, -8.5);
-    ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(4.5 * flip, -4);
-    ctx.lineTo(9.5 * flip, -8.5);
-    ctx.stroke();
-  } else {
-    // Relaxed / Holding hand with curved fingers + thumb
-    const fingers = [
-      { ox: -3.6, oy: -8, tx: -5, ty: -14.2, w: 3 },
-      { ox: -0.9, oy: -9, tx: -1.1, ty: -15.6, w: 3.1 },
-      { ox: 1.9, oy: -8.8, tx: 2.5, ty: -15, w: 3 },
-      { ox: 4.2, oy: -7.2, tx: 5.5, ty: -12.6, w: 2.7 },
-    ];
-    for (const f of fingers) {
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = f.w + 1.1;
-      ctx.beginPath();
-      ctx.moveTo(f.ox * flip, f.oy);
-      ctx.lineTo(f.tx * flip, f.ty);
-      ctx.stroke();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = f.w;
-      ctx.beginPath();
-      ctx.moveTo(f.ox * flip, f.oy);
-      ctx.lineTo(f.tx * flip, f.ty);
-      ctx.stroke();
-    }
-    // Thumb gripping inward
-    ctx.strokeStyle = '#94A3B8';
-    ctx.lineWidth = 4.2;
-    ctx.beginPath();
-    ctx.moveTo(4.2 * flip, -3.5);
-    ctx.lineTo(8.5 * flip, -7);
-    ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3.1;
-    ctx.beginPath();
-    ctx.moveTo(4.2 * flip, -3.5);
-    ctx.lineTo(8.5 * flip, -7);
-    ctx.stroke();
-  }
-
+  ctx.fillStyle = '#4C1D95';
+  ctx.beginPath();
+  ctx.roundRect(-1.5, 6.5, 3, 4.2, 1.2);
+  ctx.fill();
   ctx.restore();
 }
 
-function TutorMascot3D({ state = 'idle', subjectId = 'arabic', size = 156 }) {
+function drawNeuralPocket(ctx, cx, cy, t, palette, emotion) {
+  const pulse = 0.72 + Math.sin(t * (emotion === 'talking' || emotion === 'happy' ? 6 : 2.6)) * 0.28;
+
+  // Pocket base (frosted glass lavender)
+  const px = cx - 44;
+  const py = cy;
+  const pw = 88;
+  const ph = 52;
+
+  const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  pg.addColorStop(0, '#A78BFA');
+  pg.addColorStop(0.52, '#7C3AED');
+  pg.addColorStop(1, '#6D28D9');
+  ctx.fillStyle = pg;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 16);
+  ctx.fill();
+
+  // Inner glass highlight border
+  drawIridescentRim(ctx, px + 2, py + 2, pw - 4, ph - 4, 14);
+
+  // Gloss top sheen
+  const sheen = ctx.createLinearGradient(px, py, px, py + 20);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.34)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.roundRect(px + 3, py + 3, pw - 6, 20, 12);
+  ctx.fill();
+
+  // Symmetrical neural circuit traces
+  const midY = py + ph * 0.52;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = palette.trace;
+  ctx.globalAlpha = 0.65 + pulse * 0.3;
+
+  const tracePairs = [
+    [-1, -13],
+    [-1, 0],
+    [-1, 13],
+    [1, -13],
+    [1, 0],
+    [1, 13],
+  ];
+  for (const [dir, dy] of tracePairs) {
+    const startX = cx + dir * 13;
+    const elbowX = cx + dir * 24;
+    const endX = cx + dir * (dy === 0 ? 33 : 29);
+    const endY = midY + dy;
+    ctx.beginPath();
+    ctx.moveTo(startX, midY + dy * 0.25);
+    if (dy !== 0) {
+      ctx.lineTo(elbowX, midY + dy * 0.25);
+      ctx.lineTo(elbowX + dir * 3, endY);
+    }
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(endX, endY, 2.7, 0, Math.PI * 2);
+    ctx.fillStyle = dy === 0 ? '#FDE047' : palette.trace;
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Central glowing 4-point AI spark
+  ctx.save();
+  ctx.shadowColor = palette.sparkGlow;
+  ctx.shadowBlur = 12 * pulse;
+  const sparkGrad = ctx.createLinearGradient(cx - 12, midY - 12, cx + 12, midY + 12);
+  sparkGrad.addColorStop(0, '#FDE047');
+  sparkGrad.addColorStop(0.5, '#67E8F9');
+  sparkGrad.addColorStop(1, '#F472B6');
+  const outer = (emotion === 'happy' ? 14.5 : 12.8) + pulse * 1.4;
+  drawFourPointSpark(ctx, cx, midY, outer, outer * 0.36, sparkGrad);
+  ctx.restore();
+
+  // Pocket gold zipper pull on the left
+  drawZipperPull(ctx, px + 4, py + 15, 0.08);
+}
+
+function drawVisorEyes(ctx, cx, cy, t, lookX, lookY, emotion, palette) {
+  const vx = cx - 49;
+  const vy = cy;
+  const vw = 98;
+  const vh = 52;
+
+  // Glossy curved bezel
+  const bezelGrad = ctx.createLinearGradient(vx, vy, vx, vy + vh);
+  bezelGrad.addColorStop(0, '#EDE9FE');
+  bezelGrad.addColorStop(1, '#7C3AED');
+  ctx.fillStyle = bezelGrad;
+  ctx.beginPath();
+  ctx.roundRect(vx - 3, vy - 3, vw + 6, vh + 6, 22);
+  ctx.fill();
+
+  // Obsidian-indigo glass screen
+  const screenGrad = ctx.createRadialGradient(cx, vy + 10, 6, cx, vy + vh * 0.6, vw * 0.7);
+  screenGrad.addColorStop(0, '#1E1B4B');
+  screenGrad.addColorStop(0.55, '#0F0E26');
+  screenGrad.addColorStop(1, '#070617');
+  ctx.fillStyle = screenGrad;
+  ctx.beginPath();
+  ctx.roundRect(vx, vy, vw, vh, 19);
+  ctx.fill();
+
+  // Subtle rim glow matching current emotion
+  ctx.strokeStyle = palette.visorRim;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(vx + 1, vy + 1, vw - 2, vh - 2, 18);
+  ctx.stroke();
+
+  // Diagonal glass reflection
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(vx, vy, vw, vh, 19);
+  ctx.clip();
+  const ref = ctx.createLinearGradient(vx + 6, vy, vx + 48, vy + 36);
+  ref.addColorStop(0, 'rgba(255,255,255,0.22)');
+  ref.addColorStop(0.55, 'rgba(255,255,255,0.04)');
+  ref.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = ref;
+  ctx.beginPath();
+  ctx.ellipse(vx + 26, vy + 12, 34, 15, -0.32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Eye positioning with subtle pointer tracking
+  const eyeCenterY = vy + vh * 0.56 + lookY * 2.5;
+  const eyeOffsetX = 21;
+  const lx = cx - eyeOffsetX + lookX * 4;
+  const rx = cx + eyeOffsetX + lookX * 4;
+
+  // Periodic natural blink in normal/thinking modes
+  const blinkPhase = t % 4.4;
+  const isBlinking = (emotion === 'normal' || emotion === 'thinking') && blinkPhase > 4.18;
+
+  const eyeGrad = ctx.createLinearGradient(lx - 12, eyeCenterY, rx + 12, eyeCenterY);
+  eyeGrad.addColorStop(0, palette.eyeStart);
+  eyeGrad.addColorStop(1, palette.eyeEnd);
+
+  ctx.save();
+  ctx.strokeStyle = eyeGrad;
+  ctx.fillStyle = eyeGrad;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.shadowColor = palette.eyeStart;
+  ctx.shadowBlur = emotion === 'angry' || emotion === 'happy' ? 14 : 10;
+
+  if (isBlinking) {
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(lx - 9, eyeCenterY);
+    ctx.lineTo(lx + 9, eyeCenterY);
+    ctx.moveTo(rx - 9, eyeCenterY);
+    ctx.lineTo(rx + 9, eyeCenterY);
+    ctx.stroke();
+  } else if (emotion === 'happy') {
+    // Joyful tall ^ ^ curved eyes + glowing cheeks
+    ctx.lineWidth = 5.4;
+    ctx.beginPath();
+    ctx.arc(lx, eyeCenterY + 5, 10.5, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, eyeCenterY + 5, 10.5, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(lx - 12, eyeCenterY + 11, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(rx + 12, eyeCenterY + 11, 6, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (emotion === 'sad') {
+    // Soft droopy downturned eyes + tiny glowing teardrop
+    ctx.lineWidth = 4.8;
+    ctx.beginPath();
+    ctx.arc(lx, eyeCenterY - 5, 9.5, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, eyeCenterY - 5, 9.5, Math.PI * 0.16, Math.PI * 0.84);
+    ctx.stroke();
+
+    // Animated tiny teardrop shimmer
+    const dropY = eyeCenterY + 8 + ((t * 14) % 9);
+    const dropAlpha = 1 - ((t * 14) % 9) / 9;
+    ctx.globalAlpha = dropAlpha * 0.9;
+    ctx.fillStyle = '#93C5FD';
+    ctx.beginPath();
+    ctx.arc(lx - 8, dropY, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (emotion === 'angry') {
+    // Determined sharp angled brows + intense glowing eyes
+    ctx.lineWidth = 5.2;
+    ctx.beginPath();
+    ctx.moveTo(lx - 10, eyeCenterY - 7);
+    ctx.lineTo(lx + 9, eyeCenterY - 1);
+    ctx.moveTo(rx + 10, eyeCenterY - 7);
+    ctx.lineTo(rx - 9, eyeCenterY - 1);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(lx - 6.5, eyeCenterY + 1, 13, 8, 4);
+    ctx.roundRect(rx - 6.5, eyeCenterY + 1, 13, 8, 4);
+    ctx.fill();
+  } else if (emotion === 'talking') {
+    // Expressive smiling eyes + mini animated mouth waveform between them
+    const pulse = Math.sin(t * 14) * 2.2;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(lx, eyeCenterY + 3, 9.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, eyeCenterY + 3, 9.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+
+    // Small rhythmic voice indicator dots
+    ctx.lineWidth = 2.8;
+    for (let i = -1; i <= 1; i += 1) {
+      const h = Math.max(2, 4 + Math.abs(Math.sin(t * 12 + i * 1.3)) * (5 + pulse * 0.4));
+      ctx.beginPath();
+      ctx.moveTo(cx + i * 6.5, eyeCenterY + 11 - h * 0.5);
+      ctx.lineTo(cx + i * 6.5, eyeCenterY + 11 + h * 0.5);
+      ctx.stroke();
+    }
+  } else if (emotion === 'thinking') {
+    // Curious asymmetric eye arcs + subtle pulsing dots
+    ctx.lineWidth = 4.8;
+    ctx.beginPath();
+    ctx.arc(lx, eyeCenterY + 1, 8.2, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, eyeCenterY - 2, 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 3; i += 1) {
+      const active = Math.floor(t * 4) % 3 === i;
+      ctx.globalAlpha = active ? 0.95 : 0.35;
+      ctx.beginPath();
+      ctx.arc(cx - 8 + i * 8, eyeCenterY + 12, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Default friendly smiling cyan-lavender arcs (matches approved brand logo!)
+    ctx.lineWidth = 5.2;
+    ctx.beginPath();
+    ctx.arc(lx, eyeCenterY + 4, 9.6, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, eyeCenterY + 4, 9.6, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function TutorMascot3D({ state = 'idle', size = 160 }) {
   const canvasRef = useRef(null);
-  const pointerRef = useRef({ x: 0, y: 0, waveUntil: 0 });
+  const pointerRef = useRef({ x: 0, y: 0 });
   const stateRef = useRef(state);
-  const outfitRef = useRef(getOutfitType(subjectId));
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
   useEffect(() => {
-    outfitRef.current = getOutfitType(subjectId);
-  }, [subjectId]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    let rafId = 0;
-    const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.scale(dpr, dpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = 220;
+    const H = 220;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const startTime = performance.now();
+    const onMove = (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = ((ev.clientX - (rect.left + rect.width / 2)) / (rect.width * 1.8));
+      const ny = ((ev.clientY - (rect.top + rect.height / 2)) / (rect.height * 1.8));
+      pointerRef.current.x = Math.max(-1, Math.min(1, nx));
+      pointerRef.current.y = Math.max(-1, Math.min(1, ny));
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+
+    let rafId = null;
+    const startTs = performance.now();
 
     const render = (now) => {
-      const t = (now - startTime) / 1000;
-      const mode = stateRef.current;
-      const outfit = outfitRef.current;
-      const ptr = pointerRef.current;
-      const isWaving = now < ptr.waveUntil;
+      const t = (now - startTs) / 1000;
+      const emotion = normalizeEmotion(stateRef.current);
+      const palette = getEmotionPalette(emotion);
 
-      ctx.clearRect(0, 0, size, size);
-      const cx = size / 2;
-      const cy = size / 2 + 8;
+      ctx.clearRect(0, 0, W, H);
 
-      // 3D Yaw & Pitch driven by state + gentle pointer tracking
-      const talkEnergy = mode === 'talking' ? 1 : 0;
-      const celebEnergy = mode === 'celebrating' ? 1 : 0;
-      const thinkEnergy = mode === 'thinking' ? 1 : 0;
+      const lookX = pointerRef.current.x;
+      const lookY = pointerRef.current.y;
 
-      const bobY =
-        Math.sin(t * (celebEnergy ? 7 : talkEnergy ? 4.5 : 2.2)) *
-        (celebEnergy ? 7 : talkEnergy ? 3.5 : 2.5);
-      const yaw =
-        ptr.x * 10 +
-        (talkEnergy ? Math.sin(t * 2.8) * 5 : Math.sin(t * 1.1) * 3) +
-        (thinkEnergy ? -7 : 0);
-      const pitch = ptr.y * 5 + (thinkEnergy ? -4 : 0);
-      const tilt =
-        (talkEnergy ? Math.sin(t * 3.2) * 0.045 : Math.sin(t * 1.2) * 0.02) +
-        (celebEnergy ? Math.sin(t * 8) * 0.07 : 0);
+      // Motion dynamics per emotion
+      let floatY = Math.sin(t * 2.2) * 4.2;
+      let tilt = Math.sin(t * 1.3) * 0.015;
+      let shakeX = 0;
+      if (emotion === 'happy') {
+        floatY = -Math.abs(Math.sin(t * 5.2)) * 9;
+        tilt = Math.sin(t * 5.2) * 0.04;
+      } else if (emotion === 'sad') {
+        floatY = Math.sin(t * 1.2) * 2 + 4;
+        tilt = -0.055;
+      } else if (emotion === 'angry') {
+        floatY = Math.sin(t * 3.8) * 1.8;
+        shakeX = Math.sin(t * 32) * 1.6;
+        tilt = Math.sin(t * 16) * 0.018;
+      } else if (emotion === 'talking') {
+        floatY = Math.sin(t * 4.6) * 4.5;
+        tilt = Math.sin(t * 3.1) * 0.028;
+      }
 
-      // Soft ambient glow behind 3D character
-      const auraColor =
-        mode === 'talking'
-          ? 'rgba(16, 185, 129, 0.28)'
-          : mode === 'celebrating'
-            ? 'rgba(249, 115, 22, 0.34)'
-            : mode === 'thinking'
-              ? 'rgba(245, 158, 11, 0.26)'
-              : 'rgba(56, 189, 248, 0.18)';
-      const aura = ctx.createRadialGradient(cx, cy - 6, 8, cx, cy - 6, size * 0.48);
-      aura.addColorStop(0, auraColor);
-      aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
-      ctx.fillStyle = aura;
-      ctx.fillRect(0, 0, size, size);
+      const cx = W / 2 + shakeX;
+      const cy = H / 2 + 6 + floatY;
 
-      // 3D Ground Shadow (scales dynamically with bobY)
-      const shadowScale = Math.max(0.75, 1 - (bobY + 4) * 0.015);
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.48)';
+      // Soft ambient aura glow
+      const auraGrad = ctx.createRadialGradient(cx, cy - 2, 16, cx, cy, 88);
+      auraGrad.addColorStop(0, palette.aura);
+      auraGrad.addColorStop(1, 'rgba(139,92,246,0)');
+      ctx.fillStyle = auraGrad;
       ctx.beginPath();
-      ctx.ellipse(cx, size - 13, 36 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 88, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ground soft shadow
+      ctx.fillStyle = 'rgba(23, 19, 43, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H - 14, 52 - floatY * 0.8, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
-      ctx.translate(cx, cy + bobY);
+      ctx.translate(cx, cy);
       ctx.rotate(tilt);
 
-      // 3D Shoes / Feet
-      const footLiftL = celebEnergy ? Math.abs(Math.sin(t * 7)) * 6 : 0;
-      const footLiftR = celebEnergy ? Math.abs(Math.cos(t * 7)) * 6 : 0;
-      draw3DSphere(ctx, -16 + yaw * 0.2, 42 - footLiftL, 9, '#475569', '#1E293B', '#020617');
-      draw3DSphere(ctx, 16 + yaw * 0.2, 42 - footLiftR, 9, '#475569', '#1E293B', '#020617');
-
-      // Top Handle (3D curved strap)
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 6;
+      // Top carry handle
+      ctx.strokeStyle = '#6D28D9';
+      ctx.lineWidth = 10;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(yaw * 0.25, -42, 11, Math.PI, 0);
+      ctx.arc(0, -68, 17, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#C4B5FD';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -69, 17, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
 
-      // Back 3D Straps
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(-30 + yaw * 0.2, -28);
-      ctx.quadraticCurveTo(-44, 0, -30 + yaw * 0.2, 26);
-      ctx.moveTo(30 + yaw * 0.2, -28);
-      ctx.quadraticCurveTo(44, 0, 30 + yaw * 0.2, 26);
-      ctx.stroke();
-
-      // Left Articulated 3D Arm (waves UPWARD naturally with elbow bend & fingers!)
-      // Note: On Canvas (+x right, +y down), POSITIVE rotation raises the left (-x) arm UPWARD!
-      const isRaisedWave = celebEnergy || isWaving || mode === 'waving';
-      const leftArmAngle = isRaisedWave
-        ? 0.52 + Math.sin(t * 9.5) * 0.18
-        : talkEnergy
-          ? 0.35 + Math.sin(t * 4.8) * 0.2
-          : -0.08 + Math.sin(t * 1.8) * 0.06;
-      const leftWristWave = isRaisedWave ? Math.sin(t * 11) * 0.32 : talkEnergy ? Math.sin(t * 5) * 0.14 : 0;
-
-      ctx.save();
-      ctx.translate(-34 + yaw * 0.3, 4);
-      ctx.rotate(leftArmAngle);
-      ctx.strokeStyle = '#EA580C';
-      ctx.lineWidth = 8.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      if (isRaisedWave) {
-        // Bent elbow raised high & outward beside the head to wave cheerfully!
-        ctx.quadraticCurveTo(-15, 2, -19, -12);
-      } else {
-        ctx.quadraticCurveTo(-10, 4, -18, 2);
-      }
-      ctx.stroke();
-      // 3D Hand with articulated 5 fingers
-      if (isRaisedWave) {
-        draw3DHandWithFingers(ctx, -19, -13, { side: 'left', pose: 'wave', angle: -leftArmAngle * 0.75 + leftWristWave });
-      } else {
-        draw3DHandWithFingers(ctx, -19, 2, { side: 'left', pose: talkEnergy ? 'open' : 'idle', angle: -0.55 + leftWristWave });
-      }
-      ctx.restore();
-
-      // Main 3D Backpack Torso & Head (warm orange #F97316 with specular 3D depth)
-      drawRounded3DBox(ctx, -36, -42, 72, 82, 28, '#FDBA74', '#F97316', '#9A3412');
-
-      // 3D Specular Highlight on top-left curve
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.beginPath();
-      ctx.ellipse(-14 + yaw * 0.3, -28 + pitch * 0.3, 14, 6, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Zipper Seam Rim
-      ctx.strokeStyle = '#1E293B';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-31, -37, 62, 72, 23);
-      ctx.stroke();
-
-      // Subject-Specific 3D Outfit Overlay (Lower Torso & Collar)
-      if (outfit === 'science') {
-        // Crisp white lab coat lapels
-        drawRounded3DBox(ctx, -35, 10, 70, 30, 12, '#FFFFFF', '#F1F5F9', '#CBD5E1');
-        ctx.fillStyle = '#0EA5E9';
-        ctx.beginPath();
-        ctx.moveTo(yaw * 0.35, 12);
-        ctx.lineTo(-6 + yaw * 0.35, 34);
-        ctx.lineTo(6 + yaw * 0.35, 34);
-        ctx.closePath();
-        ctx.fill();
-      } else if (outfit === 'explorer') {
-        // Khaki explorer vest + scarf
-        drawRounded3DBox(ctx, -35, 12, 70, 28, 12, '#D6C39E', '#B89F74', '#856F4B');
-        ctx.fillStyle = '#B45309';
-        ctx.beginPath();
-        ctx.roundRect(-24 + yaw * 0.3, 8, 48, 8, 4);
-        ctx.fill();
-      } else if (outfit === 'math') {
-        // Navy & cyan varsity collar
-        drawRounded3DBox(ctx, -35, 12, 70, 28, 12, '#3B82F6', '#1D4ED8', '#1E3A8A');
-        ctx.strokeStyle = '#FBBF24';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-18 + yaw * 0.3, 12);
-        ctx.lineTo(yaw * 0.3, 24);
-        ctx.lineTo(18 + yaw * 0.3, 12);
-        ctx.stroke();
-      } else {
-        // Warm scholar cardigan + golden 3D bowtie
-        drawRounded3DBox(ctx, -35, 12, 70, 28, 12, '#D6C7B2', '#B5A189', '#7C6A55');
-        ctx.fillStyle = '#FBBF24';
-        ctx.beginPath();
-        ctx.moveTo(yaw * 0.35, 16);
-        ctx.lineTo(-10 + yaw * 0.35, 10);
-        ctx.lineTo(-10 + yaw * 0.35, 22);
-        ctx.closePath();
-        ctx.moveTo(yaw * 0.35, 16);
-        ctx.lineTo(10 + yaw * 0.35, 10);
-        ctx.lineTo(10 + yaw * 0.35, 22);
-        ctx.closePath();
-        ctx.fill();
-        draw3DSphere(ctx, yaw * 0.35, 16, 3.5, '#FEF08A', '#F59E0B', '#B45309');
-      }
-
-      // Front 3D Backpack Pocket
-      drawRounded3DBox(ctx, -22 + yaw * 0.3, 20, 44, 18, 8, '#FB923C', '#EA580C', '#9A3412');
-      ctx.fillStyle = '#1E293B';
-      ctx.fillRect(-16 + yaw * 0.3, 24, 32, 3);
-
-      // Face Features (shifted by 3D yaw & pitch!)
-      const fx = yaw * 0.55;
-      const fy = -12 + pitch * 0.5;
-
-      // Rosy 3D Cheeks
-      ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(fx - 17, fy + 8, 6, 3.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(fx + 17, fy + 8, 6, 3.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Natural Periodic Blinking
-      const blinkCycle = t % 3.8;
-      const isBlinking = blinkCycle > 3.66;
-
-      // Expressive 3D Eyes
-      const drawEye = (ex) => {
-        if (celebEnergy) {
-          ctx.strokeStyle = '#0F172A';
-          ctx.lineWidth = 3.2;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.arc(ex, fy + 1, 6, Math.PI * 1.1, Math.PI * 1.9);
-          ctx.stroke();
-          return;
-        }
-        if (isBlinking) {
-          ctx.strokeStyle = '#0F172A';
-          ctx.lineWidth = 2.8;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(ex - 6, fy);
-          ctx.lineTo(ex + 6, fy);
-          ctx.stroke();
-          return;
-        }
-        draw3DSphere(ctx, ex, fy, 8, '#FFFFFF', '#F8FAFC', '#CBD5E1');
-        const px = ex + ptr.x * 2.2 + (thinkEnergy ? -2 : 0);
-        const py = fy + ptr.y * 1.8 + (thinkEnergy ? -2 : 0);
-        draw3DSphere(ctx, px, py, 4.4, '#334155', '#0F172A', '#020617');
-        // Eye sparkle
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(px - 1.6, py - 1.8, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-      };
-      drawEye(fx - 12);
-      drawEye(fx + 12);
-
-      // Eyebrows
-      ctx.strokeStyle = '#7C2D12';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
-      const browLift = talkEnergy ? Math.sin(t * 6) * 1.5 : celebEnergy ? -2.5 : 0;
-      ctx.beginPath();
-      ctx.moveTo(fx - 18, fy - 11 + browLift);
-      ctx.quadraticCurveTo(fx - 12, fy - 14 + browLift, fx - 6, fy - 11 + browLift);
-      ctx.moveTo(fx + 6, fy - 11 + (thinkEnergy ? -3 : browLift));
-      ctx.quadraticCurveTo(fx + 12, fy - 14 + (thinkEnergy ? -3 : browLift), fx + 18, fy - 11 + (thinkEnergy ? -3 : browLift));
-      ctx.stroke();
-
-      // Subject Headgear (NO graduation cap — subject-specific!)
-      if (outfit === 'science') {
-        // Cute round safety goggles on forehead
-        ctx.strokeStyle = '#0284C7';
-        ctx.lineWidth = 2.5;
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-        ctx.beginPath();
-        ctx.arc(fx - 11, fy - 20, 7.5, 0, Math.PI * 2);
-        ctx.arc(fx + 11, fy - 20, 7.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else if (outfit === 'math') {
-        // Stylish blue smart glasses
-        ctx.strokeStyle = '#38BDF8';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.roundRect(fx - 21, fy - 8, 17, 15, 5);
-        ctx.roundRect(fx + 4, fy - 8, 17, 15, 5);
-        ctx.moveTo(fx - 4, fy - 1);
-        ctx.lineTo(fx + 4, fy - 1);
-        ctx.stroke();
-      }
-
-      // Real-time Animated Mouth (lip-syncing in syllables when talking!)
-      const mouthY = fy + 13;
-      if (mode === 'talking' || mode === 'waving') {
-        const openH = 3.5 + Math.abs(Math.sin(t * 14) * Math.cos(t * 5.3)) * 8.5;
-        ctx.fillStyle = '#7F1D1D';
-        ctx.beginPath();
-        ctx.ellipse(fx, mouthY, 9, openH, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Tongue
-        ctx.fillStyle = '#FB7185';
-        ctx.beginPath();
-        ctx.ellipse(fx, mouthY + openH * 0.42, 5.5, openH * 0.35, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (mode === 'thinking') {
-        ctx.strokeStyle = '#7C2D12';
-        ctx.lineWidth = 2.8;
-        ctx.beginPath();
-        ctx.moveTo(fx - 6, mouthY + 1);
-        ctx.quadraticCurveTo(fx, mouthY - 2, fx + 7, mouthY + 1);
-        ctx.stroke();
-      } else {
-        // Warm joyful smile
-        ctx.fillStyle = '#7F1D1D';
-        ctx.beginPath();
-        ctx.arc(fx, mouthY - 2, celebEnergy ? 11 : 9, 0.1 * Math.PI, 0.9 * Math.PI);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#FB7185';
-        ctx.beginPath();
-        ctx.ellipse(fx, mouthY + 4, 5, 2.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Right Articulated 3D Arm holding Subject-Specific Animated 3D Prop!
-      // On Canvas, NEGATIVE rotation raises the right (+x) arm UPWARD!
-      const rightArmAngle =
-        celebEnergy
-          ? -0.65 + Math.sin(t * 9.5) * 0.2
-          : talkEnergy
-            ? -0.18 + Math.sin(t * 4.2) * 0.14
-            : 0.05 + Math.cos(t * 1.8) * 0.06;
-      ctx.save();
-      ctx.translate(34 + yaw * 0.3, 4);
-      ctx.rotate(rightArmAngle);
-      ctx.strokeStyle = '#EA580C';
-      ctx.lineWidth = 8.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(10, 4, 17, 2);
-      ctx.stroke();
-      draw3DHandWithFingers(ctx, 18, 2, { side: 'right', pose: 'hold', angle: 0.25 });
-
-      // Animated 3D Prop in Hand
-      if (outfit === 'science') {
-        // Glowing bubbling emerald chemistry flask
-        draw3DSphere(ctx, 20, -8, 10, '#6EE7B7', '#10B981', '#065F46');
-        ctx.fillStyle = '#A7F3D0';
-        ctx.fillRect(17, -22, 6, 7);
-        const bubbleY = -12 - ((t * 18) % 10);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(20, bubbleY, 2, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (outfit === 'explorer') {
-        // Rotating glowing 3D Earth globe
-        draw3DSphere(ctx, 20, -10, 11, '#7DD3FC', '#0284C7', '#0C4A6E');
-        ctx.fillStyle = '#34D399';
-        const lon = Math.sin(t * 1.6) * 5;
-        ctx.beginPath();
-        ctx.ellipse(20 + lon, -11, 5, 4, 0.3, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (outfit === 'math') {
-        // Floating rotating golden geometric diamond
+      // Top shoulder straps peeking behind
+      const drawStrap = (sx) => {
         ctx.save();
-        ctx.translate(20, -12 + Math.sin(t * 4) * 3);
-        ctx.rotate(t * 1.5);
-        ctx.fillStyle = '#FBBF24';
-        ctx.strokeStyle = '#FEF08A';
-        ctx.lineWidth = 1.5;
+        ctx.translate(sx, -58);
+        ctx.fillStyle = '#5B21B6';
         ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.lineTo(9, 0);
-        ctx.lineTo(0, 10);
-        ctx.lineTo(-9, 0);
-        ctx.closePath();
+        ctx.ellipse(0, 0, 17, 22, sx < 0 ? -0.35 : 0.35, Math.PI, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = '#A78BFA';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
         ctx.restore();
-      } else {
-        // Golden feather quill pen
-        ctx.strokeStyle = '#FBBF24';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(16, 4);
-        ctx.quadraticCurveTo(26, -12, 22, -24);
-        ctx.stroke();
-        ctx.fillStyle = '#FDE68A';
-        ctx.beginPath();
-        ctx.ellipse(23, -15, 4, 10, 0.25, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      };
+      drawStrap(-33);
+      drawStrap(33);
+
+      // Side pockets
+      const sideGrad = ctx.createLinearGradient(-76, -10, -54, 62);
+      sideGrad.addColorStop(0, '#7C3AED');
+      sideGrad.addColorStop(1, '#4C1D95');
+      ctx.fillStyle = sideGrad;
+      ctx.beginPath();
+      ctx.roundRect(-72, 8, 22, 52, 11);
+      ctx.roundRect(50, 8, 22, 52, 11);
+      ctx.fill();
+
+      // Main 3D rounded backpack shell
+      const bodyGrad = ctx.createLinearGradient(-56, -72, 58, 72);
+      bodyGrad.addColorStop(0, '#C4B5FD');
+      bodyGrad.addColorStop(0.28, '#8B5CF6');
+      bodyGrad.addColorStop(0.72, '#6D28D9');
+      bodyGrad.addColorStop(1, '#4C1D95');
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.roundRect(-58, -70, 116, 138, 42);
+      ctx.fill();
+
+      // Soft iridescent outer piping seam
+      drawIridescentRim(ctx, -56, -68, 112, 134, 40);
+
+      // Subtle glossy top highlight
+      const topGloss = ctx.createLinearGradient(0, -68, 0, -24);
+      topGloss.addColorStop(0, 'rgba(255,255,255,0.42)');
+      topGloss.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = topGloss;
+      ctx.beginPath();
+      ctx.roundRect(-48, -64, 96, 44, 28);
+      ctx.fill();
+
+      // Main gold zipper pull on the left shoulder
+      drawZipperPull(ctx, -59, -6, 0.25);
+
+      // Visor screen with expressive emotion eyes
+      drawVisorEyes(ctx, 0, -45, t, lookX, lookY, emotion, palette);
+
+      // Front pocket with neural spark & traces
+      drawNeuralPocket(ctx, 0, 16, t, palette, emotion);
+
       ctx.restore();
 
-      // Celebration 3D Sparkles
-      if (celebEnergy) {
-        const cols = ['#FBBF24', '#34D399', '#38BDF8', '#FB7185'];
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2 + t * 2.5;
-          const dist = 48 + Math.sin(t * 6 + i) * 6;
-          ctx.fillStyle = cols[i % cols.length];
-          ctx.beginPath();
-          ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist - 8, 3.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
+      // Floating upper-right AI sparkles
+      const spPulse = 0.8 + Math.sin(t * (emotion === 'happy' ? 8 : 3.2)) * 0.24;
+      const sx1 = cx + 68 + lookX * 3;
+      const sy1 = cy - 58 + Math.sin(t * 2.8) * 3;
+      ctx.save();
+      ctx.shadowColor = palette.sparkGlow;
+      ctx.shadowBlur = 8;
+      drawFourPointSpark(ctx, sx1, sy1, 10.5 * spPulse, 3.6 * spPulse, emotion === 'angry' ? '#FB7185' : '#A78BFA');
+      drawFourPointSpark(ctx, sx1 + 14, sy1 + 17, 6.8 * spPulse, 2.3 * spPulse, '#FDE047');
       ctx.restore();
-      rafId = requestAnimationFrame(render);
+
+      rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [size]);
+    rafId = window.requestAnimationFrame(render);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, []);
 
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS !== 'web') {
+    return (
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={MASCOT_IMG} style={{ width: size, height: size }} resizeMode="contain" />
+      </View>
+    );
+  }
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <canvas
         ref={canvasRef}
-        style={{ width: size, height: size, cursor: 'pointer', touchAction: 'none' }}
-        onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-          pointerRef.current.x = Math.max(-1, Math.min(1, nx));
-          pointerRef.current.y = Math.max(-1, Math.min(1, ny));
-        }}
-        onPointerLeave={() => {
-          pointerRef.current.x = 0;
-          pointerRef.current.y = 0;
-        }}
-        onClick={() => {
-          pointerRef.current.waveUntil = performance.now() + 1400;
-        }}
+        style={{ width: size, height: size, display: 'block', pointerEvents: 'none' }}
       />
     </View>
   );
