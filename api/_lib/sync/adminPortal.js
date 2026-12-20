@@ -84,14 +84,26 @@ async function handleAdminUsageStats(ctx) {
     listAllUsers(null),
   ]);
 
+  const nowMs = Date.now();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const plans = { free: 0, monthly: 0, term: 0, yearly: 0 };
+  const PLAN_PRICES_EGP = { free: 0, monthly: 99, term: 299, yearly: 599 };
   let totalAiBonusCredits = 0;
   let qualifiedReferralsTotal = 0;
+  let expiringSoonCount = 0;
+  let estimatedRevenueEgp = 0;
   for (const u of users) {
     const tier = String(u.planTier || 'free');
     plans[tier] = (plans[tier] || 0) + 1;
+    estimatedRevenueEgp += PLAN_PRICES_EGP[tier] || 0;
     totalAiBonusCredits += Math.max(0, Number(u.aiBonusCredits || 0));
     if (u.referralRewarded) qualifiedReferralsTotal += 1;
+    if (tier !== 'free' && u.planExpiresAt) {
+      const expMs = Date.parse(String(u.planExpiresAt));
+      if (Number.isFinite(expMs) && expMs > nowMs && expMs - nowMs <= sevenDaysMs) {
+        expiringSoonCount += 1;
+      }
+    }
   }
 
   const couponsList = Object.values(mem.coupons || {});
@@ -103,6 +115,9 @@ async function handleAdminUsageStats(ctx) {
       ...analytics,
       usage,
       plans,
+      expiringSoonCount,
+      estimatedRevenueEgp,
+      auditLog: Array.isArray(mem.adminAuditLog) ? mem.adminAuditLog.slice(0, 20) : [],
       referrals: {
         qualifiedTotal: qualifiedReferralsTotal,
         totalAiBonusCreditsIssued: totalAiBonusCredits,

@@ -35,6 +35,13 @@ const {
 } = require('./_lib/sync/otpActions');
 const { handleAdminLogin, handleAdminUsageStats } = require('./_lib/sync/adminPortal');
 const {
+  handleAdminListStudents,
+  handleAdminGetStudentProfile,
+  handleAdminUpdateStudent,
+  handleAdminResetStudentPassword,
+  handleAdminRevokeStudentSessions,
+} = require('./_lib/sync/adminStudents');
+const {
   handleGetReferralInfo,
   handleClaimReferral,
   handleAdminCoupons,
@@ -47,6 +54,11 @@ const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
   'verify_owner',
   'admin_login',
   'admin_usage_stats',
+  'admin_list_students',
+  'admin_get_student',
+  'admin_update_student',
+  'admin_reset_student_password',
+  'admin_revoke_student_sessions',
   'admin_coupons',
   'request_verification_otp',
   'verify_contact_otp',
@@ -71,6 +83,11 @@ const ACTION_HANDLERS = {
   verify_owner: handleVerifyOwner,
   admin_login: handleAdminLogin,
   admin_usage_stats: handleAdminUsageStats,
+  admin_list_students: handleAdminListStudents,
+  admin_get_student: handleAdminGetStudentProfile,
+  admin_update_student: handleAdminUpdateStudent,
+  admin_reset_student_password: handleAdminResetStudentPassword,
+  admin_revoke_student_sessions: handleAdminRevokeStudentSessions,
   admin_coupons: handleAdminCoupons,
   validate_coupon: handleValidateCoupon,
   request_verification_otp: handleRequestVerificationOtp,
@@ -136,6 +153,7 @@ handler.__resetMemoryForTests = function __resetMemoryForTests() {
   mem.rooms = {};
   mem.rateLimits = {};
   mem.coupons = {};
+  mem.adminAuditLog = [];
 };
 
 handler.__seedLegacyUserForTests = function __seedLegacyUserForTests(userObj) {
