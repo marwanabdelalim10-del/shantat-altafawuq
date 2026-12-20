@@ -9,6 +9,7 @@ function GapAnalysisView({
   onExplainGap,
   onStartExam,
   onRetryExam,
+  onDownloadReportPdf,
   onClose,
 }) {
   if (!analysis) return null;
@@ -137,6 +138,18 @@ function GapAnalysisView({
             style={[styles.primaryBtn, { backgroundColor: '#0891B2' }]}
           >
             <Text style={styles.primaryBtnText}>إعادة امتحان الانتقال 🔄</Text>
+          </TouchableOpacity>
+        )}
+
+        {onDownloadReportPdf && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={onDownloadReportPdf}
+            style={[styles.secondaryBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright || theme.border }]}
+          >
+            <Text style={[styles.secondaryBtnText, { color: theme.primary }]}>
+              تحميل نموذج الإجابة والتحليل PDF 📄
+            </Text>
           </TouchableOpacity>
         )}
 
