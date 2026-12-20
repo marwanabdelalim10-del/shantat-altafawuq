@@ -175,6 +175,7 @@ export default function App() {
   const [showFriends, setShowFriends] = useState(false);
   const [showTutor, setShowTutor] = useState(false);
   const [tutorInitialQuestion, setTutorInitialQuestion] = useState('');
+  const [tutorInitialLesson, setTutorInitialLesson] = useState(null);
   const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
@@ -653,8 +654,9 @@ export default function App() {
             setStudyPlanOnboarding(false);
             setShowStudyPlan(true);
           }}
-          onOpenTutor={() => {
+          onOpenTutor={(lessonArg) => {
             if (!requireAuth()) return;
+            setTutorInitialLesson(lessonArg && lessonArg.lessonTitle ? lessonArg : null);
             setShowTutor(true);
           }}
           onOpenFriends={() => {
@@ -786,10 +788,12 @@ export default function App() {
           visible={showTutor}
           user={user}
           selectedSubject={selectedSubject}
+          initialLesson={tutorInitialLesson}
           initialQuestion={tutorInitialQuestion}
           onClose={() => {
             setShowTutor(false);
             setTutorInitialQuestion('');
+            setTutorInitialLesson(null);
           }}
         />
       )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -17,8 +18,16 @@ import {
   GOV_LEAGUE,
   getTracksForGrade,
   getWorldMapFor,
+  getQuestionsFor,
   ensureSubjectBankLoaded,
 } from '../data/curriculum';
+import {
+  PLACEMENT_QUESTION_COUNT,
+  buildPlacementStorageKey,
+  buildPlacementQuestions,
+} from '../services/placementEngine';
+import PlacementBannerCard from '../components/placement/PlacementBannerCard';
+import PlacementTestModal from '../components/placement/PlacementTestModal';
 import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 import HubCommunityTab from '../components/hub/HubCommunityTab';
 import HubMeTab from '../components/hub/HubMeTab';
@@ -67,6 +76,9 @@ export default function HubScreen({
 }) {
   const [bottomTab, setBottomTab] = useState('home'); // 'home' | 'learn' | 'community' | 'ranks' | 'me'
   const [showPlansModal, setShowPlansModal] = useState(false);
+  const [showPlacementModal, setShowPlacementModal] = useState(false);
+  const [placementQuestions, setPlacementQuestions] = useState([]);
+  const [placementResult, setPlacementResult] = useState(null);
   const [joinCode, setJoinCode] = useState('');
   const [leaderTab, setLeaderTab] = useState('leaders');
   const [missionTab, setMissionTab] = useState('daily'); // 'daily' | 'weekly'
@@ -108,6 +120,38 @@ export default function HubScreen({
 
   const worldMap = getWorldMapFor(user.system, gradeObj.id, selectedSubject, completedNodes);
   const currentSubjName = trackObj.subjects.find((s) => s.id === selectedSubject)?.name || trackObj.subjects[0].name;
+  const placementKey = buildPlacementStorageKey(user?.id || user?.identifier || 'guest', gradeObj.id, selectedSubject);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(placementKey)
+      .then((raw) => {
+        if (!active) return;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setPlacementResult(parsed && typeof parsed.scorePercent === 'number' ? parsed : null);
+        } else {
+          setPlacementResult(null);
+        }
+      })
+      .catch(() => {
+        if (active) setPlacementResult(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [placementKey]);
+
+  const handleOpenPlacement = () => {
+    const rawPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, { count: 40 });
+    setPlacementQuestions(buildPlacementQuestions(rawPool, worldMap, PLACEMENT_QUESTION_COUNT));
+    setShowPlacementModal(true);
+  };
+
+  const handleCompletePlacement = (evaluated) => {
+    setPlacementResult(evaluated);
+    AsyncStorage.setItem(placementKey, JSON.stringify(evaluated)).catch(() => {});
+  };
 
   const dailyMissions = [
     {
@@ -1027,6 +1071,15 @@ export default function HubScreen({
               </TouchableOpacity>
             </View>
 
+            {/* Diagnostic Placement Test Banner */}
+            <PlacementBannerCard
+              theme={theme}
+              subjectName={currentSubjName}
+              placementResult={placementResult}
+              onStartTest={handleOpenPlacement}
+              onOpenRecommendedLesson={(rec) => onOpenTutor && onOpenTutor(rec)}
+            />
+
             {/* Subject Units & Lessons Path */}
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={styles.sectionHead}>
@@ -1469,6 +1522,28 @@ export default function HubScreen({
         theme={theme}
         user={user}
         onClose={() => setShowPlansModal(false)}
+      />
+
+      <PlacementTestModal
+        theme={theme}
+        visible={showPlacementModal}
+        subjectName={currentSubjName}
+        gradeName={gradeObj.name}
+        questions={placementQuestions}
+        worldMap={worldMap}
+        existingResult={placementResult}
+        onComplete={handleCompletePlacement}
+        onStartRecommendedTutor={(rec) => onOpenTutor && onOpenTutor(rec)}
+        onPracticeRecommendedLesson={(rec) =>
+          onStartMatch({
+            nodeId: rec?.id || null,
+            unitFilter: rec?.unitTitle || null,
+            lessonFilter: rec?.lessonTitle || null,
+            isUnitExam: false,
+            stageTitle: rec?.title || rec?.lessonTitle || currentSubjName,
+          })
+        }
+        onClose={() => setShowPlacementModal(false)}
       />
     </View>
   );
