@@ -667,6 +667,9 @@ export default function App() {
             persistWeekly((prev) => ({ ...prev, lessonsWeek: (prev.lessonsWeek || 0) + 1 }));
             addXp(150);
           }}
+          onRewardGameXp={(earnedXp) => {
+            if (earnedXp > 0) addXp(Math.min(120, earnedXp));
+          }}
           onOpenFriends={() => {
             if (!requireAuth()) return;
             setShowFriends(true);

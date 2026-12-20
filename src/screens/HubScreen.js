@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
@@ -43,6 +43,10 @@ import {
   buildExamPdfHtml,
   exportBrandedPdf,
 } from '../services/pdfExportService';
+import {
+  buildFlipShiftCards,
+  buildFourGatesRounds,
+} from '../services/studyGamesEngine';
 import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 import HubCommunityTab from '../components/hub/HubCommunityTab';
 import HubMeTab from '../components/hub/HubMeTab';
@@ -50,6 +54,8 @@ import HubRanksTab from '../components/hub/HubRanksTab';
 import UpgradePlansBanner from '../components/hub/UpgradePlansBanner';
 import SubscriptionPlansModal from '../components/hub/SubscriptionPlansModal';
 import { styles } from '../styles/hubScreenStyles';
+
+const StudyArcadeModal = React.lazy(() => import('../components/games/StudyArcadeModal'));
 
 export default function HubScreen({
   theme,
@@ -80,6 +86,7 @@ export default function HubScreen({
   onOpenStudyPlan,
   onOpenTutor,
   onCompleteLessonNode,
+  onRewardGameXp,
   onOpenFriends,
   onOpenWheel,
   onOpenStory,
@@ -98,6 +105,7 @@ export default function HubScreen({
   const [lessonProgressMap, setLessonProgressMap] = useState({});
   const [activeLessonSheet, setActiveLessonSheet] = useState(null);
   const [assessmentSession, setAssessmentSession] = useState({ visible: false, mode: 'homework', lesson: null, questions: [] });
+  const [arcadeSession, setArcadeSession] = useState({ visible: false, gameId: 'flipshift', items: [] });
   const [joinCode, setJoinCode] = useState('');
   const [leaderTab, setLeaderTab] = useState('leaders');
   const [missionTab, setMissionTab] = useState('daily'); // 'daily' | 'weekly'
@@ -247,6 +255,12 @@ export default function HubScreen({
           questions: qs,
         });
     exportBrandedPdf({ html, title: lessonTitle });
+  };
+
+  const handleOpenStudyGame = (gameId) => {
+    const rawPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, { count: 30 });
+    const items = gameId === 'fourgates' ? buildFourGatesRounds(rawPool, 12) : buildFlipShiftCards(rawPool, 14);
+    setArcadeSession({ visible: true, gameId, items });
   };
 
   const handleCompleteAssessment = (analysis) => {
@@ -1544,6 +1558,8 @@ export default function HubScreen({
             govList={govList}
             onCreateRoom={onCreateRoom}
             onOpenFriends={onOpenFriends}
+            currentSubjName={currentSubjName}
+            onOpenStudyGame={handleOpenStudyGame}
           />
         )}
       </ScrollView>
@@ -1706,6 +1722,20 @@ export default function HubScreen({
         }}
         onClose={() => setAssessmentSession((s) => ({ ...s, visible: false }))}
       />
+
+      {arcadeSession.visible && (
+        <Suspense fallback={null}>
+          <StudyArcadeModal
+            theme={theme}
+            visible={arcadeSession.visible}
+            gameId={arcadeSession.gameId}
+            subjectName={currentSubjName}
+            items={arcadeSession.items}
+            onRewardXp={(earned) => onRewardGameXp && onRewardGameXp(earned)}
+            onClose={() => setArcadeSession((s) => ({ ...s, visible: false }))}
+          />
+        </Suspense>
+      )}
     </View>
   );
 }

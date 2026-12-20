@@ -21,6 +21,8 @@ function HubRanksTab({
   govList,
   onCreateRoom,
   onOpenFriends,
+  currentSubjName = '',
+  onOpenStudyGame,
 }) {
   const rows =
     leaderTab === 'leaders'
@@ -44,6 +46,65 @@ function HubRanksTab({
 
   return (
     <View style={{ gap: 14 }}>
+      {onOpenStudyGame && (
+        <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, gap: 10 }]}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              استراحة المراجعة السريعة {currentSubjName ? `• ${currentSubjName}` : ''}
+            </Text>
+            <AppIcon name="zap" size={18} color={theme.primary} />
+          </View>
+          <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+            ألعاب خفيفة 60 ثانية من نفس أسئلة المنهج — صفر تحميل زائد وتركيز 100%!
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => onOpenStudyGame('flipshift')}
+              style={{
+                flex: 1,
+                minWidth: 145,
+                backgroundColor: theme.mode === 'dark' ? '#1E163B' : '#F5F3FF',
+                borderColor: '#7C3AED',
+                borderWidth: 1.5,
+                borderRadius: 16,
+                padding: 12,
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                صح ولا فخ؟ ↕️
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
+                اقلب المسار واكشف أفخاخ الامتحان في 60 ثانية
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => onOpenStudyGame('fourgates')}
+              style={{
+                flex: 1,
+                minWidth: 145,
+                backgroundColor: theme.mode === 'dark' ? '#102A3A' : '#ECFEFF',
+                borderColor: '#0891B2',
+                borderWidth: 1.5,
+                borderRadius: 16,
+                padding: 12,
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                سباق الـ 4 بوابات 🚀
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
+                4 حارات (أ–د) + شريط تيربو لسرعة الاسترجاع
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
         <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>غرف التحدّي المباشر مع أصدقائك</Text>
