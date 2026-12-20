@@ -38,6 +38,11 @@ import {
 } from '../services/lessonAssessmentEngine';
 import LessonActionSheetModal from '../components/assessment/LessonActionSheetModal';
 import LessonAssessmentModal from '../components/assessment/LessonAssessmentModal';
+import {
+  buildHomeworkBeforePdfHtml,
+  buildExamPdfHtml,
+  exportBrandedPdf,
+} from '../services/pdfExportService';
 import { isOwnerUser, fetchFriendsAndLeaders } from '../services/appBackend';
 import HubCommunityTab from '../components/hub/HubCommunityTab';
 import HubMeTab from '../components/hub/HubMeTab';
@@ -185,8 +190,7 @@ export default function HubScreen({
     };
   }, [lessonProgressKey]);
 
-  const launchLessonAssessment = (lesson, mode) => {
-    if (!lesson) return;
+  const buildLessonAssessmentPool = (lesson, mode) => {
     const lessonPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, {
       unitFilter: lesson.unitTitle || null,
       lessonFilter: lesson.lessonTitle || null,
@@ -198,26 +202,51 @@ export default function HubScreen({
     });
     const subjectPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, { count: 50 });
 
-    let qs = [];
     if (mode === 'exam') {
       const lessonKey = lesson.id || lesson.lessonTitle || lesson.title;
       const hwKeys = lessonProgressMap[lessonKey]?.hwQuestionKeys || [];
-      qs = buildMasteryExamQuestions({
+      return buildMasteryExamQuestions({
         lessonQuestions: lessonPool,
         unitQuestions: unitPool,
         subjectQuestions: subjectPool,
         excludeKeys: hwKeys,
         targetCount: EXAM_MIN_QUESTIONS,
       });
-    } else {
-      qs = buildHomeworkQuestions({
-        lessonQuestions: lessonPool,
-        unitQuestions: unitPool,
-        subjectQuestions: subjectPool,
-        targetCount: HOMEWORK_MIN_QUESTIONS,
-      });
     }
+    return buildHomeworkQuestions({
+      lessonQuestions: lessonPool,
+      unitQuestions: unitPool,
+      subjectQuestions: subjectPool,
+      targetCount: HOMEWORK_MIN_QUESTIONS,
+    });
+  };
+
+  const launchLessonAssessment = (lesson, mode) => {
+    if (!lesson) return;
+    const qs = buildLessonAssessmentPool(lesson, mode);
     setAssessmentSession({ visible: true, mode, lesson, questions: qs });
+  };
+
+  const handleDownloadBlankAssessmentPdf = (lesson, mode) => {
+    if (!lesson) return;
+    const qs = buildLessonAssessmentPool(lesson, mode);
+    const lessonTitle = lesson.lessonTitle || lesson.title || currentSubjName;
+    const html = mode === 'exam'
+      ? buildExamPdfHtml({
+          studentName: user?.name || '',
+          gradeName: gradeObj.name,
+          subjectName: currentSubjName,
+          lessonTitle,
+          questions: qs,
+        })
+      : buildHomeworkBeforePdfHtml({
+          studentName: user?.name || '',
+          gradeName: gradeObj.name,
+          subjectName: currentSubjName,
+          lessonTitle,
+          questions: qs,
+        });
+    exportBrandedPdf({ html, title: lessonTitle });
   };
 
   const handleCompleteAssessment = (analysis) => {
@@ -1648,6 +1677,8 @@ export default function HubScreen({
         onOpenTutor={(lesson) => onOpenTutor && onOpenTutor(lesson)}
         onStartHomework={(lesson) => launchLessonAssessment(lesson, 'homework')}
         onStartExam={(lesson) => launchLessonAssessment(lesson, 'exam')}
+        onDownloadHomeworkPdf={(lesson) => handleDownloadBlankAssessmentPdf(lesson, 'homework')}
+        onDownloadExamPdf={(lesson) => handleDownloadBlankAssessmentPdf(lesson, 'exam')}
         onClose={() => setActiveLessonSheet(null)}
       />
 
@@ -1657,6 +1688,8 @@ export default function HubScreen({
         mode={assessmentSession.mode}
         lesson={assessmentSession.lesson}
         subjectName={currentSubjName}
+        gradeName={gradeObj.name}
+        studentName={user?.name || ''}
         questions={assessmentSession.questions}
         onCompleteAssessment={handleCompleteAssessment}
         onStartExam={() => launchLessonAssessment(assessmentSession.lesson, 'exam')}

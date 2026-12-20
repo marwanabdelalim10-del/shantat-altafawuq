@@ -13,6 +13,8 @@ function LessonActionSheetModal({
   onOpenTutor,
   onStartHomework,
   onStartExam,
+  onDownloadHomeworkPdf,
+  onDownloadExamPdf,
   onClose,
 }) {
   if (!lesson) return null;
@@ -58,57 +60,79 @@ function LessonActionSheetModal({
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                onClose();
-                if (onStartHomework) onStartHomework(lesson);
-              }}
-              style={[styles.stepRow, { backgroundColor: theme.cardSoft, borderColor: hwDone ? '#10B981' : theme.border }]}
-            >
-              <View style={styles.badgeWrap}>
-                {hwDone ? (
-                  <Text style={[styles.doneTag, { color: '#059669' }]}>مكتمل {hwScore}% ✓</Text>
-                ) : (
-                  <AppIcon name="chevronLeft" size={16} color={theme.muted} />
-                )}
-              </View>
-              <View style={styles.stepTextCol}>
-                <Text style={[styles.stepTitle, { color: theme.text }]}>
-                  2. واجب الدرس ({homeworkCount} سؤال)
-                </Text>
-                <Text style={[styles.stepSub, { color: theme.muted }]}>تصحيح فوري مع شرح كل إجابة وتحليل الثغرات</Text>
-              </View>
-              <View style={[styles.numBadge, { backgroundColor: '#0891B2' }]}>
-                <Text style={styles.numText}>2</Text>
-              </View>
-            </TouchableOpacity>
+            <View style={{ gap: 6 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  onClose();
+                  if (onStartHomework) onStartHomework(lesson);
+                }}
+                style={[styles.stepRow, { backgroundColor: theme.cardSoft, borderColor: hwDone ? '#10B981' : theme.border }]}
+              >
+                <View style={styles.badgeWrap}>
+                  {hwDone ? (
+                    <Text style={[styles.doneTag, { color: '#059669' }]}>مكتمل {hwScore}% ✓</Text>
+                  ) : (
+                    <AppIcon name="chevronLeft" size={16} color={theme.muted} />
+                  )}
+                </View>
+                <View style={styles.stepTextCol}>
+                  <Text style={[styles.stepTitle, { color: theme.text }]}>
+                    2. واجب الدرس ({homeworkCount} سؤال)
+                  </Text>
+                  <Text style={[styles.stepSub, { color: theme.muted }]}>تصحيح فوري مع شرح كل إجابة وتحليل الثغرات</Text>
+                </View>
+                <View style={[styles.numBadge, { backgroundColor: '#0891B2' }]}>
+                  <Text style={styles.numText}>2</Text>
+                </View>
+              </TouchableOpacity>
+              {onDownloadHomeworkPdf && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => onDownloadHomeworkPdf(lesson)}
+                  style={[styles.pdfPill, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright || theme.border }]}
+                >
+                  <Text style={[styles.pdfPillText, { color: theme.primary }]}>تحميل الواجب قبل الحل PDF 📄</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                onClose();
-                if (onStartExam) onStartExam(lesson);
-              }}
-              style={[styles.stepRow, { backgroundColor: theme.cardSoft, borderColor: examPassed ? '#10B981' : theme.border }]}
-            >
-              <View style={styles.badgeWrap}>
-                {examPassed ? (
-                  <Text style={[styles.doneTag, { color: '#059669' }]}>ناجح {examScore}% ✓</Text>
-                ) : (
-                  <AppIcon name="chevronLeft" size={16} color={theme.muted} />
-                )}
-              </View>
-              <View style={styles.stepTextCol}>
-                <Text style={[styles.stepTitle, { color: theme.text }]}>
-                  3. امتحان الانتقال ({examCount} أسئلة)
-                </Text>
-                <Text style={[styles.stepSub, { color: theme.muted }]}>مطلوب 70% لفتح المستوى التالي</Text>
-              </View>
-              <View style={[styles.numBadge, { backgroundColor: '#059669' }]}>
-                <Text style={styles.numText}>3</Text>
-              </View>
-            </TouchableOpacity>
+            <View style={{ gap: 6 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  onClose();
+                  if (onStartExam) onStartExam(lesson);
+                }}
+                style={[styles.stepRow, { backgroundColor: theme.cardSoft, borderColor: examPassed ? '#10B981' : theme.border }]}
+              >
+                <View style={styles.badgeWrap}>
+                  {examPassed ? (
+                    <Text style={[styles.doneTag, { color: '#059669' }]}>ناجح {examScore}% ✓</Text>
+                  ) : (
+                    <AppIcon name="chevronLeft" size={16} color={theme.muted} />
+                  )}
+                </View>
+                <View style={styles.stepTextCol}>
+                  <Text style={[styles.stepTitle, { color: theme.text }]}>
+                    3. امتحان الانتقال ({examCount} أسئلة)
+                  </Text>
+                  <Text style={[styles.stepSub, { color: theme.muted }]}>مطلوب 70% لفتح المستوى التالي</Text>
+                </View>
+                <View style={[styles.numBadge, { backgroundColor: '#059669' }]}>
+                  <Text style={styles.numText}>3</Text>
+                </View>
+              </TouchableOpacity>
+              {onDownloadExamPdf && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => onDownloadExamPdf(lesson)}
+                  style={[styles.pdfPill, { backgroundColor: theme.successSoft, borderColor: theme.emerald || '#10B981' }]}
+                >
+                  <Text style={[styles.pdfPillText, { color: theme.emerald || '#047857' }]}>تحميل الامتحان PDF 📄</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
       </View>
@@ -151,6 +175,14 @@ const styles = StyleSheet.create({
   numText: { fontSize: 13, fontWeight: '900', color: '#FFFFFF' },
   badgeWrap: { minWidth: 22, alignItems: 'flex-start' },
   doneTag: { fontSize: 12, fontWeight: '900' },
+  pdfPill: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  pdfPillText: { fontSize: 12, fontWeight: '800' },
 });
 
 export default React.memo(LessonActionSheetModal);

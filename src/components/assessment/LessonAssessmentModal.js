@@ -3,6 +3,12 @@ import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'rea
 import AppIcon from '../AppIcon';
 import { formatFormulaText } from '../../utils/formulaText';
 import { analyzeAssessmentGaps, EXAM_PASS_PERCENT } from '../../services/lessonAssessmentEngine';
+import {
+  buildHomeworkBeforePdfHtml,
+  buildExamPdfHtml,
+  buildAssessmentAfterPdfHtml,
+  exportBrandedPdf,
+} from '../../services/pdfExportService';
 import GapAnalysisView from './GapAnalysisView';
 
 function modeTitle(mode) {
@@ -17,6 +23,8 @@ function LessonAssessmentModal({
   mode = 'homework',
   lesson = null,
   subjectName = '',
+  gradeName = '',
+  studentName = '',
   questions = [],
   onCompleteAssessment,
   onStartExam,
@@ -103,9 +111,38 @@ function LessonAssessmentModal({
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
         <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={handleClose} style={[styles.closeBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-            <AppIcon name="close" size={16} color={theme.text} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity onPress={handleClose} style={[styles.closeBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
+              <AppIcon name="close" size={16} color={theme.text} />
+            </TouchableOpacity>
+            {!analysis && activeQuestions.length > 0 && (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  const html = isExam
+                    ? buildExamPdfHtml({
+                        studentName,
+                        gradeName: gradeName || 'الثانوية العامة',
+                        subjectName,
+                        lessonTitle,
+                        questions: activeQuestions,
+                        passPercent: EXAM_PASS_PERCENT,
+                      })
+                    : buildHomeworkBeforePdfHtml({
+                        studentName,
+                        gradeName: gradeName || 'الثانوية العامة',
+                        subjectName,
+                        lessonTitle,
+                        questions: activeQuestions,
+                      });
+                  exportBrandedPdf({ html, title: lessonTitle });
+                }}
+                style={[styles.pdfHeaderBtn, { backgroundColor: theme.brand || '#7C3AED' }]}
+              >
+                <Text style={styles.pdfHeaderText}>تحميل PDF</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
               {modeTitle(activeMode)}
@@ -128,6 +165,18 @@ function LessonAssessmentModal({
               }}
               onStartExam={onStartExam}
               onRetryExam={onRetryExam}
+              onDownloadReportPdf={() => {
+                const html = buildAssessmentAfterPdfHtml({
+                  studentName,
+                  gradeName: gradeName || 'الثانوية العامة',
+                  subjectName,
+                  lessonTitle,
+                  questions: activeQuestions,
+                  answers,
+                  analysis,
+                });
+                exportBrandedPdf({ html, title: `تقرير ${lessonTitle}` });
+              }}
               onClose={handleClose}
             />
           ) : currentQ ? (
@@ -257,6 +306,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   closeBtn: { width: 36, height: 36, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pdfHeaderBtn: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 },
+  pdfHeaderText: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
   headerTitle: { fontSize: 15, fontWeight: '900', textAlign: 'right' },
   headerSub: { fontSize: 12, fontWeight: '600', textAlign: 'right' },
   scroll: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },

@@ -17,6 +17,7 @@ import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
 import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/TutorModePicker';
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
+import { buildLessonPdfHtml, exportBrandedPdf } from '../services/pdfExportService';
 import { PUBLIC_APP_URL } from '../services/appBackend';
 import {
   speakTutorText,
@@ -1059,10 +1060,32 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       </View>
                     )}
 
-                    <View style={[styles.canonicalBadge, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
-                        {lessonCanonical ? 'شرح موحّد معتمد ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
-                      </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => {
+                          const html = buildLessonPdfHtml({
+                            gradeName: gradeObj.name,
+                            subjectName: subjObj.name,
+                            unitTitle,
+                            lessonTitle,
+                            tutorMode,
+                            segments,
+                          });
+                          exportBrandedPdf({ html, title: lessonTitle });
+                        }}
+                        style={[styles.canonicalBadge, { backgroundColor: theme.brand || '#7C3AED', borderColor: '#A78BFA' }]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                          تحميل PDF
+                        </Text>
+                      </TouchableOpacity>
+
+                      <View style={[styles.canonicalBadge, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                          {lessonCanonical ? 'شرح موحّد معتمد ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
+                        </Text>
+                      </View>
                     </View>
                   </View>
 
