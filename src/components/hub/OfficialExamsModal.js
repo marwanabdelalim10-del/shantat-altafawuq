@@ -48,6 +48,7 @@ export default function OfficialExamsModal({ visible, onClose, theme, gradeId = 
   const [revealedHints, setRevealedHints] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [remainingSec, setRemainingSec] = useState(0);
+  const [totalExamSec, setTotalExamSec] = useState(0);
   const [hasTimeLeft, setHasTimeLeft] = useState(false);
   const timerRef = useRef(null);
 
@@ -135,6 +136,7 @@ export default function OfficialExamsModal({ visible, onClose, theme, gradeId = 
     setRevealedHints({});
     setSubmitted(false);
     const totalSec = (Number(full.duration_minutes) || 60) * 60;
+    setTotalExamSec(totalSec);
     setRemainingSec(totalSec);
     setHasTimeLeft(totalSec > 0);
   };
@@ -253,7 +255,13 @@ export default function OfficialExamsModal({ visible, onClose, theme, gradeId = 
                 <Text style={styles.resultTitle}>
                   نتيجتك: {scoreInfo.correct} / {scoreInfo.totalMcq}
                 </Text>
-                <Text style={styles.resultSub}>راجع الشروحات والرسومات التوضيحية أسفل كل سؤال.</Text>
+                <Text style={styles.resultSub}>
+                  متوسط زمن السؤال:{' '}
+                  {activeQuestions.length > 0
+                    ? `${Math.max(1, Math.round(Math.max(0, totalExamSec - remainingSec) / activeQuestions.length))} ثانية`
+                    : '—'}{' '}
+                  • راجع الشروحات والرسومات التوضيحية أسفل كل سؤال.
+                </Text>
               </View>
             ) : null}
 

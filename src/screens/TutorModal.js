@@ -951,6 +951,30 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
 
               <TutorModePicker theme={theme} mode={tutorMode} onChange={handleChangeTutorMode} />
 
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setStepTab('chat');
+                  handleSendChat(
+                    `أنا مش فاهم خالص درس «${lessonTitle}» في مادة ${subjObj.name} — اشرحهولي ببساطة جدًا كأني في خامسة ابتدائي بمثال من حياتنا اليومية وجمل سهلة ومرحة.`
+                  );
+                }}
+                style={{
+                  alignSelf: 'stretch',
+                  paddingVertical: 8,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.goldAccent || '#D97706',
+                  backgroundColor: theme.goldSoft || '#FEF7E6',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: theme.gold || '#9A5508' }}>
+                  مش فاهم خالص — اشرحلي ببساطة جدًا
+                </Text>
+              </TouchableOpacity>
+
               {/* Control 1: Unified Primary Button — ابدأ الدرس / إيقاف / كمّل الدرس */}
               <TouchableOpacity
                 activeOpacity={0.85}
