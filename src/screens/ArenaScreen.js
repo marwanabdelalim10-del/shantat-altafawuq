@@ -8,6 +8,8 @@ import {
   AccessibilityInfo,
 } from 'react-native';
 import AppIcon from '../components/AppIcon';
+import SafeSvgView from '../components/shared/SafeSvgView';
+import ReadingPassageCard from '../components/shared/ReadingPassageCard';
 import { QuestionSkeleton } from '../components/Skeleton';
 import {
   Button,
@@ -518,9 +520,13 @@ export default function ArenaScreen({
             <Badge theme={theme} label={q.level || subjName} tone="info" />
           </View>
 
+          {q.passage ? <ReadingPassageCard passage={q.passage} theme={theme} /> : null}
+
           <Text style={[styles.qText, { color: theme.text }]}>
             {formatFormulaText(q.question)}
           </Text>
+
+          {q.svgCode ? <SafeSvgView svgCode={q.svgCode} theme={theme} /> : null}
 
           {q.context ? (
             <Text style={[styles.qContext, { color: theme.muted }]}>
@@ -759,6 +765,10 @@ export default function ArenaScreen({
               {roundResult.userCorrect ? 'الشرح والتوضيح: ' : 'ليه الإجابة الصح كده؟ '}
               {formatFormulaText(q.explanation || q.hint || 'الإجابة الصحيحة مبنية على القاعدة الأساسية للدرس.')}
             </Text>
+
+            {q.explanationSvgCode ? (
+              <SafeSvgView svgCode={q.explanationSvgCode} caption="رسم توضيحي للشرح" maxHeight={180} theme={theme} />
+            ) : null}
 
             <Button
               theme={theme}
