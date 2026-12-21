@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
@@ -28,6 +28,7 @@ import {
 } from '../services/placementEngine';
 import PlacementBannerCard from '../components/placement/PlacementBannerCard';
 import PlacementTestModal from '../components/placement/PlacementTestModal';
+import OfficialExamsModal from '../components/hub/OfficialExamsModal';
 import {
   HOMEWORK_MIN_QUESTIONS,
   EXAM_MIN_QUESTIONS,
@@ -99,6 +100,14 @@ export default function HubScreen({
 }) {
   const [bottomTab, setBottomTab] = useState('home'); // 'home' | 'learn' | 'community' | 'ranks' | 'me'
   const [showPlansModal, setShowPlansModal] = useState(false);
+  const [showOfficialExams, setShowOfficialExams] = useState(false);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (scrollRef.current && typeof scrollRef.current.scrollTo === 'function') {
+      scrollRef.current.scrollTo({ y: 0, animated: false });
+    }
+  }, [bottomTab]);
   const [showPlacementModal, setShowPlacementModal] = useState(false);
   const [placementQuestions, setPlacementQuestions] = useState([]);
   const [placementResult, setPlacementResult] = useState(null);
@@ -589,7 +598,7 @@ export default function HubScreen({
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {user.isGuest && (
           <TouchableOpacity
             style={[
@@ -1173,6 +1182,56 @@ export default function HubScreen({
 
         {bottomTab === 'learn' && (
           <>
+            <View style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <TouchableOpacity
+                onPress={() => setBottomTab('home')}
+                style={{
+                  flexDirection: 'row-reverse',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: theme.card,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>رجوع لمذاكرتي ←</Text>
+              </TouchableOpacity>
+              <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>
+                كل الوحدات والدروس ({currentSubjName})
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.card,
+                cardWebShadow,
+                {
+                  backgroundColor: theme.tealSoft || '#F3EEFF',
+                  borderColor: theme.tealBorder || 'rgba(109,40,217,0.32)',
+                  borderWidth: 1.5,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                },
+              ]}
+              onPress={() => setShowOfficialExams(true)}
+            >
+              <View style={{ backgroundColor: theme.tealSolid || '#6D28D9', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999 }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>افتح الامتحانات</Text>
+              </View>
+              <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                <Text style={{ fontSize: 14, fontWeight: '900', color: theme.teal || '#6D28D9' }}>
+                  📄 الامتحانات الرسمية 2026 ومواصفات 2027
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted }}>
+                  41 امتحاناً موقوتاً مباشرة من Supabase بشارة وزارة التربية والتعليم
+                </Text>
+              </View>
+            </TouchableOpacity>
             {onOpenTutor ? (
               <TouchableOpacity
                 style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
@@ -1654,6 +1713,13 @@ export default function HubScreen({
         theme={theme}
         user={user}
         onClose={() => setShowPlansModal(false)}
+      />
+
+      <OfficialExamsModal
+        visible={showOfficialExams}
+        theme={theme}
+        gradeId={gradeObj.id}
+        onClose={() => setShowOfficialExams(false)}
       />
 
       <PlacementTestModal
