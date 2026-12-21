@@ -8,12 +8,19 @@ import { TYPE_SCALE } from '../../design/tokens';
 export function sanitizeSvgMarkup(rawSvg = '') {
   const s = String(rawSvg || '').trim();
   if (!s || !/<svg[\s>]/i.test(s)) return '';
-  return s
+  // Reject empty or malformed SVGs that contain no actual drawing primitives
+  if (!/<(path|circle|rect|line|polygon|polyline|ellipse|text)\b/i.test(s)) return '';
+  const cleaned = s
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
     .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/javascript\s*:/gi, '');
+  // Ensure SVG scales responsively inside its card container
+  return cleaned.replace(
+    /<svg\b([^>]*)>/i,
+    '<svg$1 style="max-width:100%;height:auto;display:block;">'
+  );
 }
 
 function SafeSvgView({ svgCode, caption = '', maxHeight = 240, theme }) {

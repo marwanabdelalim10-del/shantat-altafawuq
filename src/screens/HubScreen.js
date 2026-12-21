@@ -31,6 +31,12 @@ import PlacementTestModal from '../components/placement/PlacementTestModal';
 import OfficialExamsModal from '../components/hub/OfficialExamsModal';
 import StudentPowerPackCard from '../components/hub/StudentPowerPackCard';
 import {
+  fetchQuestionsFromSupabase,
+  fetchSubjectArrowMaps,
+  mapSubjectToSupabase,
+} from '../services/supabaseContentClient';
+import { buildGradedSet } from '../services/questionClassifier';
+import {
   HOMEWORK_MIN_QUESTIONS,
   EXAM_MIN_QUESTIONS,
   buildLessonProgressKey,
@@ -239,8 +245,57 @@ export default function HubScreen({
     });
   };
 
-  const launchLessonAssessment = (lesson, mode) => {
+  const resolveLessonSlugFor = async (lesson) => {
+    const direct = lesson?.lessonSlug || lesson?.lesson_slug || '';
+    if (direct) return direct;
+    const subjCode = mapSubjectToSupabase(selectedSubject);
+    const mapsRes = await fetchSubjectArrowMaps({ grade: gradeObj.id, subjectCode: subjCode });
+    if (!mapsRes?.ok || !Array.isArray(mapsRes.maps) || mapsRes.maps.length === 0) return '';
+    const norm = (s) =>
+      String(s || '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const target = norm(lesson?.lessonTitle || lesson?.title || '');
+    const words = target.split(' ').filter((w) => w.length >= 3);
+    let best = null;
+    let bestScore = 0;
+    for (const m of mapsRes.maps) {
+      const mt = norm(m.lesson_title);
+      if (target && mt && (mt.includes(target) || target.includes(mt))) return m.lesson_slug;
+      const hits = words.filter((w) => mt.includes(w)).length;
+      if (hits > bestScore) {
+        bestScore = hits;
+        best = m;
+      }
+    }
+    return best?.lesson_slug || '';
+  };
+
+  const launchLessonAssessment = async (lesson, mode) => {
     if (!lesson) return;
+    const targetCount = mode === 'exam' ? EXAM_MIN_QUESTIONS : HOMEWORK_MIN_QUESTIONS;
+    try {
+      const slug = await resolveLessonSlugFor(lesson);
+      if (slug) {
+        const liveRes = await fetchQuestionsFromSupabase({
+          lessonSlug: slug,
+          grade: gradeObj.id,
+          subjectCode: mapSubjectToSupabase(selectedSubject),
+          questionType: 'mcq',
+          limit: Math.max(targetCount + 10, 35),
+        });
+        if (liveRes?.ok && Array.isArray(liveRes.questions) && liveRes.questions.length >= 5) {
+          const graded = buildGradedSet(liveRes.questions, { targetCount });
+          setAssessmentSession({ visible: true, mode, lesson: { ...lesson, lessonSlug: slug }, questions: graded });
+          return;
+        }
+      }
+    } catch {
+      // Fall back gracefully to local bank when offline
+    }
     const qs = buildLessonAssessmentPool(lesson, mode);
     setAssessmentSession({ visible: true, mode, lesson, questions: qs });
   };

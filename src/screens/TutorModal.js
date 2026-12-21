@@ -169,6 +169,37 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     };
   }, [visible, gradeObj.id, subjObj.id, initialLesson?.lessonSlug, initialLesson?.lesson_slug, initialLesson?.lessonTitle, initialLesson?.title]);
 
+  // Persist & restore student's lesson paragraph progress so exiting & returning never resets it
+  const lessonProgressStorageKey = `@shantat_tutor_prog:${user?.id || user?.identifier || 'guest'}:${gradeObj.id}:${subjObj.id}:${String(initialLesson?.lessonTitle || initialLesson?.title || 'default').slice(0, 48)}`;
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    let alive = true;
+    AsyncStorage.getItem(lessonProgressStorageKey)
+      .then((raw) => {
+        if (!alive || !raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved?.segIdx === 'number' && saved.segIdx >= 0) {
+          setSegIdx(saved.segIdx);
+        }
+        if (typeof saved?.revealedCount === 'number' && saved.revealedCount > 0) {
+          setRevealedCount(saved.revealedCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [visible, lessonProgressStorageKey]);
+
+  useEffect(() => {
+    if (!visible) return;
+    AsyncStorage.setItem(
+      lessonProgressStorageKey,
+      JSON.stringify({ segIdx, revealedCount, updatedAt: Date.now() })
+    ).catch(() => {});
+  }, [visible, lessonProgressStorageKey, segIdx, revealedCount]);
+
   const worldMap = useMemo(
     () => (bankReady ? getWorldMapFor(user?.system, gradeObj.id, subjObj.id, []) : { regions: [] }),
     [bankReady, user?.system, gradeObj.id, subjObj.id]
