@@ -5,6 +5,7 @@ import SafeSvgView from '../shared/SafeSvgView';
 import ReadingPassageCard from '../shared/ReadingPassageCard';
 import { formatFormulaText } from '../../utils/formulaText';
 import { getSafeHintText } from '../../utils/arabicText';
+import { sortByDifficulty, getDifficultyLabelAr } from '../../services/questionClassifier';
 import { analyzeAssessmentGaps, EXAM_PASS_PERCENT } from '../../services/lessonAssessmentEngine';
 import {
   buildHomeworkBeforePdfHtml,
@@ -47,7 +48,7 @@ function LessonAssessmentModal({
   if (visible && incomingToken !== sessionToken) {
     setSessionToken(incomingToken);
     setActiveMode(mode);
-    setActiveQuestions(questions);
+    setActiveQuestions(sortByDifficulty(questions));
     setCurrentIdx(0);
     setAnswers({});
     setShowHint(false);
@@ -191,7 +192,9 @@ function LessonAssessmentModal({
               <View style={styles.topRow}>
                 <View style={[styles.diffPill, { backgroundColor: theme.primarySoft, borderColor: theme.border }]}>
                   <Text style={[styles.diffText, { color: theme.primary }]}>
-                    {isExam ? 'وضع امتحان' : currentQ.difficulty || 'تطبيق'}
+                    {isExam
+                      ? `امتحان • ${getDifficultyLabelAr(currentQ.difficulty, currentQ)}`
+                      : getDifficultyLabelAr(currentQ.difficulty, currentQ)}
                   </Text>
                 </View>
                 <Text style={[styles.counter, { color: theme.muted }]}>
