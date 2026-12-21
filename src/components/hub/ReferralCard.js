@@ -27,7 +27,7 @@ function ReferralCard({ theme, user }) {
 
   if (isGuest) return null;
 
-  const code = info?.referralCode || 'SH-......';
+  const code = info?.referralCode || user?.referralCode || 'جارٍ تجهيز الكود...';
   const credits = Number(info?.aiBonusCredits ?? user?.aiBonusCredits ?? 0);
   const solved = Number(info?.questionsSolvedCount ?? user?.questionsSolvedCount ?? 0);
   const minQ = Number(info?.minQuestionsRequired || 10);
