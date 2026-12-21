@@ -135,7 +135,7 @@ export default function BossScreen({
             <View style={styles.hpFooter}>
               <Text style={[styles.mutedSmall, { color: theme.muted }]}>رصيدك: {xp.toLocaleString('en-US')} XP</Text>
               <Text style={[styles.mutedSmall, { color: theme.muted }]}>
-                السؤال {Math.min(qIdx + 1, exam.questions.length)} من {exam.questions.length}
+                {`السؤال ${Math.min(qIdx + 1, exam.questions.length)} من ${exam.questions.length}`}
               </Text>
             </View>
           </View>
