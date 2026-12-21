@@ -18,7 +18,11 @@ import SmartWhiteboard from '../components/SmartWhiteboard';
 import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/TutorModePicker';
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
-import { fetchArrowMapFromSupabase } from '../services/supabaseContentClient';
+import {
+  fetchArrowMapFromSupabase,
+  fetchSubjectArrowMaps,
+  mapSubjectToSupabase,
+} from '../services/supabaseContentClient';
 import { buildLessonPdfHtml, exportBrandedPdf } from '../services/pdfExportService';
 import { PUBLIC_APP_URL } from '../services/appBackend';
 import {
@@ -110,21 +114,60 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   }, [visible, user?.system, gradeObj.id, subjObj.id]);
 
   useEffect(() => {
-    const slug = initialLesson?.lessonSlug || initialLesson?.lesson_slug || '';
-    if (!visible || !slug) return undefined;
+    if (!visible) return undefined;
+    const directSlug = initialLesson?.lessonSlug || initialLesson?.lesson_slug || '';
+    const subjCode = mapSubjectToSupabase(subjObj.id);
+    const targetTitle = String(initialLesson?.lessonTitle || initialLesson?.title || '').trim();
     let alive = true;
-    fetchArrowMapFromSupabase(slug)
-      .then((res) => {
-        if (!alive) return;
-        setArrowMap(res?.ok && res.map ? res.map : null);
-      })
-      .catch(() => {
+
+    async function loadMap() {
+      if (directSlug) {
+        const res = await fetchArrowMapFromSupabase(directSlug);
+        if (alive) setArrowMap(res?.ok && res.map ? res.map : null);
+        return;
+      }
+      const listRes = await fetchSubjectArrowMaps({ grade: gradeObj.id, subjectCode: subjCode });
+      if (!alive || !listRes?.ok || !Array.isArray(listRes.maps) || listRes.maps.length === 0) {
         if (alive) setArrowMap(null);
-      });
+        return;
+      }
+      const norm = (s) =>
+        String(s || '')
+          .replace(/[أإآ]/g, 'ا')
+          .replace(/ة/g, 'ه')
+          .replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const targetNorm = norm(targetTitle);
+      const targetWords = targetNorm.split(' ').filter((w) => w.length >= 3);
+      let best = listRes.maps[0];
+      let bestScore = -1;
+      for (const m of listRes.maps) {
+        const mNorm = norm(m.lesson_title);
+        if (targetNorm && mNorm && (mNorm.includes(targetNorm) || targetNorm.includes(mNorm))) {
+          best = m;
+          bestScore = 999;
+          break;
+        }
+        const hits = targetWords.filter((w) => mNorm.includes(w)).length;
+        if (hits > bestScore) {
+          bestScore = hits;
+          best = m;
+        }
+      }
+      if (best?.lesson_slug) {
+        const fullRes = await fetchArrowMapFromSupabase(best.lesson_slug);
+        if (alive) setArrowMap(fullRes?.ok && fullRes.map ? fullRes.map : null);
+      }
+    }
+
+    loadMap().catch(() => {
+      if (alive) setArrowMap(null);
+    });
     return () => {
       alive = false;
     };
-  }, [visible, initialLesson?.lessonSlug, initialLesson?.lesson_slug]);
+  }, [visible, gradeObj.id, subjObj.id, initialLesson?.lessonSlug, initialLesson?.lesson_slug, initialLesson?.lessonTitle, initialLesson?.title]);
 
   const worldMap = useMemo(
     () => (bankReady ? getWorldMapFor(user?.system, gradeObj.id, subjObj.id, []) : { regions: [] }),

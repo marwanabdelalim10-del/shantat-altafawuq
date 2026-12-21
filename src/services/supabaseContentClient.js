@@ -89,6 +89,62 @@ export function mapGradeToSupabase(gradeId = '') {
   return g;
 }
 
+const SUBJECT_TO_CODE = {
+  arabic: 'ARAB',
+  english: 'ENGL',
+  french: 'FREN',
+  german: 'GERM',
+  italian: 'ITAL',
+  spanish: 'SPAN',
+  physics: 'PHYS',
+  chemistry: 'CHEM',
+  biology: 'BIOL',
+  math: 'MATH',
+  applied_math: 'AMAT',
+  statistics: 'STAT',
+  history: 'HIST',
+  geography: 'GEOG',
+  philosophy: 'PHIL',
+  psychology: 'PSYC',
+  integrated_science: 'SCIE',
+  science: 'SCIE',
+  ict: 'PROG',
+};
+
+const CODE_TO_SUBJECT_AR = {
+  ARAB: 'اللغة العربية',
+  ENGL: 'اللغة الإنجليزية',
+  FREN: 'اللغة الفرنسية',
+  GERM: 'اللغة الألمانية',
+  ITAL: 'اللغة الإيطالية',
+  SPAN: 'اللغة الإسبانية',
+  PHYS: 'الفيزياء',
+  CHEM: 'الكيمياء',
+  BIOL: 'الأحياء',
+  MATH: 'الرياضيات البحتة',
+  AMAT: 'الرياضيات التطبيقية',
+  STAT: 'الإحصاء',
+  HIST: 'التاريخ',
+  GEOG: 'الجغرافيا',
+  PHIL: 'الفلسفة والمنطق',
+  PSYC: 'علم النفس والاجتماع',
+  SCIE: 'العلوم المتكاملة',
+  PROG: 'البرمجة والذكاء الاصطناعي',
+  ACCT: 'المحاسبة',
+  BUSI: 'إدارة الأعمال',
+  EHIS: 'التاريخ المصري',
+};
+
+export function mapSubjectToSupabase(subjectId = '') {
+  const s = String(subjectId || '').trim().toLowerCase();
+  return SUBJECT_TO_CODE[s] || s.toUpperCase();
+}
+
+export function getSubjectNameArFromCode(code = '') {
+  const c = String(code || '').trim().toUpperCase();
+  return CODE_TO_SUBJECT_AR[c] || 'المادة الدراسية';
+}
+
 /**
  * Fetch strictly filtered questions by lessonSlug and/or unitCode from live Supabase.
  */

@@ -1229,7 +1229,7 @@ export default function HubScreen({
                   📄 الامتحانات الرسمية 2026 ومواصفات 2027
                 </Text>
                 <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted }}>
-                  41 امتحاناً موقوتاً مباشرة من Supabase بشارة وزارة التربية والتعليم
+                  41 امتحاناً موقوتاً رسمياً ومواصفات 2027 بشارة وزارة التربية والتعليم
                 </Text>
               </View>
             </TouchableOpacity>

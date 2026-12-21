@@ -443,7 +443,7 @@ export default function ArenaScreen({
               {activeRoom?.code ? `غرفة ${activeRoom.code} • ${subjName}` : subjName}
             </Text>
             <Text style={[styles.topTitle, { color: theme.text }]}>
-              السؤال {lockIdx + 1} من {questions.length}
+              {`السؤال ${lockIdx + 1} من ${questions.length}`}
             </Text>
           </View>
 
