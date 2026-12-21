@@ -47,6 +47,12 @@ const {
   handleAdminCoupons,
   handleValidateCoupon,
 } = require('./_lib/sync/growth');
+const {
+  handleContentGetQuestions,
+  handleContentGetArrowMap,
+  handleContentGetOfficialExams,
+  handleContentGetPassage,
+} = require('./_lib/sync/contentBankActions');
 
 const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
   'register',
@@ -109,6 +115,10 @@ const ACTION_HANDLERS = {
   get_friends: handleGetFriends,
   update_xp: handleUpdateXp,
   sync_room: handleSyncRoom,
+  content_get_questions: handleContentGetQuestions,
+  content_get_arrow_map: handleContentGetArrowMap,
+  content_get_official_exams: handleContentGetOfficialExams,
+  content_get_passage: handleContentGetPassage,
 };
 
 async function handler(req, res) {
