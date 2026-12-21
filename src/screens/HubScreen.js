@@ -29,6 +29,7 @@ import {
 import PlacementBannerCard from '../components/placement/PlacementBannerCard';
 import PlacementTestModal from '../components/placement/PlacementTestModal';
 import OfficialExamsModal from '../components/hub/OfficialExamsModal';
+import StudentPowerPackCard from '../components/hub/StudentPowerPackCard';
 import {
   HOMEWORK_MIN_QUESTIONS,
   EXAM_MIN_QUESTIONS,
@@ -1267,6 +1268,34 @@ export default function HubScreen({
             </View>
 
             {/* Diagnostic Placement Test Banner */}
+            <StudentPowerPackCard
+              theme={theme}
+              subjectName={currentSubjName}
+              mistakesCount={mistakesCount || 0}
+              completedNodesCount={(completedNodes || []).length}
+              totalNodesCount={(worldMap?.units || []).reduce((sum, u) => sum + ((u.lessons || u.nodes || []).length || 1), 0) || 8}
+              onQuickThreeWin={() =>
+                onStartMatch({
+                  unitFilter: null,
+                  lessonFilter: null,
+                  isUnitExam: false,
+                  stageTitle: `مهمّة سريعة: 3 أسئلة (${currentSubjName})`,
+                  questionLimit: 3,
+                })
+              }
+              onStartHardTraps={() =>
+                onStartMatch({
+                  unitFilter: null,
+                  lessonFilter: null,
+                  isUnitExam: false,
+                  difficultyFilter: 'hard',
+                  stageTitle: `وضع المتفوقين والفخاخ (${currentSubjName})`,
+                })
+              }
+              onRetryAllMistakes={() => (onOpenMistakes ? onOpenMistakes() : null)}
+              onStartDailyFocus={() => (onOpenStudyPlan ? onOpenStudyPlan() : null)}
+            />
+
             <PlacementBannerCard
               theme={theme}
               subjectName={currentSubjName}
