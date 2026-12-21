@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
 import AppIcon from '../AppIcon';
+import SafeSvgView from '../shared/SafeSvgView';
+import ReadingPassageCard from '../shared/ReadingPassageCard';
 import { formatFormulaText } from '../../utils/formulaText';
+import { getSafeHintText } from '../../utils/arabicText';
 import { analyzeAssessmentGaps, EXAM_PASS_PERCENT } from '../../services/lessonAssessmentEngine';
 import {
   buildHomeworkBeforePdfHtml,
@@ -36,6 +39,7 @@ function LessonAssessmentModal({
   const [activeQuestions, setActiveQuestions] = useState(questions);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [showHint, setShowHint] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [sessionToken, setSessionToken] = useState(null);
 
@@ -46,6 +50,7 @@ function LessonAssessmentModal({
     setActiveQuestions(questions);
     setCurrentIdx(0);
     setAnswers({});
+    setShowHint(false);
     setAnalysis(null);
   } else if (!visible && sessionToken !== null) {
     setSessionToken(null);
@@ -73,6 +78,7 @@ function LessonAssessmentModal({
   const handleNext = () => {
     if (chosenIdx === null) return;
     if (!isLast) {
+      setShowHint(false);
       setCurrentIdx((i) => i + 1);
       return;
     }
@@ -104,6 +110,7 @@ function LessonAssessmentModal({
     setActiveQuestions(gapQs);
     setCurrentIdx(0);
     setAnswers({});
+    setShowHint(false);
     setAnalysis(null);
   };
 
@@ -201,9 +208,53 @@ function LessonAssessmentModal({
                 />
               </View>
 
+              {currentQ.passage ? <ReadingPassageCard passage={currentQ.passage} theme={theme} /> : null}
+
               <Text style={[styles.questionText, { color: theme.text }]}>
                 {formatFormulaText(currentQ.question)}
               </Text>
+
+              {currentQ.svgCode ? <SafeSvgView svgCode={currentQ.svgCode} theme={theme} /> : null}
+
+              {!isExam && chosenIdx === null && (
+                showHint ? (
+                  <View
+                    style={[
+                      styles.feedbackBox,
+                      {
+                        backgroundColor: theme.goldSoft || '#FEF7E6',
+                        borderColor: theme.goldAccent || '#D97706',
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.feedbackHint, { color: theme.text }]}>
+                      فكرة الحل: {formatFormulaText(getSafeHintText(currentQ))}
+                    </Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => setShowHint(true)}
+                    style={{
+                      flexDirection: 'row-reverse',
+                      alignItems: 'center',
+                      alignSelf: 'flex-end',
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: theme.goldAccent || '#D97706',
+                      backgroundColor: theme.goldSoft || '#FEF7E6',
+                    }}
+                  >
+                    <AppIcon name="zap" size={14} color={theme.goldAccent || '#D97706'} />
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: theme.gold || '#9A5508' }}>
+                      فكرة الحل
+                    </Text>
+                  </TouchableOpacity>
+                )
+              )}
 
               <View style={{ gap: 9 }}>
                 {currentQ.options.map((opt, idx) => {
@@ -260,8 +311,11 @@ function LessonAssessmentModal({
                       : `الإجابة الصح: ${formatFormulaText(currentQ.options[currentQ.correctIndex])}`}
                   </Text>
                   <Text style={[styles.feedbackHint, { color: theme.text }]}>
-                    {formatFormulaText(currentQ.hint)}
+                    {formatFormulaText(currentQ.explanation || currentQ.hint)}
                   </Text>
+                  {currentQ.explanationSvgCode ? (
+                    <SafeSvgView svgCode={currentQ.explanationSvgCode} caption="رسم توضيحي للشرح" maxHeight={180} theme={theme} />
+                  ) : null}
                 </View>
               )}
 
