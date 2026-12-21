@@ -91,6 +91,8 @@ export default function App() {
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.setAttribute('lang', 'ar');
+      document.documentElement.setAttribute('dir', 'rtl');
       document.title = 'شنطة التفوق';
       if (!document.getElementById('shantat-google-fonts')) {
         const link = document.createElement('link');

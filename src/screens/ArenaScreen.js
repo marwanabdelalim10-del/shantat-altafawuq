@@ -19,6 +19,7 @@ import {
 import { AR_STRINGS } from '../i18n/strings.ar';
 import { TYPE_SCALE } from '../design/tokens';
 import { formatFormulaText } from '../utils/formulaText';
+import { formatArabicQuestionCount, getSafeHintText } from '../utils/arabicText';
 import { triggerSelectionHaptic, triggerAnswerFeedback } from '../services/feedbackFx';
 import {
   CATEGORY_AVATARS,
@@ -375,7 +376,7 @@ export default function ArenaScreen({
               ? `امتحان شامل على الوحدة (${stageFilter.stageTitle || subjName}) — ${questions.length} أسئلة!`
               : stageFilter?.lessonFilter
               ? `تحدّي الدرس: ${stageFilter.stageTitle || stageFilter.lessonFilter} (${questions.length} أسئلة) — أكمله لفتح المحطة التالية على خريطة العالم!`
-              : `تحدّي ${subjName} (${questions.length} أسئلة متدرّجة) — كل إجابة صح تكسبك +75 XP و +25 رصيد!`}
+              : `تحدّي ${subjName} (${formatArabicQuestionCount(questions.length)} متدرّجة) — كل إجابة صح تكسبك +75 XP و +25 رصيد!`}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
             <View style={{ flex: 1, backgroundColor: theme.cardSoft, borderRadius: 14, padding: 12, alignItems: 'center' }}>
@@ -457,7 +458,7 @@ export default function ArenaScreen({
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scroll, roundResult && { paddingBottom: 290 }]}
+        contentContainerStyle={[styles.scroll, { paddingBottom: roundResult ? 360 : 120 }]}
         showsVerticalScrollIndicator={false}
       >
         {arenaNotice ? (
@@ -671,7 +672,7 @@ export default function ArenaScreen({
           showHint ? (
             <View style={[styles.hintCard, { backgroundColor: theme.goldSoft, borderColor: theme.goldAccent }]}>
               <Text style={[styles.hintCardText, { color: theme.text }]}>
-                فكرة الحل: {formatFormulaText(q.hint || 'راجع قاعدة الدرس الأساسية.')}
+                فكرة الحل: {formatFormulaText(getSafeHintText(q))}
               </Text>
               <AppIcon name="zap" size={20} color={theme.amber} />
             </View>
