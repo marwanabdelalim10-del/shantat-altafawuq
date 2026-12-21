@@ -17,6 +17,8 @@ import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
 import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/TutorModePicker';
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
+import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
+import { fetchArrowMapFromSupabase } from '../services/supabaseContentClient';
 import { buildLessonPdfHtml, exportBrandedPdf } from '../services/pdfExportService';
 import { PUBLIC_APP_URL } from '../services/appBackend';
 import {
@@ -68,6 +70,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro, setLoadingIntro] = useState(true);
   const [lessonCanonical, setLessonCanonical] = useState(false);
+  const [arrowMap, setArrowMap] = useState(null);
 
   const [chatInput, setChatInput] = useState('');
   const [chatHistory, setChatHistory] = useState([]);
@@ -105,6 +108,23 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       stopTutorSpeech();
     };
   }, [visible, user?.system, gradeObj.id, subjObj.id]);
+
+  useEffect(() => {
+    const slug = initialLesson?.lessonSlug || initialLesson?.lesson_slug || '';
+    if (!visible || !slug) return undefined;
+    let alive = true;
+    fetchArrowMapFromSupabase(slug)
+      .then((res) => {
+        if (!alive) return;
+        setArrowMap(res?.ok && res.map ? res.map : null);
+      })
+      .catch(() => {
+        if (alive) setArrowMap(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [visible, initialLesson?.lessonSlug, initialLesson?.lesson_slug]);
 
   const worldMap = useMemo(
     () => (bankReady ? getWorldMapFor(user?.system, gradeObj.id, subjObj.id, []) : { regions: [] }),
@@ -1185,6 +1205,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     }}
                     renderInteractiveLine={renderInteractiveLine}
                   />
+
+                  {arrowMap ? <LessonArrowMapCard arrowMap={arrowMap} theme={theme} /> : null}
 
                   <LessonCheckpointCard
                     theme={theme}
