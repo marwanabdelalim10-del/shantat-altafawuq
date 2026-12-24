@@ -51,21 +51,53 @@ function StudyArcadeModal({
     setRunSeed((s) => s + 1);
   };
 
+  const isFullscreenArcade = !summary && items.length > 0 && (isTurbo || isBridge);
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
-        <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
-          <TouchableOpacity onPress={handleClose} style={[styles.closeBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-            <AppIcon name="close" size={16} color={theme.text} />
+      <View style={[styles.root, { backgroundColor: isFullscreenArcade ? '#090714' : theme.bg }]}>
+        <View
+          style={[
+            styles.header,
+            isFullscreenArcade
+              ? {
+                  backgroundColor: 'rgba(13, 11, 26, 0.92)',
+                  borderBottomColor: 'rgba(139, 92, 246, 0.35)',
+                  paddingVertical: 9,
+                }
+              : { backgroundColor: theme.card, borderBottomColor: theme.border },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={handleClose}
+            style={[
+              styles.closeBtn,
+              isFullscreenArcade
+                ? { backgroundColor: 'rgba(255,255,255,0.1)', borderColor: 'rgba(196,181,253,0.35)' }
+                : { backgroundColor: theme.cardSoft, borderColor: theme.border },
+            ]}
+          >
+            <AppIcon name="close" size={16} color={isFullscreenArcade ? '#FFFFFF' : theme.text} />
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>{title}</Text>
-            <Text style={[styles.sub, { color: theme.muted }]} numberOfLines={1}>
-              {subjectName} • استراحة مراجعة سريعة (60 ثانية)
+            <Text style={[styles.title, { color: isFullscreenArcade ? '#F5F3FF' : theme.text }]} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={[styles.sub, { color: isFullscreenArcade ? '#C4B5FD' : theme.muted }]} numberOfLines={1}>
+              {subjectName} • وضع الشاشة الكاملة
             </Text>
           </View>
         </View>
 
+        {isFullscreenArcade ? (
+          <View style={{ flex: 1, width: '100%' }}>
+            {isTurbo ? (
+              <TurboLanesGameView key={`turbo_${runSeed}`} theme={theme} rounds={items} onFinish={handleFinish} />
+            ) : (
+              <GlassBridgeGameView key={`bridge_${runSeed}`} theme={theme} cards={items} onFinish={handleFinish} />
+            )}
+          </View>
+        ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           {summary ? (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -119,6 +151,7 @@ function StudyArcadeModal({
             </View>
           )}
         </ScrollView>
+        )}
       </View>
     </Modal>
   );
