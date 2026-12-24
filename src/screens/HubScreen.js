@@ -324,7 +324,10 @@ export default function HubScreen({
 
   const handleOpenStudyGame = (gameId) => {
     const rawPool = getQuestionsFor(user.system, gradeObj.id, selectedSubject, { count: 30 });
-    const items = gameId === 'fourgates' ? buildFourGatesRounds(rawPool, 12) : buildFlipShiftCards(rawPool, 14);
+    const items =
+      gameId === 'fourgates' || gameId === 'turbolanes'
+        ? buildFourGatesRounds(rawPool, 12)
+        : buildFlipShiftCards(rawPool, 14);
     setArcadeSession({ visible: true, gameId, items });
   };
 
