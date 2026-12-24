@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, Image, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { Modal, View, Text, Image, TouchableOpacity, ScrollView, StyleSheet, Platform } from 'react-native';
 import AppIcon from '../AppIcon';
 import { computeArcadeReward } from '../../services/studyGamesEngine';
 import { formatFormulaText } from '../../utils/formulaText';
@@ -55,7 +55,24 @@ function StudyArcadeModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
-      <View style={[styles.root, { backgroundColor: isFullscreenArcade ? '#090714' : theme.bg }]}>
+      <View
+        style={[
+          styles.root,
+          { backgroundColor: isFullscreenArcade ? '#090714' : theme.bg },
+          Platform.OS === 'web' && isFullscreenArcade
+            ? {
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100vh',
+                zIndex: 9999,
+              }
+            : null,
+        ]}
+      >
         <View
           style={[
             styles.header,
@@ -90,7 +107,12 @@ function StudyArcadeModal({
         </View>
 
         {isFullscreenArcade ? (
-          <View style={{ flex: 1, width: '100%' }}>
+          <View
+            style={[
+              { flex: 1, width: '100%' },
+              Platform.OS === 'web' ? { height: 'calc(100vh - 52px)', minHeight: 'calc(100vh - 52px)' } : null,
+            ]}
+          >
             {isTurbo ? (
               <TurboLanesGameView key={`turbo_${runSeed}`} theme={theme} rounds={items} onFinish={handleFinish} />
             ) : (
