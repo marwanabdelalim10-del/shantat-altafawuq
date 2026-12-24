@@ -5,6 +5,8 @@ import { computeArcadeReward } from '../../services/studyGamesEngine';
 import { formatFormulaText } from '../../utils/formulaText';
 import FlipShiftGameView from './FlipShiftGameView';
 import FourGatesGameView from './FourGatesGameView';
+import TurboLanesGameView from './TurboLanesGameView';
+import GlassBridgeGameView from './GlassBridgeGameView';
 
 const MASCOT_IMG = require('../../../assets/mascot-3d.png');
 
@@ -21,7 +23,15 @@ function StudyArcadeModal({
   const [runSeed, setRunSeed] = useState(0);
 
   const isFlip = gameId === 'flipshift';
-  const title = isFlip ? 'صح ولا فخ؟ (FlipShift)' : 'سباق الـ 4 بوابات';
+  const isTurbo = gameId === 'turbolanes';
+  const isBridge = gameId === 'glassbridge';
+  const title = isTurbo
+    ? 'سباق الطريق السريع 🏎️'
+    : isBridge
+      ? 'جسر الزجاج 🧱'
+      : isFlip
+        ? 'صح ولا فخ؟ (FlipShift)'
+        : 'سباق الـ 4 بوابات';
 
   const handleClose = () => {
     setSummary(null);
@@ -97,7 +107,11 @@ function StudyArcadeModal({
             </View>
           ) : (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              {isFlip ? (
+              {isTurbo ? (
+                <TurboLanesGameView key={`turbo_${runSeed}`} theme={theme} rounds={items} onFinish={handleFinish} />
+              ) : isBridge ? (
+                <GlassBridgeGameView key={`bridge_${runSeed}`} theme={theme} cards={items} onFinish={handleFinish} />
+              ) : isFlip ? (
                 <FlipShiftGameView key={`flip_${runSeed}`} theme={theme} cards={items} onFinish={handleFinish} />
               ) : (
                 <FourGatesGameView key={`gates_${runSeed}`} theme={theme} rounds={items} onFinish={handleFinish} />

@@ -60,6 +60,50 @@ function HubRanksTab({
           <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
             <TouchableOpacity
               activeOpacity={0.85}
+              onPress={() => onOpenStudyGame('turbolanes')}
+              style={{
+                flex: 1,
+                minWidth: 145,
+                backgroundColor: theme.mode === 'dark' ? '#1E1344' : '#F3EEFF',
+                borderColor: '#6D28D9',
+                borderWidth: 1.5,
+                borderRadius: 16,
+                padding: 12,
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                سباق الطريق السريع 🏎️
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
+                حرّك العربية يمين وشمال واختر بوابة الإجابة الصح (← →)
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => onOpenStudyGame('glassbridge')}
+              style={{
+                flex: 1,
+                minWidth: 145,
+                backgroundColor: theme.mode === 'dark' ? '#112536' : '#ECFDF5',
+                borderColor: '#10B981',
+                borderWidth: 1.5,
+                borderRadius: 16,
+                padding: 12,
+                gap: 4,
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                جسر الزجاج 🧱
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
+                اقفز على اللوح الزجاجي الصح قبل ما يتكسر تحتك!
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => onOpenStudyGame('flipshift')}
               style={{
                 flex: 1,
