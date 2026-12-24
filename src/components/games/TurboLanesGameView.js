@@ -452,7 +452,14 @@ function TurboLanesGameView({ rounds = [], onFinish }) {
   if (!currentRound) return null;
 
   return (
-    <View style={styles.fullRoot}>
+    <View
+      style={[
+        styles.fullRoot,
+        Platform.OS === 'web'
+          ? { width: '100vw', height: 'calc(100vh - 52px)', minHeight: Math.max(460, winH - 52) }
+          : null,
+      ]}
+    >
       {/* Full-Viewport Live 60 FPS Highway Canvas */}
       {Platform.OS === 'web' ? (
         <canvas
