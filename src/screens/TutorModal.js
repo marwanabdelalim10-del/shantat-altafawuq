@@ -18,6 +18,7 @@ import SmartWhiteboard from '../components/SmartWhiteboard';
 import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/TutorModePicker';
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
+import CinemaWhiteboardModal from '../components/tutor/CinemaWhiteboardModal';
 import {
   fetchArrowMapFromSupabase,
   fetchSubjectArrowMaps,
@@ -48,6 +49,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const { width } = useWindowDimensions();
   const isWide = width >= 840;
   const [showLessonPicker, setShowLessonPicker] = useState(false);
+  const [showCinemaBoard, setShowCinemaBoard] = useState(false);
   const [isHoldingTalk, setIsHoldingTalk] = useState(false);
   const pttTranscriptRef = useRef('');
   const pttRecRef = useRef(null);
@@ -1204,7 +1206,17 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                       </View>
                     )}
 
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => setShowCinemaBoard(true)}
+                        style={[styles.canonicalBadge, { backgroundColor: '#1E1B4B', borderColor: '#A78BFA' }]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#E9D5FF' }}>
+                          ⛶ السبورة بملء الشاشة
+                        </Text>
+                      </TouchableOpacity>
+
                       <TouchableOpacity
                         activeOpacity={0.85}
                         onPress={() => {
@@ -1669,6 +1681,36 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           </View>
         </ScrollView>
       </View>
+
+      <CinemaWhiteboardModal
+        visible={showCinemaBoard}
+        theme={theme}
+        subjectId={subjObj.id}
+        lessonTitle={lessonTitle}
+        segment={segments[segIdx] || segments[0] || null}
+        segIdx={segIdx}
+        totalSegments={segments.length}
+        revealedCount={revealedCount}
+        beatProgress={beatProgress}
+        isPlaying={isLessonPlaying}
+        mascotState={mascotState}
+        arrowMap={arrowMap}
+        onTogglePlay={handleToggleStartPauseLesson}
+        onPrevSegment={() => {
+          stopSyncedLesson();
+          setSegIdx((i) => Math.max(0, i - 1));
+        }}
+        onNextSegment={() => {
+          stopSyncedLesson();
+          setSegIdx((i) => Math.min(Math.max(0, segments.length - 1), i + 1));
+        }}
+        onAskTutor={() => {
+          stopSyncedLesson();
+          setShowCinemaBoard(false);
+          setStepTab('chat');
+        }}
+        onClose={() => setShowCinemaBoard(false)}
+      />
     </Modal>
   );
 }
