@@ -147,7 +147,20 @@ async function handler(req, res) {
         });
       }
 
-      const dbRow = await fetchCachedLessonFromSupabase(lessonKey);
+      let dbRow = await fetchCachedLessonFromSupabase(lessonKey);
+      // Reuse canonical curated base lesson across speaker modes (fun/strict/simple) to preserve 100% accuracy & 0 AI cost
+      if (!dbRow?.segments && !isReview && (tutorMode !== 'calm' || styleVariant === 'simple')) {
+        const baseKey = buildLessonKey({
+          gradeId,
+          subjectId,
+          gradeName,
+          subjectName,
+          lessonTitle,
+          prefix: '',
+          tutorMode: 'calm',
+        });
+        dbRow = await fetchCachedLessonFromSupabase(baseKey);
+      }
       if (dbRow?.segments) {
         const payload = {
           version: LESSON_SCHEMA_VERSION,

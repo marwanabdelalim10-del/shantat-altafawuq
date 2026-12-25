@@ -869,21 +869,44 @@ const WORLD_REGION_THEMES = [
   { regionName: 'قارة أوائل الجمهورية', icon: 'shield', accent: '#059669', bg: '#ecfdf5' },
 ];
 
+const CURATED_SUPABASE_UNITS = {
+  '3sec_arabic': [
+    {
+      unitTitle: 'الوحدة الأولى: القراءة والموضوعات المحورية',
+      lessons: [
+        { title: 'إرادة التغيير', lessonSlug: 'th-g12-arab-u01-l01-iradat-altaghyir', count: 48 },
+        { title: 'أبو الريحان البيروني', lessonSlug: 'th-g12-arab-u01-l02-abu-alrayhan-albiruni', count: 48 },
+        { title: 'القدس مدينة عربية إسلامية', lessonSlug: 'th-g12-arab-u01-l03-alquds-madina-arabiyya-islamiyya', count: 48 },
+        { title: 'العلم في الإسلام', lessonSlug: 'th-g12-arab-u01-l04-alilm-fi-alislam', count: 48 },
+        { title: 'قيم إنسانية', lessonSlug: 'th-g12-arab-u01-l05-qiyam-insaniyya', count: 48 },
+      ],
+    },
+  ],
+};
+
 export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
   const bankGrade = resolveBankGrade(system, grade);
   const bankKey = `${bankGrade}_${subject}`;
   const doneSet = new Set(Array.isArray(completedNodeIds) ? completedNodeIds : []);
 
-  // Build ordered Units -> Lessons from verified banks first, then full official textbook banks
+  // Build ordered Units -> Lessons from curated Supabase master lessons first, then verified & official banks
   const unitsMap = new Map(); // cleanUnit -> Map(cleanLesson -> count)
+  const slugByLesson = new Map(); // cleanUnit::cleanLesson -> lessonSlug
 
-  const addLesson = (rawUnit, rawLesson, count = 1) => {
+  const addLesson = (rawUnit, rawLesson, count = 1, lessonSlug = '') => {
     const u = cleanHeaderLabel(rawUnit || 'الوحدة الأولى');
     const l = cleanHeaderLabel(rawLesson || 'الدرس الأول');
     if (!unitsMap.has(u)) unitsMap.set(u, new Map());
     const lm = unitsMap.get(u);
     lm.set(l, (lm.get(l) || 0) + count);
+    if (lessonSlug) slugByLesson.set(`${u}::${l}`, lessonSlug);
   };
+
+  if (Array.isArray(CURATED_SUPABASE_UNITS[bankKey])) {
+    CURATED_SUPABASE_UNITS[bankKey].forEach((u) => {
+      (u.lessons || []).forEach((l) => addLesson(u.unitTitle, l.title, l.count || 40, l.lessonSlug || ''));
+    });
+  }
 
   if (Array.isArray(VERIFIED_SECONDARY_BANKS[bankKey])) {
     VERIFIED_SECONDARY_BANKS[bankKey].forEach((q) => addLesson(q.unit, q.lesson, 1));
@@ -945,6 +968,7 @@ export function getWorldMapFor(system, grade, subject, completedNodeIds = []) {
           fullTitle: lessonTitle,
           unitTitle,
           lessonTitle,
+          lessonSlug: slugByLesson.get(`${unitTitle}::${lessonTitle}`) || '',
           questionCount: Math.max(qCount, 3),
           status: isDone ? 'done' : isFirstNext ? 'current' : 'unlocked',
           xp: '+120 XP',
