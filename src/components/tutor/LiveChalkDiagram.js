@@ -10,11 +10,18 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native
  */
 
 function pickDiagramKind(subjectId = '', title = '') {
-  const s = `${subjectId} ${title}`.toLowerCase();
-  if (/(math|رياضيات|اشتقاق|تفاضل|تكامل|مشتق|مماس|دالة|منحنى|نهايات|مثلث)/.test(s)) return 'math';
-  if (/(physics|فيزياء|مقاومة|أوم|كيرشوف|تيار|دائرة|مغناطيس|جهد)/.test(s)) return 'physics';
-  if (/(chemistry|كيمياء|تفاعل|تنشيط|ألكان|عضوية|اتزان|كهربية|حفاز|انتقالية)/.test(s)) return 'chemistry';
-  if (/(biology|أحياء|رئة|تنفس|دم|خلية|قلب|جهاز|دعامة|مناعة)/.test(s)) return 'biology';
+  const subj = String(subjectId || '').trim().toLowerCase();
+  if (subj === 'math') return 'math';
+  if (subj === 'physics') return 'physics';
+  if (subj === 'chemistry') return 'chemistry';
+  if (subj === 'biology') return 'biology';
+  if (subj && subj !== 'science' && subj !== 'integrated_science') return 'concept';
+
+  const s = String(title || '').toLowerCase();
+  if (/(اشتقاق|تفاضل|تكامل|مماس|دالة|منحنى|نهايات|مثلث)/.test(s)) return 'math';
+  if (/(مقاومة|أوم|كيرشوف|تيار|دائرة|مغناطيس|جهد)/.test(s)) return 'physics';
+  if (/(تفاعل|تنشيط|ألكان|عضوية|اتزان|كهربية|حفاز|انتقالية)/.test(s)) return 'chemistry';
+  if (/(رئة|تنفس|دم|خلية|قلب|جهاز|دعامة|مناعة)/.test(s)) return 'biology';
   return 'concept';
 }
 

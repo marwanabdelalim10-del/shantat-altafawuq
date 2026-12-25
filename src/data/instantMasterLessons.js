@@ -51,11 +51,12 @@ export function buildInstantMasterLesson({
   tutorMode = 'calm',
   lessonFacts = [],
 } = {}) {
-  const hay = `${subjectId} ${lessonTitle}`.toLowerCase();
+  const subj = String(subjectId || '').toLowerCase();
+  const titleLow = String(lessonTitle || '').toLowerCase();
 
-  // 1. Mathematics — Differentiation / Calculus (الاشتقاق / التفاضل / معدل التغير / المماس)
-  if (/(اشتقاق|تفاضل|مشتق|مماس|تغير|نهايات|تكامل|دوال مثلثية)/.test(hay) || subjectId === 'math') {
-    const isDiff = /(اشتقاق|تفاضل|مشتق|مماس|تغير)/.test(hay) || !lessonTitle;
+  // 1. Mathematics ONLY — never hijack Arabic grammar lessons like «المشتقات»!
+  if (subj === 'math' || (!subj && /(اشتقاق|تفاضل|مماس|نهايات|تكامل|دوال مثلثية)/.test(titleLow))) {
+    const isDiff = /(اشتقاق|تفاضل|مشتق|مماس|تغير)/.test(titleLow) || !lessonTitle;
     if (isDiff) {
       return {
         analogyTag: '🚗 عدّاد سرعة العربية في اللحظة دي',
@@ -194,8 +195,8 @@ export function buildInstantMasterLesson({
     }
   }
 
-  // 2. Physics — Electric Current, Resistance & Ohm's Law
-  if (subjectId === 'physics' || /(فيزياء|تيار|مقاومة|أوم|كيرشوف|جهد|ملف|مكثف|مغناطيس)/.test(hay)) {
+  // 2. Physics ONLY
+  if (subj === 'physics' || (!subj && /(فيزياء|تيار|مقاومة|أوم|كيرشوف|جهد|ملف|مكثف|مغناطيس)/.test(titleLow))) {
     return {
       analogyTag: '🚰 اندفاع المياه في ماسورة ضيقة وطويلة',
       scienceTag: '⚡ الدائرة الكهربية وعلاقة R = ρe × L / A',
@@ -314,8 +315,8 @@ export function buildInstantMasterLesson({
     };
   }
 
-  // 3. Chemistry — Activation Energy, Catalysis, Reactions & Organic
-  if (subjectId === 'chemistry' || /(كيمياء|تفاعل|تنشيط|حفاز|انتقالية|ألكان|عضوية|اتزان|كهربية)/.test(hay)) {
+  // 3. Chemistry ONLY
+  if (subj === 'chemistry' || (!subj && /(كيمياء|تفاعل|تنشيط|حفاز|انتقالية|ألكان|عضوية|اتزان|كهربية)/.test(titleLow))) {
     return {
       analogyTag: '🏔️ نفق مختصر في الجبل يوفّر المجهود',
       scienceTag: '🧪 منحنى طاقة التنشيط Ea والعامل الحفّاز',

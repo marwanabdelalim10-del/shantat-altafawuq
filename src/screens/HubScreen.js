@@ -793,7 +793,7 @@ export default function HubScreen({
                             borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)',
                           },
                         ]}
-                        onPress={onOpenTutor}
+                        onPress={() => onOpenTutor()}
                       >
                         <AppIcon name="teacher" size={16} color="#C4B5FD" />
                         <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '700' }}>
@@ -975,7 +975,7 @@ export default function HubScreen({
                       {onOpenTutor ? (
                         <TouchableOpacity
                           style={[styles.linkPill, { backgroundColor: theme.tealSoft, paddingHorizontal: 14, paddingVertical: 8 }]}
-                          onPress={onOpenTutor}
+                          onPress={() => onOpenTutor()}
                         >
                           <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.teal || theme.primary }}>
                             اسأل سَند AI ‹
@@ -1294,7 +1294,7 @@ export default function HubScreen({
             {onOpenTutor ? (
               <TouchableOpacity
                 style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
-                onPress={onOpenTutor}
+                onPress={() => onOpenTutor()}
               >
                 <View style={{ backgroundColor: '#7C3AED', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>ابدأ الحصة</Text>

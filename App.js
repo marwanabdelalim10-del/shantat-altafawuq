@@ -795,12 +795,18 @@ export default function App() {
         onClose={() => setShowStreak(false)}
       />
 
-      {user && (
+      {user && showTutor && (
         <TutorModal
+          key={`${selectedSubject}::${tutorInitialLesson?.lessonTitle || tutorInitialLesson?.title || 'default'}`}
           theme={theme}
           visible={showTutor}
           user={user}
           selectedSubject={selectedSubject}
+          onSelectSubject={(nextSubjId) => {
+            if (!nextSubjId) return;
+            setSelectedSubject(nextSubjId);
+            setTutorInitialLesson(null);
+          }}
           initialLesson={tutorInitialLesson}
           initialQuestion={tutorInitialQuestion}
           onClose={() => {

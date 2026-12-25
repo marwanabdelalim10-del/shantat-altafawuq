@@ -84,3 +84,21 @@ test('phase33: TutorModal, SmartWhiteboard, and CinemaWhiteboardModal wire 5s co
     .sort();
   assert.deepEqual(apiFiles, ['sync.js', 'tts.js', 'tutor.js']);
 });
+
+test('phase33: Arabic lessons (including المشتقات) never hijack to Math Calculus and TutorModal supports subject switching', async () => {
+  const { buildInstantMasterLesson } = await import('../src/data/instantMasterLessons.js');
+  const arabDeriv = buildInstantMasterLesson({
+    subjectId: 'arabic',
+    subjectName: 'اللغة العربية',
+    lessonTitle: 'المشتقات وإعمالها',
+    tutorMode: 'calm',
+  });
+  assert.doesNotMatch(arabDeriv.segments[0].boardTitle, /الاشتقاق/);
+  assert.match(arabDeriv.segments[0].boardTitle, /المشتقات/);
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'App.js'), 'utf8');
+  const tutorSrc = fs.readFileSync(path.join(ROOT, 'src', 'screens', 'TutorModal.js'), 'utf8');
+  assert.match(appSrc, /onSelectSubject=\{\(nextSubjId\)/);
+  assert.match(tutorSrc, /pickedBySubject/);
+  assert.match(tutorSrc, /trackObj\.subjects\.map/);
+});

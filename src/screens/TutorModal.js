@@ -55,7 +55,16 @@ import { styles } from '../styles/tutorModalStyles';
 
 const getClockMs = () => Date.now();
 
-export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, initialQuestion = null, onClose }) {
+export default function TutorModal({
+  theme,
+  visible,
+  user,
+  selectedSubject,
+  onSelectSubject,
+  initialLesson = null,
+  initialQuestion = null,
+  onClose,
+}) {
   const { width } = useWindowDimensions();
   const isWide = width >= 840;
   const [showLessonPicker, setShowLessonPicker] = useState(false);
@@ -78,6 +87,10 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const tracksList = getTracksForGrade(user?.system, gradeObj.id);
   const trackObj = tracksList.find((t) => t.id === user?.track) || tracksList[0];
   const subjObj = trackObj.subjects.find((s) => s.id === selectedSubject) || trackObj.subjects[0];
+  const gradeIdStr = String(gradeObj?.id || '');
+  const subjIdStr = String(subjObj?.id || '');
+  const subjNameStr = String(subjObj?.name || '');
+  const subjectChips = trackObj.subjects.map((s) => ({ id: String(s.id), name: String(s.name) }));
 
   const [bankReady, setBankReady] = useState(false);
   const [contentMode, setContentMode] = useState('lesson'); // 'lesson' | 'review'
@@ -231,10 +244,10 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     ).catch(() => {});
   }, [visible, lessonProgressStorageKey, segIdx, revealedCount]);
 
-  const worldMap = useMemo(
-    () => (bankReady ? getWorldMapFor(user?.system, gradeObj.id, subjObj.id, []) : { regions: [] }),
-    [bankReady, user?.system, gradeObj.id, subjObj.id]
-  );
+  const worldMap = useMemo(() => {
+    const map = getWorldMapFor(user?.system, gradeIdStr, subjIdStr, []);
+    return bankReady ? map : map;
+  }, [bankReady, user?.system, gradeIdStr, subjIdStr]);
 
   const lessonsList = useMemo(() => {
     const out = [];
@@ -246,20 +259,27 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     return out;
   }, [worldMap]);
 
-  const [pickedLesson, setPickedLesson] = useState(null);
-  const activeLesson = pickedLesson || initialLesson || lessonsList[0] || null;
+  const [pickedBySubject, setPickedBySubject] = useState({});
+  const pickedLesson = pickedBySubject[subjIdStr] || null;
+  const setPickedLesson = (lessonObj) => {
+    setPickedBySubject((prev) => ({ ...prev, [subjIdStr]: lessonObj }));
+  };
+  const validInitialLesson =
+    initialLesson && (initialLesson.lessonTitle || initialLesson.title) ? initialLesson : null;
+  const activeLesson = pickedLesson || validInitialLesson || lessonsList[0] || null;
 
-  const lessonTitle = activeLesson?.lessonTitle || activeLesson?.title || `أساسيات ${subjObj.name}`;
+  const lessonTitle = activeLesson?.lessonTitle || activeLesson?.title || `أساسيات ${subjNameStr}`;
   const unitTitle = activeLesson?.unitTitle || '';
+  const activeLessonTitle = activeLesson?.lessonTitle || null;
 
   const practiceQuestions = useMemo(() => {
     if (!bankReady) return [];
-    return getQuestionsFor(user?.system, gradeObj.id, subjObj.id, {
+    return getQuestionsFor(user?.system, gradeIdStr, subjIdStr, {
       unitFilter: unitTitle || null,
-      lessonFilter: activeLesson?.lessonTitle || null,
+      lessonFilter: activeLessonTitle,
       count: 5,
     }).filter((q) => q.type === 'choice' && Array.isArray(q.options) && q.options.length >= 2);
-  }, [bankReady, user?.system, gradeObj.id, subjObj.id, unitTitle, activeLesson?.lessonTitle]);
+  }, [bankReady, user?.system, gradeIdStr, subjIdStr, unitTitle, activeLessonTitle]);
 
   const lessonFacts = useMemo(
     () =>
@@ -357,13 +377,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const instantMaster = useMemo(
     () =>
       buildInstantMasterLesson({
-        subjectId: subjObj.id,
-        subjectName: subjObj.name,
+        subjectId: subjIdStr,
+        subjectName: subjNameStr,
         lessonTitle,
         tutorMode,
         lessonFacts,
       }),
-    [subjObj.id, subjObj.name, lessonTitle, tutorMode, lessonFacts]
+    [subjIdStr, subjNameStr, lessonTitle, tutorMode, lessonFacts]
   );
 
   const lessonScopeKey = `${gradeObj.id}::${subjObj.id}::${lessonTitle}::${contentMode}::${styleVariant}::${tutorMode}`;
@@ -1397,6 +1417,44 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               </View>
             </TouchableOpacity>
           </View>
+
+          {/* Quick Subject Switcher Bar inside TutorModal so student can switch subjects directly */}
+          {subjectChips.length > 1 && onSelectSubject && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexDirection: 'row-reverse', gap: 6, paddingTop: 4 }}
+            >
+              {subjectChips.map((s) => {
+                const isSubjActive = s.id === subjIdStr;
+                return (
+                  <TouchableOpacity
+                    key={s.id}
+                    onPress={() => {
+                      if (s.id === subjIdStr) return;
+                      stopSyncedLesson();
+                      setMascotState('idle');
+                      setShowLessonPicker(false);
+                      onSelectSubject(s.id);
+                    }}
+                    style={[
+                      styles.speedPill,
+                      {
+                        height: 30,
+                        paddingHorizontal: 12,
+                        backgroundColor: isSubjActive ? '#7C3AED' : '#1D1836',
+                        borderColor: isSubjActive ? '#C4B5FD' : '#2D274E',
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: isSubjActive ? '900' : '700', color: '#F5F3FF' }}>
+                      {s.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
 
           {/* Collapsible Lesson Picker Dropdown (Hidden until tapped!) */}
           {showLessonPicker && lessonsList.length > 1 && (
