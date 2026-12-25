@@ -1,19 +1,55 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 
 /**
- * Live 60 FPS Chalkboard Diagram Canvas synced to tutor speech progress (0..1) and active step.
- * Draws clean chalk-white vector lines stroke-by-stroke, then pops glowing colored arrows & Arabic labels
- * in the exact style of modern AI whiteboard tutoring.
+ * Dual-Scene 60 FPS Chalkboard Canvas:
+ *   Right Half (الحياة الواقعية): Real-life visual chalk analogy (Car & Speedometer, Water Pipe, Mountain Tunnel, Air Bellows, Key Lens)
+ *   Center Bridge: Glowing chalk transformation arrow (⟵ يعني في المنهج ⟵)
+ *   Left Half (الرسم العلمي): Scientific curriculum diagram (Curve & Tangent, Circuit, Activation Energy, Lungs, 3-Pillar Map)
+ *   Bottom Bar: 5-Second Hands-On Interactive Chalk Experiment ("جرّب بإيدك على السبورة")
  */
 
 function pickDiagramKind(subjectId = '', title = '') {
   const s = `${subjectId} ${title}`.toLowerCase();
-  if (/(biology|أحياء|رئة|تنفس|دم|خلية|قلب|جهاز)/.test(s)) return 'biology';
+  if (/(math|رياضيات|اشتقاق|تفاضل|تكامل|مشتق|مماس|دالة|منحنى|نهايات|مثلث)/.test(s)) return 'math';
   if (/(physics|فيزياء|مقاومة|أوم|كيرشوف|تيار|دائرة|مغناطيس|جهد)/.test(s)) return 'physics';
-  if (/(chemistry|كيمياء|تفاعل|ألكان|عضوية|اتزان|كهربية|حفاز|انتقالية)/.test(s)) return 'chemistry';
-  if (/(math|رياضيات|دالة|تفاضل|تكامل|مثلث|هندسة|منحنى)/.test(s)) return 'math';
+  if (/(chemistry|كيمياء|تفاعل|تنشيط|ألكان|عضوية|اتزان|كهربية|حفاز|انتقالية)/.test(s)) return 'chemistry';
+  if (/(biology|أحياء|رئة|تنفس|دم|خلية|قلب|جهاز|دعامة|مناعة)/.test(s)) return 'biology';
   return 'concept';
+}
+
+function getInteractiveOptions(kind) {
+  if (kind === 'math') {
+    return [
+      { id: 0, label: 'صعود (ميل موجب +)' },
+      { id: 1, label: 'قمة الكوبري (الميل = 0)' },
+      { id: 2, label: 'هبوط (ميل سالب -)' },
+    ];
+  }
+  if (kind === 'physics') {
+    return [
+      { id: 0, label: 'سلك قياسي' },
+      { id: 1, label: 'طوّل السلك L↑ (تيار أقل)' },
+      { id: 2, label: 'وسّع المساحة A↑ (تيار أسرع)' },
+    ];
+  }
+  if (kind === 'chemistry') {
+    return [
+      { id: 0, label: 'بدون عامل حفّاز' },
+      { id: 1, label: '⚡ أضف عامل حفّاز (نفق الطاقة)' },
+    ];
+  }
+  if (kind === 'biology') {
+    return [
+      { id: 0, label: 'شهيق (دخول O₂)' },
+      { id: 1, label: 'زفير (خروج CO₂)' },
+    ];
+  }
+  return [
+    { id: 0, label: '١. المثال الواقعي' },
+    { id: 1, label: '٢. القاعدة العلمية' },
+    { id: 2, label: '٣. مفتاح الامتحان' },
+  ];
 }
 
 function drawPartialLine(ctx, x1, y1, x2, y2, frac) {
@@ -33,7 +69,7 @@ function drawArrow(ctx, x1, y1, x2, y2, color, frac) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   ctx.shadowColor = color;
   ctx.shadowBlur = 10;
@@ -41,9 +77,9 @@ function drawArrow(ctx, x1, y1, x2, y2, color, frac) {
   ctx.moveTo(x1, y1);
   ctx.lineTo(ex, ey);
   ctx.stroke();
-  if (f > 0.85) {
+  if (f > 0.82) {
     const ang = Math.atan2(y2 - y1, x2 - x1);
-    const head = 10;
+    const head = 9;
     ctx.beginPath();
     ctx.moveTo(ex, ey);
     ctx.lineTo(ex - head * Math.cos(ang - 0.45), ey - head * Math.sin(ang - 0.45));
@@ -54,76 +90,246 @@ function drawArrow(ctx, x1, y1, x2, y2, color, frac) {
   ctx.restore();
 }
 
-function drawCallout(ctx, text, x, y, color, alpha) {
+function drawCallout(ctx, text, x, y, color, alpha, fontSize = 14.5) {
   const a = Math.max(0, Math.min(1, alpha));
   if (a <= 0.02 || !text) return;
   ctx.save();
   ctx.globalAlpha = a;
-  ctx.font = '800 16px Cairo, sans-serif';
+  ctx.font = `800 ${fontSize}px Cairo, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = color;
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 8;
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
   ctx.restore();
 }
 
-function drawPhysicsCircuit(ctx, W, H, p, t) {
-  const cx = W / 2;
-  const cy = H / 2;
-  const rx = Math.min(180, W * 0.32);
-  const ry = Math.min(95, H * 0.32);
+function drawDualStageHeaders(ctx, W, p) {
+  drawCallout(ctx, '💡 في حياتنا اليومية', W * 0.77, 24, '#FDE047', p * 3, 14);
+  drawCallout(ctx, '📐 على ورقة الامتحان', W * 0.24, 24, '#67E8F9', (p - 0.35) * 3, 14);
 
-  // Chalk white circuit loop drawn progressively
-  ctx.save();
-  ctx.strokeStyle = '#F5F3FF';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(196,181,253,0.45)';
-  ctx.shadowBlur = 6;
-  drawPartialLine(ctx, cx - rx, cy - ry, cx + rx, cy - ry, p * 4);
-  drawPartialLine(ctx, cx + rx, cy - ry, cx + rx, cy + ry, (p - 0.15) * 4);
-  drawPartialLine(ctx, cx + rx, cy + ry, cx - rx, cy + ry, (p - 0.3) * 4);
-  drawPartialLine(ctx, cx - rx, cy + ry, cx - rx, cy - ry, (p - 0.45) * 4);
-
-  // Resistor zigzag on top branch
-  if (p > 0.25) {
-    ctx.fillStyle = '#11121F';
-    ctx.fillRect(cx - 56, cy - ry - 14, 112, 28);
-    ctx.strokeStyle = '#FDE047';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.moveTo(cx - 56, cy - ry);
-    for (let i = 0; i < 6; i += 1) {
-      ctx.lineTo(cx - 46 + i * 18, cy - ry + (i % 2 === 0 ? -12 : 12));
-    }
-    ctx.lineTo(cx + 56, cy - ry);
-    ctx.stroke();
+  // Center bridge transformation arrow (Right -> Left for Arabic RTL visual flow!)
+  const bridgeP = Math.max(0, Math.min(1, (p - 0.32) * 3));
+  if (bridgeP > 0.02) {
+    drawArrow(ctx, W * 0.56, 165, W * 0.45, 165, '#C4B5FD', bridgeP);
+    drawCallout(ctx, 'يُترجَم إلى', W * 0.505, 143, '#DDD6FE', bridgeP, 12.5);
   }
+}
 
-  // Battery symbol on bottom branch
-  if (p > 0.4) {
-    ctx.fillStyle = '#11121F';
-    ctx.fillRect(cx - 24, cy + ry - 18, 48, 36);
-    ctx.strokeStyle = '#67E8F9';
+// 1. MATH: Car + Live Speedometer (Real Life) ⟵ Function Curve + Movable Tangent Slope (Science)
+function drawMathCalculusDual(ctx, W, H, p, modeIdx) {
+  drawDualStageHeaders(ctx, W, p);
+
+  // --- RIGHT HALF: Real-life Car & Speedometer ---
+  const rCx = W * 0.77;
+  const rCy = 166;
+  const lifeP = Math.max(0, Math.min(1, p * 2.4));
+
+  if (lifeP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = lifeP;
+    // Speedometer gauge arc
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(rCx, rCy - 10, 56, Math.PI, 0, false);
+    ctx.stroke();
+
+    // Colored zones on speedometer
+    ctx.strokeStyle = '#34D399';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - 10, cy + ry - 16);
-    ctx.lineTo(cx - 10, cy + ry + 16);
+    ctx.arc(rCx, rCy - 10, 48, Math.PI * 1.05, Math.PI * 1.95, false);
     ctx.stroke();
-    ctx.strokeStyle = '#FB7185';
-    ctx.lineWidth = 2.6;
+
+    // Needle angle based on interactive mode (0: climbing +, 1: peak 0, 2: descending -)
+    const needleAngle = modeIdx === 0 ? -Math.PI * 0.25 : modeIdx === 1 ? -Math.PI * 0.5 : -Math.PI * 0.78;
+    const nx = rCx + Math.cos(needleAngle) * 42;
+    const ny = rCy - 10 + Math.sin(needleAngle) * 42;
+    drawArrow(ctx, rCx, rCy - 10, nx, ny, '#FDE047', lifeP);
+
+    // Chalk mini-car silhouette below gauge
+    ctx.strokeStyle = '#F8FAFC';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(cx + 10, cy + ry - 9);
-    ctx.lineTo(cx + 10, cy + ry + 9);
+    ctx.roundRect(rCx - 42, rCy + 20, 84, 24, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rCx - 24, rCy + 46, 8, 0, Math.PI * 2);
+    ctx.arc(rCx + 24, rCy + 46, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    const speedTxt =
+      modeIdx === 0
+        ? 'عدّاد اللحظة: صعود (+)'
+        : modeIdx === 1
+          ? 'عند القمة: الميل = صفر'
+          : 'عدّاد اللحظة: هبوط (-)';
+    drawCallout(ctx, speedTxt, rCx, H - 32, '#FDE047', lifeP, 13.5);
+  }
+
+  // --- LEFT HALF: Coordinate Axes + Parabola Curve + Live Tangent Line ---
+  const sciP = Math.max(0, Math.min(1, (p - 0.36) * 2.1));
+  if (sciP <= 0.02) return;
+
+  const axX = 54;
+  const axY = H - 52;
+  const plotW = 290;
+  const plotH = 195;
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+  ctx.lineWidth = 2.2;
+  drawPartialLine(ctx, axX, axY, axX + plotW, axY, sciP * 2.5);
+  drawPartialLine(ctx, axX + 18, axY + 12, axX + 18, axY - plotH, sciP * 2.5);
+
+  // Smooth hill curve: y = 4*u*(1-u)
+  const curveFrac = Math.max(0, Math.min(1, (sciP - 0.15) * 1.8));
+  const curvePt = (u) => {
+    const x = axX + 34 + u * (plotW - 56);
+    const hVal = 4 * u * (1 - u); // 0 -> 1 -> 0
+    const y = axY - 22 - hVal * (plotH - 54);
+    return { x, y, slope: 4 * (1 - 2 * u) };
+  };
+
+  if (curveFrac > 0) {
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 3.4;
+    ctx.shadowColor = '#38BDF8';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    const steps = Math.floor(44 * curveFrac);
+    for (let i = 0; i <= steps; i += 1) {
+      const pt = curvePt(i / 44);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
     ctx.stroke();
   }
   ctx.restore();
 
-  // Animated glowing current electron dot moving around the loop
-  if (p > 0.5) {
-    const phase = (t * 0.35) % 1;
+  // Tangent line at chosen u
+  if (sciP > 0.55) {
+    const u0 = modeIdx === 0 ? 0.22 : modeIdx === 1 ? 0.5 : 0.78;
+    const center = curvePt(u0);
+    // Screen dy/dx
+    const dx = 62;
+    const screenDy = -center.slope * 34;
+    const tanColor = modeIdx === 0 ? '#34D399' : modeIdx === 1 ? '#FDE047' : '#FB7185';
+
+    ctx.save();
+    ctx.strokeStyle = tanColor;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.shadowColor = tanColor;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(center.x - dx, center.y - screenDy);
+    ctx.lineTo(center.x + dx, center.y + screenDy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const slopeLabel =
+      modeIdx === 0
+        ? 'ميل المماس د′(س) > 0'
+        : modeIdx === 1
+          ? 'مماس أفقي د′(س) = 0'
+          : 'ميل المماس د′(س) < 0';
+    drawCallout(ctx, slopeLabel, axX + plotW * 0.54, H - 24, tanColor, (sciP - 0.55) * 3, 13.5);
+  }
+}
+
+// 2. PHYSICS: Water Pipe Analogy (Real Life) ⟵ Electric Circuit + Flowing Electrons (Science)
+function drawPhysicsDual(ctx, W, H, p, t, modeIdx) {
+  drawDualStageHeaders(ctx, W, p);
+
+  // modeIdx: 0 normal, 1 longer L (slower), 2 wider A (faster)
+  const pipeLen = modeIdx === 1 ? 168 : 122;
+  const pipeHalfH = modeIdx === 2 ? 32 : modeIdx === 1 ? 15 : 22;
+  const flowSpeed = modeIdx === 2 ? 0.65 : modeIdx === 1 ? 0.18 : 0.38;
+
+  // --- RIGHT HALF: Chalk Water Pipe ---
+  const rCx = W * 0.77;
+  const rCy = 165;
+  const lifeP = Math.max(0, Math.min(1, p * 2.4));
+  if (lifeP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = lifeP;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+    ctx.fillRect(rCx - pipeLen / 2, rCy - pipeHalfH, pipeLen, pipeHalfH * 2);
+    ctx.strokeStyle = '#67E8F9';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rCx - pipeLen / 2, rCy - pipeHalfH);
+    ctx.lineTo(rCx + pipeLen / 2, rCy - pipeHalfH);
+    ctx.moveTo(rCx - pipeLen / 2, rCy + pipeHalfH);
+    ctx.lineTo(rCx + pipeLen / 2, rCy + pipeHalfH);
+    ctx.stroke();
+
+    // Animated water droplets inside pipe
+    ctx.fillStyle = '#38BDF8';
+    for (let d = 0; d < 4; d += 1) {
+      const frac = ((t * flowSpeed + d * 0.25) % 1);
+      const wx = rCx + pipeLen / 2 - frac * pipeLen;
+      ctx.beginPath();
+      ctx.arc(wx, rCy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const pipeMsg =
+      modeIdx === 1
+        ? 'ماسورة أطول وأضيق = زحمة أكبر'
+        : modeIdx === 2
+          ? 'ماسورة أوسع = تدفق أسرع!'
+          : 'ضيق وطول الماسورة = المقاومة';
+    drawCallout(ctx, pipeMsg, rCx, H - 30, '#FDE047', lifeP, 13.5);
+  }
+
+  // --- LEFT HALF: Electric Circuit ---
+  const sciP = Math.max(0, Math.min(1, (p - 0.36) * 2.1));
+  if (sciP <= 0.02) return;
+
+  const cx = W * 0.23;
+  const cy = 166;
+  const rx = 122;
+  const ry = 72;
+
+  ctx.save();
+  ctx.strokeStyle = '#F5F3FF';
+  ctx.lineWidth = 2.8;
+  drawPartialLine(ctx, cx - rx, cy - ry, cx + rx, cy - ry, sciP * 3);
+  drawPartialLine(ctx, cx + rx, cy - ry, cx + rx, cy + ry, (sciP - 0.15) * 3);
+  drawPartialLine(ctx, cx + rx, cy + ry, cx - rx, cy + ry, (sciP - 0.3) * 3);
+  drawPartialLine(ctx, cx - rx, cy + ry, cx - rx, cy - ry, (sciP - 0.45) * 3);
+
+  if (sciP > 0.3) {
+    const zigHalf = modeIdx === 1 ? 62 : 44;
+    ctx.fillStyle = '#0D1322';
+    ctx.fillRect(cx - zigHalf, cy - ry - 14, zigHalf * 2, 28);
+    ctx.strokeStyle = '#FDE047';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - zigHalf, cy - ry);
+    const peaks = modeIdx === 1 ? 8 : 5;
+    const step = (zigHalf * 2) / peaks;
+    for (let i = 1; i < peaks; i += 1) {
+      ctx.lineTo(cx - zigHalf + i * step, cy - ry + (i % 2 === 0 ? -11 : 11));
+    }
+    ctx.lineTo(cx + zigHalf, cy - ry);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (sciP > 0.5) {
+    const phase = (t * flowSpeed) % 1;
     let ex = cx;
     let ey = cy - ry;
     if (phase < 0.25) {
@@ -140,160 +346,252 @@ function drawPhysicsCircuit(ctx, W, H, p, t) {
       ey = cy + ry - ((phase - 0.75) / 0.25) * (ry * 2);
     }
     ctx.save();
-    ctx.shadowColor = '#67E8F9';
+    ctx.shadowColor = '#34D399';
     ctx.shadowBlur = 14;
-    ctx.fillStyle = '#67E8F9';
+    ctx.fillStyle = '#34D399';
     ctx.beginPath();
     ctx.arc(ex, ey, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-  }
 
-  // Timed glowing arrows & Arabic labels
-  drawArrow(ctx, cx - rx - 30, cy - ry - 26, cx - 64, cy - ry - 16, '#FDE047', (p - 0.3) * 3);
-  drawCallout(ctx, 'المقاومة R = ρe × (L / A)', cx, cy - ry - 34, '#FDE047', (p - 0.35) * 3);
-  drawArrow(ctx, cx + rx + 26, cy - 28, cx + rx + 26, cy + 28, '#67E8F9', (p - 0.5) * 3);
-  drawCallout(ctx, 'التيار I', cx + rx + 62, cy, '#67E8F9', (p - 0.52) * 3);
-  drawCallout(ctx, 'البطارية V_B', cx, cy + ry + 32, '#C4B5FD', (p - 0.62) * 3);
+    drawCallout(ctx, 'R = ρe × (L / A)', cx, cy - ry - 26, '#FDE047', (sciP - 0.5) * 3, 13.5);
+    drawCallout(
+      ctx,
+      modeIdx === 1 ? 'المقاومة زادت ← التيار I قل' : modeIdx === 2 ? 'المقاومة قلت ← التيار I زاد' : 'قانون أوم: I = V / R',
+      cx,
+      H - 30,
+      '#67E8F9',
+      (sciP - 0.5) * 3,
+      13.5
+    );
+  }
 }
 
-function drawBiologyLungs(ctx, W, H, p) {
-  const cx = W / 2;
-  const cy = H / 2 + 8;
+// 3. CHEMISTRY: Mountain Climb vs Shortcut Tunnel (Real Life) ⟵ Activation Energy Ea Curve (Science)
+function drawChemistryDual(ctx, W, H, p, modeIdx) {
+  drawDualStageHeaders(ctx, W, p);
+  const withCatalyst = modeIdx === 1;
 
-  ctx.save();
-  ctx.strokeStyle = '#F5F3FF';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(245,243,255,0.35)';
-  ctx.shadowBlur = 6;
+  // --- RIGHT HALF: Mountain & Shortcut Tunnel ---
+  const rCx = W * 0.77;
+  const baseY = 236;
+  const lifeP = Math.max(0, Math.min(1, p * 2.4));
 
-  // Trachea
-  drawPartialLine(ctx, cx - 8, cy - 102, cx - 8, cy - 36, p * 4);
-  drawPartialLine(ctx, cx + 8, cy - 102, cx + 8, cy - 36, p * 4);
-
-  // Left & Right Lungs chalk outlines
-  const lungFrac = Math.max(0, Math.min(1, (p - 0.15) * 3));
-  if (lungFrac > 0) {
+  if (lifeP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = lifeP;
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(cx - 56, cy + 16, 44, 62, -0.18, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * lungFrac);
+    ctx.moveTo(rCx - 115, baseY);
+    ctx.lineTo(rCx, 86);
+    ctx.lineTo(rCx + 115, baseY);
     ctx.stroke();
+
+    // Shortcut tunnel arch when catalyst is active (or dashed hint)
+    ctx.strokeStyle = withCatalyst ? '#34D399' : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = withCatalyst ? 3.5 : 2;
+    ctx.setLineDash(withCatalyst ? [] : [6, 5]);
     ctx.beginPath();
-    ctx.ellipse(cx + 56, cy + 16, 44, 62, 0.18, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * lungFrac);
+    ctx.moveTo(rCx - 72, 178);
+    ctx.lineTo(rCx + 72, 178);
     ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    drawCallout(
+      ctx,
+      withCatalyst ? '⚡ النفق المختصر وفّر طاقة الصعود!' : 'تسلّق قمة الجبل = طاقة التنشيط',
+      rCx,
+      H - 30,
+      withCatalyst ? '#34D399' : '#FDE047',
+      lifeP,
+      13.5
+    );
   }
-  ctx.restore();
 
-  // Timed arrows & labels (exact visual clarity from the reference video!)
-  drawArrow(ctx, cx - 85, cy - 78, cx - 16, cy - 68, '#FDE047', (p - 0.25) * 3.2);
-  drawCallout(ctx, 'الهواء (شهيق)', cx - 138, cy - 78, '#FDE047', (p - 0.28) * 3.2);
+  // --- LEFT HALF: Activation Energy Graph ---
+  const sciP = Math.max(0, Math.min(1, (p - 0.36) * 2.1));
+  if (sciP <= 0.02) return;
 
-  drawArrow(ctx, cx - 104, cy + 16, cx - 64, cy + 16, '#34D399', (p - 0.48) * 3.2);
-  drawCallout(ctx, 'O₂ (أكسجين)', cx - 150, cy + 16, '#34D399', (p - 0.5) * 3.2);
-
-  drawArrow(ctx, cx + 64, cy + 16, cx + 108, cy + 16, '#FB7185', (p - 0.65) * 3.2);
-  drawCallout(ctx, 'CO₂ (زفير)', cx + 155, cy + 16, '#FB7185', (p - 0.67) * 3.2);
-
-  drawCallout(ctx, 'الرئتان وتبادل الغازات مع الدم', cx, cy + 102, '#C4B5FD', (p - 0.72) * 3.2);
-}
-
-function drawChemistryEnergy(ctx, W, H, p) {
-  const cx = W / 2;
-  const cy = H / 2 + 12;
-  const lx = cx - 155;
-  const rx = cx + 155;
-  const botY = cy + 72;
-  const topY = cy - 82;
+  const lx = 48;
+  const rx = 340;
+  const botY = 246;
+  const topY = 66;
 
   ctx.save();
-  ctx.strokeStyle = '#E2E8F0';
-  ctx.lineWidth = 2.8;
-  drawPartialLine(ctx, lx, botY, lx, topY, p * 4);
-  drawPartialLine(ctx, lx, botY, rx, botY, (p - 0.1) * 4);
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.6)';
+  ctx.lineWidth = 2.4;
+  drawPartialLine(ctx, lx, botY, lx, topY, sciP * 2.5);
+  drawPartialLine(ctx, lx, botY, rx, botY, sciP * 2.5);
 
-  // Energy curve (Activation energy hump)
-  const curveFrac = Math.max(0, Math.min(1, (p - 0.22) * 2.5));
-  if (curveFrac > 0) {
-    ctx.strokeStyle = '#67E8F9';
-    ctx.lineWidth = 3.6;
-    ctx.shadowColor = '#67E8F9';
-    ctx.shadowBlur = 10;
+  const drawHump = (peakHeight, color, dashed = false) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.2;
+    if (dashed) ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    const steps = Math.floor(40 * curveFrac);
+    const steps = Math.floor(40 * Math.min(1, (sciP - 0.15) * 1.8));
     for (let i = 0; i <= steps; i += 1) {
       const u = i / 40;
-      const x = lx + 20 + u * (rx - lx - 40);
+      const x = lx + 16 + u * (rx - lx - 30);
       const y =
-        u < 0.25
-          ? cy + 12
-          : u < 0.7
-            ? cy + 12 - Math.sin(((u - 0.25) / 0.45) * Math.PI) * 86
-            : cy + 44;
+        u < 0.22
+          ? 182
+          : u < 0.72
+            ? 182 - Math.sin(((u - 0.22) / 0.5) * Math.PI) * peakHeight
+            : 214;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+    ctx.restore();
+  };
+
+  drawHump(98, withCatalyst ? 'rgba(103, 232, 249, 0.38)' : '#67E8F9', false);
+  if (withCatalyst) {
+    drawHump(52, '#34D399', true);
   }
   ctx.restore();
 
-  drawCallout(ctx, 'المتفاعلات', lx + 52, cy - 8, '#FDE047', (p - 0.3) * 3);
-  drawArrow(ctx, cx - 10, cy + 12, cx - 10, cy - 72, '#FB7185', (p - 0.48) * 3);
-  drawCallout(ctx, 'طاقة التنشيط Ea', cx + 48, cy - 58, '#FB7185', (p - 0.5) * 3);
-  drawCallout(ctx, 'النواتج (ΔH)', rx - 58, cy + 26, '#34D399', (p - 0.68) * 3);
+  if (sciP > 0.55) {
+    drawCallout(ctx, 'المتفاعلات', lx + 48, 166, '#FDE047', 1, 12.5);
+    drawCallout(ctx, 'النواتج', rx - 42, 198, '#C4B5FD', 1, 12.5);
+    drawCallout(
+      ctx,
+      withCatalyst ? 'انخفضت Ea وبقيت ΔH ثابتة ✓' : 'قمة طاقة التنشيط Ea',
+      (lx + rx) / 2,
+      H - 30,
+      withCatalyst ? '#34D399' : '#67E8F9',
+      1,
+      13.5
+    );
+  }
 }
 
-function drawConceptFlow(ctx, W, H, p, points = []) {
-  const cx = W / 2;
-  const cy = H / 2;
-  const items = (points.length > 0 ? points : ['الفكرة الأساسية', 'القانون والقاعدة', 'مثال تطبيقي', 'فخ الامتحان']).slice(0, 4);
+// 4. BIOLOGY: Air Bellows Analogy (Real Life) ⟵ Lungs & Gas Exchange (Science)
+function drawBiologyDual(ctx, W, H, p, modeIdx) {
+  drawDualStageHeaders(ctx, W, p);
+  const isExhale = modeIdx === 1;
 
-  const boxW = Math.min(200, W * 0.36);
-  const boxH = 44;
-  const coords = [
-    { x: cx - boxW * 0.62, y: cy - 56, color: '#A78BFA' },
-    { x: cx + boxW * 0.62, y: cy - 56, color: '#67E8F9' },
-    { x: cx + boxW * 0.62, y: cy + 56, color: '#FDE047' },
-    { x: cx - boxW * 0.62, y: cy + 56, color: '#34D399' },
-  ];
-
-  items.forEach((raw, idx) => {
-    const reveal = Math.max(0, Math.min(1, (p - idx * 0.2) * 3.5));
-    if (reveal <= 0.02) return;
-    const c = coords[idx];
-    const label = String(raw || '').slice(0, 26);
-
+  // --- RIGHT HALF: Simple Air Pump / Bellows ---
+  const rCx = W * 0.77;
+  const rCy = 166;
+  const lifeP = Math.max(0, Math.min(1, p * 2.4));
+  if (lifeP > 0.02) {
+    const spread = isExhale ? 24 : 44;
     ctx.save();
-    ctx.globalAlpha = reveal;
-    ctx.fillStyle = 'rgba(24, 20, 52, 0.9)';
-    ctx.strokeStyle = c.color;
-    ctx.lineWidth = 2.4;
-    ctx.shadowColor = c.color;
-    ctx.shadowBlur = 10;
+    ctx.globalAlpha = lifeP;
+    ctx.strokeStyle = '#FDE047';
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(c.x - boxW / 2, c.y - boxH / 2, boxW, boxH, 12);
+    ctx.ellipse(rCx, rCy, 56, spread, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    drawArrow(
+      ctx,
+      isExhale ? rCx - 56 : rCx - 106,
+      rCy,
+      isExhale ? rCx - 106 : rCx - 58,
+      rCy,
+      isExhale ? '#FB7185' : '#34D399',
+      lifeP
+    );
+    drawCallout(
+      ctx,
+      isExhale ? 'انكماش = دفع الهواء للخارج' : 'اتساع = سحب الهواء للداخل',
+      rCx,
+      H - 30,
+      '#FDE047',
+      lifeP,
+      13.5
+    );
+  }
+
+  // --- LEFT HALF: Chalk Lungs ---
+  const sciP = Math.max(0, Math.min(1, (p - 0.36) * 2.1));
+  if (sciP <= 0.02) return;
+
+  const cx = W * 0.23;
+  const cy = 172;
+  const rx = isExhale ? 34 : 43;
+  const ry = isExhale ? 48 : 58;
+
+  ctx.save();
+  ctx.strokeStyle = '#F5F3FF';
+  ctx.lineWidth = 3;
+  drawPartialLine(ctx, cx - 7, cy - 95, cx - 7, cy - 36, sciP * 3);
+  drawPartialLine(ctx, cx + 7, cy - 95, cx + 7, cy - 36, sciP * 3);
+  const lungFrac = Math.max(0, Math.min(1, (sciP - 0.15) * 2.2));
+  if (lungFrac > 0) {
+    ctx.beginPath();
+    ctx.ellipse(cx - 50, cy + 10, rx, ry, -0.15, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * lungFrac);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx + 50, cy + 10, rx, ry, 0.15, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * lungFrac);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  if (sciP > 0.55) {
+    drawCallout(
+      ctx,
+      isExhale ? 'زفير: خروج CO₂ من الحويصلات' : 'شهيق: دخول O₂ للدم عبر الحويصلات',
+      cx,
+      H - 30,
+      isExhale ? '#FB7185' : '#34D399',
+      1,
+      13.5
+    );
+  }
+}
+
+// 5. UNIVERSAL CONCEPT (Humanities / Arabic / English): Real-Life Situation ⟵ Clean 3-Step Scientific Rule (ZERO truncated copied sentences!)
+function drawConceptDual(ctx, W, H, p, modeIdx) {
+  drawDualStageHeaders(ctx, W, p);
+
+  // Right: Real-life lightbulb / story frame
+  const rCx = W * 0.77;
+  const rCy = 162;
+  const lifeP = Math.max(0, Math.min(1, p * 2.4));
+  if (lifeP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = lifeP;
+    ctx.strokeStyle = modeIdx === 0 ? '#FDE047' : 'rgba(253, 224, 71, 0.65)';
+    ctx.lineWidth = modeIdx === 0 ? 3.4 : 2.4;
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.08)';
+    ctx.beginPath();
+    ctx.arc(rCx, rCy, 56, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 13px Cairo, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, c.x, c.y + 1);
     ctx.restore();
+    drawCallout(ctx, 'الموقف في الواقع', rCx, rCy - 8, '#FEF08A', lifeP, 15);
+    drawCallout(ctx, 'افهم المعنى بدون حفظ', rCx, rCy + 18, '#CBD5E1', lifeP, 12.5);
+  }
 
-    if (idx < items.length - 1) {
-      const next = coords[idx + 1];
-      drawArrow(
-        ctx,
-        c.x + (next.x > c.x ? boxW / 2 + 4 : next.x < c.x ? -boxW / 2 - 4 : 0),
-        c.y + (next.y > c.y ? boxH / 2 + 4 : 0),
-        next.x + (next.x > c.x ? -boxW / 2 - 4 : next.x < c.x ? boxW / 2 + 4 : 0),
-        next.y + (next.y > c.y ? -boxH / 2 - 4 : 0),
-        c.color,
-        (p - (idx + 0.45) * 0.2) * 3.5
-      );
-    }
-  });
+  // Left: Crisp 2-pill Scientific Rule -> Exam Application (short fixed labels — zero clipped text!)
+  const sciP = Math.max(0, Math.min(1, (p - 0.36) * 2.1));
+  if (sciP <= 0.02) return;
+
+  const lCx = W * 0.23;
+  const drawCleanBox = (y, label, sub, color, active) => {
+    ctx.save();
+    ctx.globalAlpha = sciP;
+    ctx.fillStyle = active ? 'rgba(124, 58, 237, 0.22)' : 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = active ? 3.2 : 2.2;
+    ctx.beginPath();
+    ctx.roundRect(lCx - 108, y - 28, 216, 56, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    drawCallout(ctx, label, lCx, y - 7, '#FFFFFF', sciP, 14.5);
+    drawCallout(ctx, sub, lCx, y + 14, color, sciP, 12);
+  };
+
+  drawCleanBox(118, 'القاعدة والشرط الأساسي', 'استنتج القاعدة من الفهم', '#67E8F9', modeIdx === 1);
+  drawArrow(ctx, lCx, 148, lCx, 178, '#C4B5FD', (sciP - 0.25) * 2.5);
+  drawCleanBox(210, 'مفتاح الحل في الامتحان', 'استبعد البدائل المخالفة للشرط', '#34D399', modeIdx === 2);
 }
 
 function LiveChalkDiagram({
@@ -305,11 +603,34 @@ function LiveChalkDiagram({
   height = 310,
 }) {
   const canvasRef = useRef(null);
-  const propsRef = useRef({ subjectId, lessonTitle, boardPoints, progress, isTalking });
+  const [modeByLesson, setModeByLesson] = useState({});
+  const modeKey = `${subjectId}::${lessonTitle}`;
+  const interactiveIdx = modeByLesson[modeKey] ?? 0;
+  const setInteractiveIdx = (nextIdx) => {
+    setModeByLesson((prev) => ({ ...prev, [modeKey]: nextIdx }));
+  };
+  const kind = pickDiagramKind(subjectId, lessonTitle);
+  const options = getInteractiveOptions(kind);
+
+  const propsRef = useRef({
+    subjectId,
+    lessonTitle,
+    boardPoints,
+    progress,
+    isTalking,
+    interactiveIdx,
+  });
 
   useEffect(() => {
-    propsRef.current = { subjectId, lessonTitle, boardPoints, progress, isTalking };
-  }, [subjectId, lessonTitle, boardPoints, progress, isTalking]);
+    propsRef.current = {
+      subjectId,
+      lessonTitle,
+      boardPoints,
+      progress,
+      isTalking,
+      interactiveIdx,
+    };
+  }, [subjectId, lessonTitle, boardPoints, progress, isTalking, interactiveIdx]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -319,8 +640,8 @@ function LiveChalkDiagram({
     if (!ctx) return undefined;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = 780;
-    const H = 340;
+    const W = 860;
+    const H = 310;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -336,15 +657,15 @@ function LiveChalkDiagram({
       ctx.clearRect(0, 0, W, H);
 
       // Subtle chalkboard grid texture
-      ctx.strokeStyle = 'rgba(196, 181, 253, 0.05)';
+      ctx.strokeStyle = 'rgba(196, 181, 253, 0.045)';
       ctx.lineWidth = 1;
-      for (let x = 36; x < W; x += 36) {
+      for (let x = 38; x < W; x += 38) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, H);
         ctx.stroke();
       }
-      for (let y = 36; y < H; y += 36) {
+      for (let y = 38; y < H; y += 38) {
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(W, y);
@@ -352,15 +673,27 @@ function LiveChalkDiagram({
       }
 
       if (p > 0.01) {
-        const kind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
-        if (kind === 'physics') {
-          drawPhysicsCircuit(ctx, W, H, p, t);
-        } else if (kind === 'biology') {
-          drawBiologyLungs(ctx, W, H, p);
-        } else if (kind === 'chemistry') {
-          drawChemistryEnergy(ctx, W, H, p);
+        // Subtle chalk vertical divider between Real-Life half & Science half
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(W * 0.505, 42);
+        ctx.lineTo(W * 0.505, H - 24);
+        ctx.stroke();
+        ctx.restore();
+
+        const activeKind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
+        if (activeKind === 'math') {
+          drawMathCalculusDual(ctx, W, H, p, cur.interactiveIdx);
+        } else if (activeKind === 'physics') {
+          drawPhysicsDual(ctx, W, H, p, t, cur.interactiveIdx);
+        } else if (activeKind === 'chemistry') {
+          drawChemistryDual(ctx, W, H, p, cur.interactiveIdx);
+        } else if (activeKind === 'biology') {
+          drawBiologyDual(ctx, W, H, p, cur.interactiveIdx);
         } else {
-          drawConceptFlow(ctx, W, H, p, cur.boardPoints);
+          drawConceptDual(ctx, W, H, p, cur.interactiveIdx);
         }
       }
 
@@ -376,13 +709,91 @@ function LiveChalkDiagram({
   if (Platform.OS !== 'web') return null;
 
   return (
-    <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={styles.wrap}>
       <canvas
         ref={canvasRef}
-        style={{ width: '100%', maxWidth: 920, height, display: 'block' }}
+        style={{ width: '100%', maxWidth: 940, height, display: 'block' }}
       />
+
+      {/* 5-Second Hands-On Interactive Chalk Experiment Strip */}
+      {progress > 0.45 && (
+        <View style={styles.experimentRow}>
+          <Text style={styles.experimentLabel}>👆 جرّب بإيدك على السبورة:</Text>
+          <View style={styles.pillsWrap}>
+            {options.map((opt) => {
+              const active = interactiveIdx === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  onPress={() => setInteractiveIdx(opt.id)}
+                  style={[styles.expPill, active && styles.expPillActive]}
+                >
+                  <Text style={[styles.expPillTxt, active && styles.expPillTxtActive]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  experimentRow: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 139, 250, 0.25)',
+  },
+  experimentLabel: {
+    color: '#FDE68A',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  pillsWrap: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 6,
+    justifyContent: 'center',
+  },
+  expPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.28)',
+  },
+  expPillActive: {
+    backgroundColor: 'rgba(124, 58, 237, 0.35)',
+    borderColor: '#C4B5FD',
+  },
+  expPillTxt: {
+    color: '#CBD5E1',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  expPillTxtActive: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+  },
+});
 
 export default React.memo(LiveChalkDiagram);

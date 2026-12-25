@@ -42,6 +42,7 @@ import {
 } from '../data/curriculum';
 import { formatFormulaText } from '../utils/formulaText';
 import { tokenizeGlossaryText, extractGlossaryForSegment } from '../data/glossaryTerms';
+import { buildInstantMasterLesson } from '../data/instantMasterLessons';
 import { styles } from '../styles/tutorModalStyles';
 
 
@@ -79,12 +80,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const voicePersona = 'shakir'; // 'shakir' | 'salma'
   const [speechRate, setSpeechRate] = useState(1);
 
-  const [segments, setSegments] = useState([]);
+  const [canonicalMap, setCanonicalMap] = useState({});
   const [segIdx, setSegIdx] = useState(0);
   const [revealedCount, setRevealedCount] = useState(0);
+  const [segmentCompleted, setSegmentCompleted] = useState(false);
   const [activeTerm, setActiveTerm] = useState(null);
-  const [loadingIntro, setLoadingIntro] = useState(true);
-  const [lessonCanonical, setLessonCanonical] = useState(false);
+  const [loadingIntro] = useState(false);
+  const lessonCanonical = true;
   const [arrowMap, setArrowMap] = useState(null);
 
   const [chatInput, setChatInput] = useState('');
@@ -108,6 +110,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [isLessonPlaying, setIsLessonPlaying] = useState(false);
   const [pausedBeatIdx, setPausedBeatIdx] = useState(0);
   const beatSessionRef = useRef(0);
+  const hasStartedInteractingRef = useRef(false);
 
   useEffect(() => {
     if (!visible) {
@@ -150,18 +153,24 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           .replace(/\s+/g, ' ')
           .trim();
       const targetNorm = norm(targetTitle);
+      if (!targetNorm) {
+        if (alive) setArrowMap(null);
+        return;
+      }
       const targetWords = targetNorm.split(' ').filter((w) => w.length >= 3);
-      let best = listRes.maps[0];
-      let bestScore = -1;
+      let best = null;
+      let bestScore = 0;
       for (const m of listRes.maps) {
         const mNorm = norm(m.lesson_title);
-        if (targetNorm && mNorm && (mNorm.includes(targetNorm) || targetNorm.includes(mNorm))) {
+        if (!mNorm) continue;
+        if (mNorm === targetNorm || mNorm.includes(targetNorm) || targetNorm.includes(mNorm)) {
           best = m;
           bestScore = 999;
           break;
         }
         const hits = targetWords.filter((w) => mNorm.includes(w)).length;
-        if (hits > bestScore) {
+        const minRequired = Math.max(2, Math.ceil(targetWords.length * 0.6));
+        if (hits >= minRequired && hits > bestScore) {
           bestScore = hits;
           best = m;
         }
@@ -169,6 +178,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (best?.lesson_slug) {
         const fullRes = await fetchArrowMapFromSupabase(best.lesson_slug);
         if (alive) setArrowMap(fullRes?.ok && fullRes.map ? fullRes.map : null);
+      } else if (alive) {
+        setArrowMap(null);
       }
     }
 
@@ -193,9 +204,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         if (typeof saved?.segIdx === 'number' && saved.segIdx >= 0) {
           setSegIdx(saved.segIdx);
         }
-        if (typeof saved?.revealedCount === 'number' && saved.revealedCount > 0) {
-          setRevealedCount(saved.revealedCount);
-        }
+        // Keep chalkboard 100% clean on fresh open so replay/start always begins on a clean slate!
+        setRevealedCount(0);
       })
       .catch(() => {});
     return () => {
@@ -302,11 +312,14 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const handleChangeTutorMode = (nextMode) => {
     if (nextMode === tutorMode) return;
     beatSessionRef.current += 1;
+    hasStartedInteractingRef.current = false;
     stopTutorSpeech();
     setIsLessonPlaying(false);
     setIsPreparingVoice(false);
     setMascotState('idle');
-    setLoadingIntro(true);
+    setSegmentCompleted(false);
+    setRevealedCount(0);
+    setPausedBeatIdx(0);
     setCheckpointResults({});
     setStepTab('explain');
     setTutorMode(nextMode);
@@ -329,25 +342,30 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     }, 2600);
   };
 
-  // Fetch lesson intro segments when lesson opens
-  useEffect(() => {
-    if (!visible || !bankReady) return undefined;
-    let active = true;
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const abortTimer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+  // Instant 0ms Story-Driven Master Lesson (Zero loading spinner! Real-life story -> Visual -> Law -> Exam!)
+  const instantMaster = useMemo(
+    () =>
+      buildInstantMasterLesson({
+        subjectId: subjObj.id,
+        subjectName: subjObj.name,
+        lessonTitle,
+        tutorMode,
+        lessonFacts,
+      }),
+    [subjObj.id, subjObj.name, lessonTitle, tutorMode, lessonFacts]
+  );
 
-    const fallbackSegs = [
-      {
-        title: `1. خريطة الدرس: ${lessonTitle}`,
-        blockType: 'hook',
-        difficultyTier: 'basic',
-        boardTitle: lessonTitle,
-        boardPoints: lessonFacts.length
-          ? lessonFacts.slice(0, 3).map((f) => f.hint || f.question)
-          : [`المادة: ${subjObj.name}`, 'افهم الفكرة الأساسية ثم طبّق فورًا في تبويب «حل مع المدرّس».'],
-        speechText: `أهلاً بك يا بطل في درس ${lessonTitle} لمادة ${subjObj.name}. ركّز في النقاط الأساسية على السبورة، وتقدر تسألني أي سؤال أو تبدأ الحل مع المدرّس فورًا.`,
-      },
-    ];
+  const lessonScopeKey = `${gradeObj.id}::${subjObj.id}::${lessonTitle}::${contentMode}::${styleVariant}::${tutorMode}`;
+  const segments = canonicalMap[lessonScopeKey] || instantMaster.segments;
+
+  // Silently check canonical DB row in the background without any blocking loading state or cascading effect setState
+  useEffect(() => {
+    if (!visible) return undefined;
+    let active = true;
+    hasStartedInteractingRef.current = false;
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const abortTimer = controller ? setTimeout(() => controller.abort(), 8000) : null;
 
     fetch(`${PUBLIC_APP_URL}/api/tutor`, {
       method: 'POST',
@@ -369,37 +387,19 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       .then((r) => r.json())
       .then((data) => {
         if (abortTimer) clearTimeout(abortTimer);
-        if (!active) return;
-        const segs = Array.isArray(data?.segments) && data.segments.length ? data.segments : fallbackSegs;
-        setSegments(segs);
-        setLessonCanonical(Boolean(data?.canonical));
-        setSegIdx(0);
-        setRevealedCount(0);
-        setActiveBeatKind('idle');
-        setActiveStepIndex(-1);
-        setPausedBeatIdx(0);
-        setCheckpointResults({});
-        setPracticeIdx(0);
-        setPracticeSelected(null);
-        setChatHistory([
-          {
-            role: 'tutor',
-            text: `أهلاً بك في حصة «${lessonTitle}»! اضغط «ابدأ الشرح الآن» لتشغيل الصوت والسبورة، ولو في أي جزئية مش واضحة اسألني هنا فورًا.`,
-          },
-        ]);
-        setLoadingIntro(false);
+        if (!active || hasStartedInteractingRef.current) return;
+        // Only swap in server segments if they come from a curated/canonical DB cache (never overwrite with weak fallback!)
+        if (
+          data?.canonical &&
+          (data?.cached === 'redis' || data?.cached === 'supabase' || String(data?.engine || '').includes('admin-curated')) &&
+          Array.isArray(data?.segments) &&
+          data.segments.length >= 3
+        ) {
+          setCanonicalMap((prev) => ({ ...prev, [lessonScopeKey]: data.segments }));
+        }
       })
       .catch(() => {
         if (abortTimer) clearTimeout(abortTimer);
-        if (!active) return;
-        setSegments(fallbackSegs);
-        setLessonCanonical(false);
-        setSegIdx(0);
-        setRevealedCount(0);
-        setActiveBeatKind('idle');
-        setActiveStepIndex(-1);
-        setPausedBeatIdx(0);
-        setLoadingIntro(false);
       });
 
     // Also fetch top verified student Q&As for this lesson (for peer learning & zero-cost reuse)
@@ -426,18 +426,22 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       if (controller) controller.abort();
       stopTutorSpeech();
     };
-  }, [visible, bankReady, contentMode, styleVariant, tutorMode, lessonTitle, unitTitle, subjObj.name, gradeObj.name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, contentMode, styleVariant, tutorMode, lessonTitle, unitTitle, subjObj.id, gradeObj.id]);
 
   const currentSegment = segments[segIdx] || null;
 
   // Step reveal is now 100% synchronized with real spoken beats in playBeatAt()
   const handleSelectSegment = (idx) => {
     unlockTutorAudio();
+    hasStartedInteractingRef.current = true;
     stopSyncedLesson();
     setSegIdx(idx);
+    setSegmentCompleted(false);
     setRevealedCount(0);
     setPausedBeatIdx(0);
-    setActiveBeatKind('idle');
+    setBoardQaNote(null);
+    setActiveBeatKind('diagram');
     setActiveStepIndex(-1);
     setActiveTerm(null);
     const seg = segments[idx];
@@ -703,14 +707,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         const chunk = remainingSentences.slice(idx * perStep, (idx + 1) * perStep).join(' ').trim();
         elaboration = chunk || 'ركّز في العلاقة دي كويس لأنها مفتاح أساسي في أسئلة الامتحان.';
       }
-      // Speak the exact board note FIRST (so word 1 spoken = word 1 written on the board!), then elaborate deeply!
-      const avoidDuplicate = elaboration.startsWith(written.slice(0, Math.min(18, written.length)));
+      // Real-Teacher Cadence: Write the concise line quickly in first ~18-22% of the beat and STOP pen while voice explains!
+      const hasRichCustomExpl = Boolean(customExpl[idx] && String(customExpl[idx]).trim().length > 18);
+      const avoidDuplicate = hasRichCustomExpl || elaboration.startsWith(written.slice(0, Math.min(18, written.length)));
       const fullSpoken = avoidDuplicate ? elaboration : `${written}. ${elaboration}`;
-      const spokenWrittenLen = Math.max(8, normalizeArabicMathSpeech(written).length);
-      const spokenTotalLen = Math.max(spokenWrittenLen + 4, normalizeArabicMathSpeech(fullSpoken).length);
-      const writeRatio = avoidDuplicate
-        ? 0.52
-        : Math.max(0.28, Math.min(0.86, spokenWrittenLen / spokenTotalLen));
+      const spokenWrittenLen = Math.max(6, normalizeArabicMathSpeech(written).length);
+      const spokenTotalLen = Math.max(spokenWrittenLen + 20, normalizeArabicMathSpeech(fullSpoken).length);
+      const writeRatio = Math.max(0.15, Math.min(0.22, spokenWrittenLen / spokenTotalLen));
 
       beats.push({
         kind: 'step',
@@ -740,6 +743,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setActiveSpokenText('');
       setBeatProgress(1);
       setPausedBeatIdx(0);
+      setSegmentCompleted(true);
       return;
     }
     const beat = beats[idx];
@@ -822,8 +826,36 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     playBeatAt(beats, resumeIdx, myId);
   };
 
+  // 100% Synchronous Chalkboard Wipe ("بشّورة السبورة") + Restart from Beat 0
+  const handleRestartFromBeginning = () => {
+    unlockTutorAudio();
+    hasStartedInteractingRef.current = true;
+    stopSyncedLesson();
+    if (stepTab !== 'explain') setStepTab('explain');
+    const seg = segments[segIdx] || segments[0];
+    if (!seg) return;
+    const beats = buildSegmentBeats(seg, segIdx === 0);
+    if (beats.length === 0) return;
+
+    // Wipe every single trace of previous chalk lines AT MILLISECOND 0 before TTS audio even loads!
+    setSegmentCompleted(false);
+    setRevealedCount(0);
+    setPausedBeatIdx(0);
+    setBoardQaNote(null);
+    setShowInlineBoardInput(false);
+    setActiveStepIndex(-1);
+    setBeatProgress(0);
+    setActiveBeatKind(beats[0]?.kind || 'welcome');
+
+    beatSessionRef.current += 1;
+    const myId = beatSessionRef.current;
+    setIsLessonPlaying(true);
+    playBeatAt(beats, 0, myId);
+  };
+
   const handleToggleStartPauseLesson = () => {
     unlockTutorAudio();
+    hasStartedInteractingRef.current = true;
     if (isLessonPlaying) {
       stopSyncedLesson();
       return;
@@ -833,12 +865,10 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     if (!seg) return;
     const beats = buildSegmentBeats(seg, segIdx === 0);
     if (beats.length === 0) return;
-    const startIdx = pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
+    const startIdx = !segmentCompleted && pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
     if (startIdx === 0) {
-      setRevealedCount(0);
-      setBoardQaNote(null);
-      setActiveBeatKind('idle');
-      setActiveStepIndex(-1);
+      handleRestartFromBeginning();
+      return;
     }
     setShowInlineBoardInput(false);
     beatSessionRef.current += 1;
@@ -1101,7 +1131,11 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                 style={[styles.speedPill, contentMode === 'review' && { backgroundColor: '#7C3AED', borderColor: '#A78BFA' }]}
                 onPress={() => {
                   stopSyncedLesson();
-                  setLoadingIntro(true);
+                  setSegIdx(0);
+                  setRevealedCount(0);
+                  setSegmentCompleted(false);
+                  setPausedBeatIdx(0);
+                  setBoardQaNote(null);
                   setStepTab('explain');
                   setContentMode((m) => (m === 'lesson' ? 'review' : 'lesson'));
                 }}
@@ -1115,7 +1149,11 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   style={[styles.speedPill, styleVariant === 'simple' && { backgroundColor: '#0891B2', borderColor: '#22D3EE' }]}
                   onPress={() => {
                     stopSyncedLesson();
-                    setLoadingIntro(true);
+                    setSegIdx(0);
+                    setRevealedCount(0);
+                    setSegmentCompleted(false);
+                    setPausedBeatIdx(0);
+                    setBoardQaNote(null);
                     setStepTab('explain');
                     setStyleVariant((v) => (v === 'simple' ? 'standard' : 'simple'));
                   }}
@@ -1158,9 +1196,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                         isCurr && { backgroundColor: 'rgba(124, 58, 237, 0.28)' },
                       ]}
                       onPress={() => {
-                        stopTutorSpeech();
+                        stopSyncedLesson();
                         setMascotState('idle');
-                        setLoadingIntro(true);
+                        setSegIdx(0);
+                        setRevealedCount(0);
+                        setSegmentCompleted(false);
+                        setPausedBeatIdx(0);
+                        setBoardQaNote(null);
                         setPickedLesson(l);
                         setShowLessonPicker(false);
                       }}
@@ -1253,9 +1295,11 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     ? 'جاري تجهيز الصوت...'
                     : isLessonPlaying
                       ? 'إيقاف الشرح'
-                      : pausedBeatIdx > 0
-                        ? 'كمّل الدرس'
-                        : 'ابدأ الدرس'}
+                      : segmentCompleted
+                        ? 'مسح وإعادة الشرح'
+                        : pausedBeatIdx > 0
+                          ? 'كمّل الدرس'
+                          : 'ابدأ الدرس فورًا'}
                 </Text>
               </TouchableOpacity>
 
@@ -1476,6 +1520,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     beatProgress={beatProgress}
                     beatWriteRatio={beatWriteRatio}
                     boardQaNote={boardQaNote}
+                    intuitionQuestion={segIdx <= 1 ? instantMaster?.intuitionQuestion || null : null}
+                    onRestartFromBeginning={handleRestartFromBeginning}
                     onResumeLesson={pausedBeatIdx > 0 ? resumeLessonFromCurrentSpot : null}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
@@ -1918,15 +1964,30 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         beatWriteRatio={beatWriteRatio}
         activeSpokenText={activeSpokenText}
         pausedBeatIdx={pausedBeatIdx}
+        segmentCompleted={segmentCompleted}
+        intuitionQuestion={instantMaster?.intuitionQuestion || null}
         isPlaying={isLessonPlaying}
         isHoldingTalk={isHoldingTalk}
         boardQaNote={boardQaNote}
         mascotState={mascotState}
         arrowMap={arrowMap}
         onTogglePlay={handleToggleStartPauseLesson}
+        onRestartFromBeginning={handleRestartFromBeginning}
+        onExportPdf={() => {
+          const html = buildLessonPdfHtml({
+            gradeName: gradeObj.name,
+            subjectName: subjObj.name,
+            unitTitle,
+            lessonTitle,
+            tutorMode,
+            segments,
+          });
+          exportBrandedPdf({ html, title: lessonTitle });
+        }}
         onRevealAll={() => setRevealedCount((currentSegment?.boardPoints || []).length)}
         onPrevSegment={() => {
           stopSyncedLesson();
+          setSegmentCompleted(false);
           setPausedBeatIdx(0);
           setRevealedCount(0);
           setBoardQaNote(null);
@@ -1934,6 +1995,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         }}
         onNextSegment={() => {
           stopSyncedLesson();
+          setSegmentCompleted(false);
           setPausedBeatIdx(0);
           setRevealedCount(0);
           setBoardQaNote(null);

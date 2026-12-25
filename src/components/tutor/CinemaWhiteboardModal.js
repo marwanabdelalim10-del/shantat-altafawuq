@@ -15,6 +15,7 @@ import TutorMascot3D from '../TutorMascot3D';
 import LiveChalkDiagram from './LiveChalkDiagram';
 import LessonArrowMapCard from './LessonArrowMapCard';
 import { formatFormulaText } from '../../utils/formulaText';
+import { toConciseBoardCue } from '../../data/instantMasterLessons';
 import { TYPE_SCALE } from '../../design/tokens';
 
 function subProgress(p, start, end) {
@@ -23,15 +24,23 @@ function subProgress(p, start, end) {
   return (p - start) / Math.max(0.001, end - start);
 }
 
-function ChalkLineText({ text, active, progress = 1, writeRatio = 0.55, style }) {
-  const full = formatFormulaText(String(text || ''));
-  const writeP = active ? subProgress(progress, 0, writeRatio) : 1;
+/**
+ * Real-Teacher Chalk Writing Cadence:
+ * Writes the concise chalk line quickly in the first ~20% of the spoken beat (writeRatio = 0.20),
+ * then STOPS writing completely while the teacher elaborates freely by voice!
+ */
+function ChalkLineText({ text, active, progress = 1, writeRatio = 0.2, style }) {
+  const concise = toConciseBoardCue(text);
+  const full = formatFormulaText(String(concise || text || ''));
+  const effectiveRatio = Math.min(0.24, Math.max(0.14, Number(writeRatio) || 0.2));
+  const writeP = active ? subProgress(progress, 0, effectiveRatio) : 1;
+
   if (!active || writeP >= 0.98) {
     return <Text style={style}>{full}</Text>;
   }
-  const rawCut = Math.max(2, Math.min(full.length, Math.round(full.length * Math.max(0.04, writeP))));
+  const rawCut = Math.max(2, Math.min(full.length, Math.round(full.length * Math.max(0.08, writeP))));
   const nextSpace = full.indexOf(' ', rawCut);
-  const cut = nextSpace > 0 && nextSpace - rawCut <= 3 ? nextSpace : rawCut;
+  const cut = nextSpace > 0 && nextSpace - rawCut <= 4 ? nextSpace : rawCut;
   return (
     <Text style={style}>
       {full.slice(0, cut)}
@@ -40,14 +49,6 @@ function ChalkLineText({ text, active, progress = 1, writeRatio = 0.55, style })
   );
 }
 
-/**
- * Full-Screen Cinema Chalkboard Modal (100vw x 100vh on Web — Chalkboard dominates ~85% of screen):
- *  - Blank slate before starting AND during the spoken welcome intro (zero writing during intro!)
- *  - Writes Chalk Title first when explanation begins, draws vector chalk diagram stroke-by-stroke,
- *    then writes organized numbered chalk lines cleanly on the board (no boxy card clutter).
- *  - Supports Spacebar Push-to-Talk + inline question input: answers verbally OR writes chalk note
- *    on the board, then automatically resumes from the exact paused beat!
- */
 function CinemaWhiteboardModal({
   visible,
   theme,
@@ -60,15 +61,19 @@ function CinemaWhiteboardModal({
   activeBeatKind = 'idle',
   activeStepIndex = -1,
   beatProgress = 0,
-  beatWriteRatio = 0.55,
+  beatWriteRatio = 0.2,
   activeSpokenText = '',
   pausedBeatIdx = 0,
+  segmentCompleted = false,
+  intuitionQuestion = null,
   isPlaying = false,
   isHoldingTalk = false,
   boardQaNote = null,
   mascotState = 'idle',
   arrowMap = null,
   onTogglePlay,
+  onRestartFromBeginning,
+  onExportPdf,
   onRevealAll,
   onPrevSegment,
   onNextSegment,
@@ -83,14 +88,21 @@ function CinemaWhiteboardModal({
   const isWideBoard = width >= 920;
   const [showQuickInput, setShowQuickInput] = useState(false);
   const [quickQuestion, setQuickQuestion] = useState('');
+  const [pickedByKey, setPickedByKey] = useState({});
+  const intuitionKey = `${lessonTitle}::${segIdx}`;
+  const pickedIntuition = Object.prototype.hasOwnProperty.call(pickedByKey, intuitionKey)
+    ? pickedByKey[intuitionKey]
+    : null;
+  const setPickedIntuition = (val) => {
+    setPickedByKey((prev) => ({ ...prev, [intuitionKey]: val }));
+  };
 
   if (!visible || !segment) return null;
 
   const points = Array.isArray(segment.boardPoints) ? segment.boardPoints : [];
 
-  // Strict Chalkboard Staging Rules:
-  // 1. Before start (idle & revealedCount === 0) AND during Intro (activeBeatKind === 'welcome'):
-  //    NOTHING is written on the chalkboard!
+  // Strict Chalkboard Staging:
+  // 1) Before start AND during Spoken Intro ('welcome'): 100% BLANK chalkboard!
   const isIntroPhase = activeBeatKind === 'welcome';
   const hasStartedWriting =
     !isIntroPhase &&
@@ -101,18 +113,18 @@ function CinemaWhiteboardModal({
 
   const visiblePoints = hasStartedWriting ? points.slice(0, Math.max(0, revealedCount)) : [];
 
-  // Title writes FIRST when explanation begins (0..0.32 of 'diagram' beat), stays full afterwards
+  // Title writes quickly FIRST at start of 'diagram' beat (0..0.24), then stops!
   const titleProgress = !hasStartedWriting
     ? 0
     : activeBeatKind === 'diagram'
-      ? subProgress(beatProgress, 0.0, 0.32)
+      ? subProgress(beatProgress, 0.0, 0.24)
       : 1;
 
-  // Diagram draws stroke-by-stroke AFTER title starts (0.22..1.0 of 'diagram' beat)
+  // Dual Real-Life -> Science Diagram draws progressively (0.18..0.92 of 'diagram' beat)
   const diagramProgress = !hasStartedWriting
     ? 0
     : activeBeatKind === 'diagram'
-      ? subProgress(beatProgress, 0.22, 1.0)
+      ? subProgress(beatProgress, 0.18, 0.92)
       : 1;
 
   const showTrap =
@@ -135,7 +147,7 @@ function CinemaWhiteboardModal({
       ? boardQaNote.answer
       : activeSpokenText ||
         (isIntroPhase
-          ? 'أهلاً بك يا بطل! ركّز معايا، هنبدأ دلوقتي نكتب عنوان الدرس ونشرح فكرة فكرة على السبورة...'
+          ? 'أهلاً بك يا بطل! هنمهّد لفكرة الدرس بمثال من حياتنا، وبعدها نكتب العنوان ونشرح نقطة نقطة على السبورة...'
           : String(segment.speechText || '').split(/[.!؟\n]/).filter(Boolean)[0] || segment.title || '');
 
   const handleQuickSend = () => {
@@ -173,11 +185,22 @@ function CinemaWhiteboardModal({
 
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={styles.topTitle} numberOfLines={1}>
-              {lessonTitle} • فقرة {segIdx + 1} من {totalSegments}
+              {lessonTitle} • المشهد {segIdx + 1} من {totalSegments}
             </Text>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {hasStartedWriting && onRestartFromBeginning ? (
+              <TouchableOpacity
+                onPress={() => {
+                  setPickedIntuition(null);
+                  onRestartFromBeginning();
+                }}
+                style={styles.wipePill}
+              >
+                <Text style={styles.wipePillText}>🔄 مسح وإعادة من الأول</Text>
+              </TouchableOpacity>
+            ) : null}
             {!hasStartedWriting && points.length > 0 && onRevealAll ? (
               <TouchableOpacity onPress={onRevealAll} style={styles.ghostPill}>
                 <Text style={styles.ghostPillText}>عرض السبورة كاملة</Text>
@@ -188,12 +211,14 @@ function CinemaWhiteboardModal({
                 {isHoldingTalk
                   ? '🎙️ بيسمعك...'
                   : isIntroPhase
-                    ? '👋 مقدمة صوتية'
+                    ? '👋 مقدمة بدون كتابة'
                     : isPlaying
                       ? '● شرح حيّ'
-                      : pausedBeatIdx > 0
-                        ? '⏸ متوقف مؤقتًا'
-                        : 'سبورة سَند AI'}
+                      : segmentCompleted
+                        ? '✓ اكتمل المشهد'
+                        : pausedBeatIdx > 0
+                          ? '⏸ متوقف مؤقتًا'
+                          : 'سبورة سَند AI'}
               </Text>
             </View>
           </View>
@@ -214,17 +239,20 @@ function CinemaWhiteboardModal({
               contentContainerStyle={styles.chalkboardContent}
               showsVerticalScrollIndicator={false}
             >
-              {/* STATE 1: BEFORE START — Clean Blank Slate */}
+              {/* STATE 1: BEFORE START — Clean Blank Slate (0ms Ready!) */}
               {!hasStartedWriting && !isIntroPhase && !isPlaying && (
                 <View style={styles.blankCenterWrap}>
+                  <View style={styles.readyInstantBadge}>
+                    <Text style={styles.readyInstantTxt}>⚡ محتوى الدرس جاهز فورًا بدون انتظار</Text>
+                  </View>
                   <TouchableOpacity activeOpacity={0.88} onPress={onTogglePlay} style={styles.bigStartBtn}>
                     <AppIcon name="play" size={22} color="#FFFFFF" />
                     <Text style={styles.bigStartBtnTxt}>
-                      {pausedBeatIdx > 0 ? 'كمّل الشرح من مكان ما وقفت' : 'ابدأ الشرح على السبورة'}
+                      {pausedBeatIdx > 0 ? 'كمّل الشرح من مكان ما وقفت' : 'ابدأ الشرح التفاعلي الآن'}
                     </Text>
                   </TouchableOpacity>
                   <Text style={styles.blankHintTxt}>
-                    سَند هيرحّب بيك الأول، وبعدها يكتب عنوان الدرس ويرسم ويشرح كل نقطة بتنظيم على السبورة
+                    نبدأ بفهم الفكرة بمثال من حياتنا اليومية ورسمه على السبورة، ثم نستنتج القاعدة ونطبّق خطوة بخطوة
                   </Text>
                 </View>
               )}
@@ -234,13 +262,13 @@ function CinemaWhiteboardModal({
                 <View style={styles.blankCenterWrap}>
                   <View style={styles.introVoicePill}>
                     <Text style={styles.introVoiceTxt}>
-                      🎙️ سَند يمهّد للدرس صوتيًا... ستبدأ كتابة العنوان والشرح المنظّم على السبورة حالًا
+                      🎙️ سَند يمهّد لفكرة الدرس بمثال من الواقع... ستبدأ كتابة العنوان والرسم فور انتهاء المقدمة
                     </Text>
                   </View>
                 </View>
               )}
 
-              {/* STATE 3: ORGANIZED CHALKBOARD EXPLANATION (Title first -> Diagram + Organized Chalk Points) */}
+              {/* STATE 3: ORGANIZED CHALKBOARD EXPLANATION */}
               {hasStartedWriting && (
                 <>
                   {/* 1. CHALKBOARD LESSON TITLE AT TOP-CENTER + HAND-DRAWN CHALK UNDERLINE */}
@@ -249,35 +277,72 @@ function CinemaWhiteboardModal({
                       text={segment.boardTitle || segment.title || lessonTitle}
                       active={activeBeatKind === 'diagram' && isPlaying}
                       progress={titleProgress}
-                      writeRatio={1}
+                      writeRatio={0.24}
                       style={styles.chalkTitleText}
                     />
                     <View
                       style={[
                         styles.chalkTitleUnderline,
-                        { width: `${Math.round(Math.max(12, titleProgress * 100))}%` },
+                        { width: `${Math.round(Math.max(14, titleProgress * 100))}%` },
                       ]}
                     />
                   </View>
 
-                  {/* 2. WIDE TWO-ZONE ORGANIZED CHALKBOARD BODY */}
+                  {/* 2. QUICK INTUITION PREDICTION BEFORE FORMULA (Seg 1/2) */}
+                  {segIdx <= 1 && intuitionQuestion && diagramProgress > 0.65 && (
+                    <View style={styles.intuitionBar}>
+                      <Text style={styles.intuitionPrompt}>
+                        💡 توقّع بنفسك قبل القانون: {intuitionQuestion.prompt}
+                      </Text>
+                      <View style={styles.intuitionChoices}>
+                        {(intuitionQuestion.options || []).map((opt, oIdx) => {
+                          const isPicked = pickedIntuition === oIdx;
+                          const isCorrect = oIdx === intuitionQuestion.correctIndex;
+                          return (
+                            <TouchableOpacity
+                              key={oIdx}
+                              onPress={() => setPickedIntuition(oIdx)}
+                              style={[
+                                styles.intuitionBtn,
+                                isPicked &&
+                                  (isCorrect
+                                    ? { borderColor: '#34D399', backgroundColor: 'rgba(16, 185, 129, 0.22)' }
+                                    : { borderColor: '#FB7185', backgroundColor: 'rgba(244, 63, 94, 0.18)' }),
+                              ]}
+                            >
+                              <Text style={styles.intuitionBtnTxt}>{opt}</Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      {pickedIntuition !== null && (
+                        <Text style={styles.intuitionTakeaway}>
+                          ✨ {intuitionQuestion.takeaway}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+
+                  {/* 3. WIDE TWO-ZONE ORGANIZED CHALKBOARD BODY */}
                   <View
                     style={[
                       styles.chalkColumns,
                       { flexDirection: isWideBoard ? 'row-reverse' : 'column' },
                     ]}
                   >
-                    {/* RIGHT ZONE (RTL First): Organized Numbered Chalk Explanation Lines */}
-                    <View style={[styles.chalkNotesCol, isWideBoard && { flex: 1.15 }]}>
+                    {/* RIGHT ZONE (RTL First): Concise Fast-Written Chalk Points (writes in ~2s, stops while voice explains!) */}
+                    <View style={[styles.chalkNotesCol, isWideBoard && { flex: 1.05 }]}>
                       {visiblePoints.length === 0 && activeBeatKind === 'diagram' ? (
                         <View style={styles.drawingStatusNote}>
                           <Text style={styles.drawingStatusTxt}>
-                            ✒️ يرسم التخطيط التوضيحي للدرس الآن ثم يكتب نقاط الشرح بالترتيب...
+                            ✒️ يرسم المثال الحياتي وترجمته العلمية على السبورة، ثم يكتب نقاط الشرح المنظّمة...
                           </Text>
                         </View>
                       ) : (
                         visiblePoints.map((pt, i) => {
                           const isCurrentLine = activeBeatKind === 'step' && i === activeStepIndex;
+                          const finishedWritingThisLine =
+                            !isCurrentLine || !isPlaying || beatProgress >= 0.22;
                           return (
                             <View
                               key={i}
@@ -289,7 +354,7 @@ function CinemaWhiteboardModal({
                               <Text style={[styles.chalkNum, isCurrentLine && { color: '#FDE047' }]}>
                                 {i + 1}.
                               </Text>
-                              <View style={{ flex: 1 }}>
+                              <View style={{ flex: 1, gap: 3 }}>
                                 <ChalkLineText
                                   text={pt}
                                   active={isCurrentLine && isPlaying}
@@ -300,6 +365,11 @@ function CinemaWhiteboardModal({
                                     isCurrentLine && { color: '#FFFFFF' },
                                   ]}
                                 />
+                                {isCurrentLine && isPlaying && finishedWritingThisLine && (
+                                  <Text style={styles.explainingNowTag}>
+                                    🎙️ سَند يشرح الفكرة والمثال صوتيًا الآن...
+                                  </Text>
+                                )}
                               </View>
                             </View>
                           );
@@ -322,30 +392,30 @@ function CinemaWhiteboardModal({
                       {showTrap && (segment.examTrap || (segment.trapWrong && segment.trapRight)) ? (
                         <View style={styles.chalkTrapRow}>
                           <Text style={styles.chalkTrapText}>
-                            ⚠️ خلي بالك في الامتحان:{' '}
+                            ⚠️ فخ الامتحان:{' '}
                             {formatFormulaText(
                               segment.examTrap ||
-                                `لا تخلط بين (${segment.trapWrong}) — والصواب: ${segment.trapRight}`
+                                `احذر (${segment.trapWrong}) — والصواب: ${segment.trapRight}`
                             )}
                           </Text>
                         </View>
                       ) : null}
                     </View>
 
-                    {/* LEFT ZONE: Live Stroke-by-Stroke Chalk Diagram + Key Formula */}
-                    <View style={[styles.chalkVisualCol, isWideBoard && { flex: 0.95 }]}>
+                    {/* LEFT ZONE: Dual Real-Life -> Science Chalk Canvas + Interactive Experiment + Key Formula */}
+                    <View style={[styles.chalkVisualCol, isWideBoard && { flex: 1.05 }]}>
                       <LiveChalkDiagram
                         subjectId={subjectId}
                         lessonTitle={segment.boardTitle || lessonTitle}
                         boardPoints={points}
                         progress={diagramProgress}
                         isTalking={isPlaying}
-                        height={isWideBoard ? 330 : 250}
+                        height={isWideBoard ? 300 : 240}
                       />
 
-                      {extractedFormula && diagramProgress > 0.55 ? (
+                      {extractedFormula && (segIdx >= 2 || revealedCount >= points.length) && diagramProgress > 0.55 ? (
                         <View style={styles.chalkFormulaFrame}>
-                          <Text style={styles.chalkFormulaLabel}>العلاقة / القانون الأساسي</Text>
+                          <Text style={styles.chalkFormulaLabel}>القاعدة / القانون المستنتج من الفهم</Text>
                           <Text style={styles.chalkFormulaValue}>
                             {formatFormulaText(extractedFormula)}
                           </Text>
@@ -354,8 +424,34 @@ function CinemaWhiteboardModal({
                     </View>
                   </View>
 
+                  {/* 4. ONE-GLANCE GOLDEN MEMORY ANCHOR ("لقطة البرشامة النهائية") when segment finishes */}
+                  {(segmentCompleted || (points.length > 0 && revealedCount >= points.length && !isPlaying)) && (
+                    <View style={styles.goldenSummaryCard}>
+                      <View style={{ flex: 1, gap: 3 }}>
+                        <Text style={styles.goldenSummaryTitle}>
+                          ✨ بطاقة خلاصة المشهد ({segIdx + 1}/{totalSegments}) — جاهزة للمراجعة السريعة
+                        </Text>
+                        <Text style={styles.goldenSummarySub}>
+                          فهمنا المثال الحياتي ← ربطناه بالرسم العلمي ← ثبتنا القاعدة بدون حفظ
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        {onExportPdf ? (
+                          <TouchableOpacity onPress={onExportPdf} style={styles.goldenPdfBtn}>
+                            <Text style={styles.goldenPdfTxt}>📥 حفظ ملخص الدرس PDF</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {segIdx + 1 < totalSegments ? (
+                          <TouchableOpacity onPress={onNextSegment} style={styles.goldenNextBtn}>
+                            <Text style={styles.goldenPdfTxt}>المشهد التالي ⏮</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    </View>
+                  )}
+
                   {arrowMap && revealedCount >= points.length ? (
-                    <View style={{ marginTop: 12 }}>
+                    <View style={{ marginTop: 10 }}>
                       <LessonArrowMapCard arrowMap={arrowMap} theme={theme} />
                     </View>
                   ) : null}
@@ -363,7 +459,7 @@ function CinemaWhiteboardModal({
               )}
             </ScrollView>
 
-            {/* Verbal-Only Q&A Toast Overlay (when student asks a quick verbal question) */}
+            {/* Verbal-Only Q&A Toast Overlay */}
             {boardQaNote && (boardQaNote.status === 'thinking' || (!boardQaNote.writeOnBoard && boardQaNote.answer)) ? (
               <View style={styles.verbalQaBanner}>
                 <Text style={styles.verbalQaText}>
@@ -402,7 +498,7 @@ function CinemaWhiteboardModal({
 
             {/* Compact Corner Reactive Mascot */}
             <View style={styles.cornerMascot} pointerEvents="none">
-              <TutorMascot3D state={isPlaying ? 'talking' : mascotState} size={82} />
+              <TutorMascot3D state={isPlaying ? 'talking' : mascotState} size={80} />
             </View>
           </View>
         </View>
@@ -418,17 +514,38 @@ function CinemaWhiteboardModal({
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={onTogglePlay}
+            onPress={
+              segmentCompleted && onRestartFromBeginning
+                ? () => {
+                    setPickedIntuition(null);
+                    onRestartFromBeginning();
+                  }
+                : onTogglePlay
+            }
             style={[styles.playBtn, { backgroundColor: isPlaying ? '#BE123C' : '#7C3AED' }]}
           >
             <Text style={styles.playBtnText}>
               {isPlaying
                 ? '⏸ إيقاف مؤقت'
-                : pausedBeatIdx > 0
-                  ? '▶ كمّل من مكان ما وقفت'
-                  : '▶ ابدأ الشرح الحيّ'}
+                : segmentCompleted
+                  ? '🔄 مسح السبورة وإعادة الشرح'
+                  : pausedBeatIdx > 0
+                    ? '▶ كمّل من مكان ما وقفت'
+                    : '▶ ابدأ الشرح الحيّ'}
             </Text>
           </TouchableOpacity>
+
+          {pausedBeatIdx > 0 && !isPlaying && onRestartFromBeginning ? (
+            <TouchableOpacity
+              onPress={() => {
+                setPickedIntuition(null);
+                onRestartFromBeginning();
+              }}
+              style={styles.navBtn}
+            >
+              <Text style={styles.navBtnText}>🔄 إعادة من الأول</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             onPress={onNextSegment}
@@ -492,6 +609,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   topTitle: { color: '#F5F3FF', fontSize: TYPE_SCALE.bodySm, fontWeight: '900', textAlign: 'center' },
+  wipePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#38BDF8',
+    backgroundColor: 'rgba(8, 145, 178, 0.22)',
+  },
+  wipePillText: { color: '#E0F2FE', fontSize: 12, fontWeight: '800' },
   ghostPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -555,9 +681,9 @@ const styles = StyleSheet.create({
   chalkboardContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 20,
+    paddingTop: 18,
     paddingBottom: 92,
-    gap: 18,
+    gap: 16,
   },
   blankCenterWrap: {
     flex: 1,
@@ -567,6 +693,15 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingHorizontal: 20,
   },
+  readyInstantBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.45)',
+  },
+  readyInstantTxt: { color: '#6EE7B7', fontSize: 12.5, fontWeight: '800' },
   bigStartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -584,7 +719,7 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
     textAlign: 'center',
-    maxWidth: 540,
+    maxWidth: 560,
     lineHeight: 22,
   },
   introVoicePill: {
@@ -600,7 +735,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
+    marginBottom: 2,
     maxWidth: '92%',
   },
   chalkTitleText: {
@@ -616,38 +751,76 @@ const styles = StyleSheet.create({
     backgroundColor: '#38BDF8',
     alignSelf: 'center',
   },
+  intuitionBar: {
+    width: '100%',
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(250, 204, 21, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.35)',
+    gap: 8,
+    alignItems: 'flex-end',
+  },
+  intuitionPrompt: {
+    color: '#FEF08A',
+    fontSize: 13.5,
+    fontWeight: '800',
+    textAlign: 'right',
+    width: '100%',
+  },
+  intuitionChoices: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  intuitionBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(196, 181, 253, 0.35)',
+  },
+  intuitionBtnTxt: { color: '#F8FAFC', fontSize: 12.5, fontWeight: '800' },
+  intuitionTakeaway: {
+    color: '#6EE7B7',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'right',
+    width: '100%',
+  },
   chalkColumns: {
     width: '100%',
-    gap: 24,
+    gap: 20,
     alignItems: 'flex-start',
   },
   chalkNotesCol: {
     width: '100%',
-    gap: 12,
+    gap: 10,
     paddingTop: 4,
   },
   chalkVisualCol: {
     width: '100%',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   drawingStatusNote: {
-    paddingVertical: 18,
+    paddingVertical: 16,
     paddingHorizontal: 14,
   },
   drawingStatusTxt: {
     color: '#BAE6FD',
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '800',
     textAlign: 'right',
-    lineHeight: 25,
+    lineHeight: 24,
   },
   chalkLineRow: {
     flexDirection: 'row-reverse',
     alignItems: 'flex-start',
     gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(226, 232, 240, 0.10)',
     borderRadius: 10,
@@ -658,21 +831,27 @@ const styles = StyleSheet.create({
   },
   chalkNum: {
     color: '#67E8F9',
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '900',
     minWidth: 24,
     textAlign: 'right',
-    lineHeight: 28,
+    lineHeight: 27,
   },
   chalkLineText: {
     color: '#F1F5F9',
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: '700',
     textAlign: 'right',
-    lineHeight: 28,
+    lineHeight: 27,
+  },
+  explainingNowTag: {
+    color: '#A78BFA',
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'right',
   },
   chalkFormulaFrame: {
-    width: '92%',
+    width: '94%',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 14,
@@ -684,7 +863,40 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   chalkFormulaLabel: { color: '#FDE68A', fontSize: 12, fontWeight: '800' },
-  chalkFormulaValue: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', textAlign: 'center' },
+  chalkFormulaValue: { color: '#FFFFFF', fontSize: 19, fontWeight: '900', textAlign: 'center' },
+  goldenSummaryCard: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: 'rgba(124, 58, 237, 0.16)',
+    borderWidth: 1.5,
+    borderColor: '#A78BFA',
+    marginTop: 6,
+  },
+  goldenSummaryTitle: { color: '#FEF08A', fontSize: 14, fontWeight: '900', textAlign: 'right' },
+  goldenSummarySub: { color: '#DDD6FE', fontSize: 12.5, fontWeight: '700', textAlign: 'right' },
+  goldenPdfBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#7C3AED',
+    borderWidth: 1,
+    borderColor: '#C4B5FD',
+  },
+  goldenNextBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#059669',
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+  },
+  goldenPdfTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   qaChalkNoteBox: {
     marginTop: 6,
     padding: 12,

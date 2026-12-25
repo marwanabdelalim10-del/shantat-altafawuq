@@ -1,57 +1,15 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
+import LiveChalkDiagram from './tutor/LiveChalkDiagram';
 import { formatFormulaText } from '../utils/formulaText';
-
-function clamp01(v) {
-  return Math.max(0, Math.min(1, Number(v) || 0));
-}
+import { toConciseBoardCue } from '../data/instantMasterLessons';
 
 // Segment a master 0..1 progress into a sub-window [start..end] -> 0..1
 function subProgress(p, start, end) {
   if (p <= start) return 0;
   if (p >= end) return 1;
   return (p - start) / Math.max(0.001, end - start);
-}
-
-function detectDiagramKind(subjectId = '', title = '', formula = '') {
-  const hay = `${subjectId} ${title} ${formula}`.toLowerCase();
-  if (/مقاومة|سلك|نوعية|ρ|pe/.test(hay) && (subjectId === 'physics' || /مقاومة/.test(hay))) {
-    return 'wire_cylinder';
-  }
-  if (/أوم|كيرشوف|دائرة|تيار|جهد|مكثف|ملف/.test(hay) || subjectId === 'physics') {
-    return 'ohm_circuit';
-  }
-  if (subjectId === 'chemistry' || /تفاعل|أكسدة|حديد|حمض|ذرة|عنصر/.test(hay)) {
-    return 'chem_reaction';
-  }
-  if (subjectId === 'math' || /تفاضل|تكامل|مماس|منحنى|دالة|معادلة/.test(hay)) {
-    return 'math_axes';
-  }
-  return 'mind_map';
-}
-
-// Animated Glowing Stylus / Apple-Pencil Tip inside SVG
-function renderSvgStylus(x, y, visible) {
-  if (!visible) return null;
-  return React.createElement(
-    'g',
-    { transform: `translate(${Math.round(x)}, ${Math.round(y)})` },
-    // Glowing nib halo
-    React.createElement('circle', { cx: 0, cy: 0, r: 10, fill: 'rgba(253, 230, 138, 0.28)' }),
-    React.createElement('circle', { cx: 0, cy: 0, r: 4.2, fill: '#FDE68A' }),
-    // Angled stylus body
-    React.createElement('polygon', {
-      points: '2,-2 11,-17 18,-11 6,2',
-      fill: '#F8FAFC',
-      stroke: '#A78BFA',
-      strokeWidth: 1.4,
-    }),
-    React.createElement('polygon', {
-      points: '0,0 2,-2 6,2',
-      fill: '#F59E0B',
-    })
-  );
 }
 
 // Hand-drawn curved dashed SVG connector between Knowunity sketch nodes
@@ -85,281 +43,6 @@ function WebCurvedConnector({ index = 0, active = false }) {
       points: '55,25 60,32 65,25',
       fill: stroke,
     })
-  );
-}
-
-// Knowunity-Style Real-Time Progressive Vector Illustration (Strokes & Stylus locked 1:1 to audio progress!)
-function WebSvgDiagram({ kind, drawProgress = 1, isDrawingLive = false, formulaText = '', titleText = '' }) {
-  if (Platform.OS !== 'web') return null;
-
-  const p = clamp01(drawProgress);
-  const dash = (len, start, end) => ({
-    strokeDasharray: len,
-    strokeDashoffset: Math.round(len * (1 - subProgress(p, start, end))),
-  });
-
-  if (kind === 'wire_cylinder') {
-    const pBody = subProgress(p, 0.0, 0.42);
-    const pDim = subProgress(p, 0.35, 0.72);
-    const pRel = subProgress(p, 0.65, 1.0);
-    const penX = p < 0.42 ? 120 + pBody * 265 : p < 0.72 ? 130 + pDim * 250 : 395;
-    const penY = p < 0.42 ? 48 : p < 0.72 ? 24 : 78;
-
-    return React.createElement(
-      'svg',
-      {
-        viewBox: '0 0 540 162',
-        style: { width: '100%', maxWidth: 490, height: 'auto', display: 'block', margin: '0 auto' },
-        role: 'img',
-        'aria-label': 'تخطيط تفاعلي لموصل أسطواني وعوامل المقاومة',
-      },
-      // Center axis
-      React.createElement('line', {
-        x1: 54, y1: 84, x2: 420, y2: 84,
-        stroke: 'rgba(167,139,250,0.28)', strokeWidth: 1.8, strokeDasharray: '6 5',
-      }),
-      // Cylinder fill fades in as body draws
-      React.createElement('rect', {
-        x: 112, y: 50, width: Math.round(264 * pBody), height: 68,
-        fill: 'rgba(56, 189, 248, 0.10)',
-      }),
-      // Top & bottom cylinder strokes
-      React.createElement('line', {
-        x1: 112, y1: 50, x2: 376, y2: 50,
-        stroke: '#38BDF8', strokeWidth: 2.8, strokeLinecap: 'round',
-        ...dash(270, 0.02, 0.36),
-      }),
-      React.createElement('line', {
-        x1: 112, y1: 118, x2: 376, y2: 118,
-        stroke: '#38BDF8', strokeWidth: 2.8, strokeLinecap: 'round',
-        ...dash(270, 0.08, 0.42),
-      }),
-      // Cross-section ellipse A
-      React.createElement('ellipse', {
-        cx: 112, cy: 84, rx: 16, ry: 34,
-        fill: `rgba(139,92,246,${(0.24 * pBody).toFixed(2)})`,
-        stroke: '#FDE68A', strokeWidth: 2.6,
-        ...dash(170, 0.14, 0.45),
-      }),
-      React.createElement('ellipse', {
-        cx: 376, cy: 84, rx: 16, ry: 34,
-        fill: 'rgba(56,189,248,0.12)',
-        stroke: '#38BDF8', strokeWidth: 2.2,
-        ...dash(170, 0.25, 0.52),
-      }),
-      // Length dimension arrow L
-      React.createElement('line', {
-        x1: 118, y1: 26, x2: 370, y2: 26,
-        stroke: '#FDE68A', strokeWidth: 2.2,
-        ...dash(260, 0.36, 0.68),
-      }),
-      pDim > 0.25 &&
-        React.createElement(
-          'text',
-          { x: 244, y: 18, fill: '#FDE68A', fontSize: 14, fontWeight: 800, textAnchor: 'middle' },
-          'طول الموصل (L) ← طردي ↑'
-        ),
-      // Area callout A
-      pDim > 0.4 &&
-        React.createElement(
-          'text',
-          { x: 86, y: 88, fill: '#67E8F9', fontSize: 13.5, fontWeight: 800, textAnchor: 'end' },
-          'A (عكسي ↓)'
-        ),
-      // Current flow arrow inside wire
-      pDim > 0.55 &&
-        React.createElement('line', {
-          x1: 180, y1: 84, x2: 302, y2: 84,
-          stroke: '#34D399', strokeWidth: 2.6,
-          ...dash(130, 0.52, 0.82),
-        }),
-      pDim > 0.78 &&
-        React.createElement('polygon', { points: '302,78 316,84 302,90', fill: '#34D399' }),
-      // Knowunity Sticky Note Badge on right: ρe ثابت لنوع المادة والحرارة
-      pRel > 0.15 &&
-        React.createElement(
-          'g',
-          { opacity: pRel },
-          React.createElement('rect', {
-            x: 404, y: 48, width: 126, height: 68, rx: 12,
-            fill: 'rgba(250, 204, 21, 0.13)', stroke: '#FACC15', strokeWidth: 1.6,
-          }),
-          React.createElement(
-            'text',
-            { x: 467, y: 74, fill: '#FEF08A', fontSize: 13, fontWeight: 800, textAnchor: 'middle' },
-            'ρe نوع المادة'
-          ),
-          React.createElement(
-            'text',
-            { x: 467, y: 98, fill: '#E2E8F0', fontSize: 12, fontWeight: 700, textAnchor: 'middle' },
-            'ودرجة الحرارة فقط'
-          )
-        ),
-      // Bottom caption with relatable visual analogy cue
-      pRel > 0.4 &&
-        React.createElement(
-          'text',
-          { x: 244, y: 148, fill: '#C4B5FD', fontSize: 12.5, fontWeight: 700, textAnchor: 'middle', opacity: pRel },
-          `${formulaText || 'R = ρe × (L / A)'}  •  سلك أطول = زحمة أكتر`
-        ),
-      renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
-    );
-  }
-
-  if (kind === 'ohm_circuit') {
-    const pLoop = subProgress(p, 0.0, 0.5);
-    const pRes = subProgress(p, 0.35, 0.78);
-    const pBat = subProgress(p, 0.65, 1.0);
-    const penX = p < 0.5 ? 95 + pLoop * 320 : p < 0.78 ? 205 + pRes * 110 : 260;
-    const penY = p < 0.5 ? 28 : p < 0.78 ? 24 : 115;
-
-    return React.createElement(
-      'svg',
-      {
-        viewBox: '0 0 540 154',
-        style: { width: '100%', maxWidth: 490, height: 'auto', display: 'block', margin: '0 auto' },
-      },
-      React.createElement('rect', {
-        x: 95, y: 28, width: 330, height: 96, rx: 14,
-        fill: 'none', stroke: '#38BDF8', strokeWidth: 2.5,
-        ...dash(860, 0.0, 0.52),
-      }),
-      React.createElement('polyline', {
-        points: '205,28 218,14 232,40 246,14 260,40 274,14 288,40 302,14 315,28',
-        fill: 'none', stroke: '#FDE68A', strokeWidth: 3,
-        ...dash(220, 0.36, 0.76),
-      }),
-      pRes > 0.35 &&
-        React.createElement('text', { x: 260, y: 60, fill: '#FDE68A', fontSize: 14, fontWeight: 800, textAnchor: 'middle' }, 'R (المقاومة • Ω)'),
-      pBat > 0.1 &&
-        React.createElement(
-          'g',
-          { opacity: pBat },
-          React.createElement('rect', { x: 205, y: 110, width: 110, height: 28, rx: 9, fill: '#1E1B4B', stroke: '#34D399', strokeWidth: 2 }),
-          React.createElement('text', { x: 260, y: 129, fill: '#6EE7B7', fontSize: 13, fontWeight: 800, textAnchor: 'middle' }, 'V = I × R'),
-          React.createElement('text', { x: 448, y: 80, fill: '#67E8F9', fontSize: 14, fontWeight: 800, textAnchor: 'start' }, 'I (التيار) ↓')
-        ),
-      renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
-    );
-  }
-
-  if (kind === 'chem_reaction') {
-    const p1 = subProgress(p, 0.0, 0.38);
-    const p2 = subProgress(p, 0.32, 0.72);
-    const p3 = subProgress(p, 0.65, 1.0);
-    const penX = p < 0.38 ? 120 : p < 0.72 ? 174 + p2 * 160 : 400;
-    const penY = 72;
-
-    return React.createElement(
-      'svg',
-      {
-        viewBox: '0 0 540 146',
-        style: { width: '100%', maxWidth: 490, height: 'auto', display: 'block', margin: '0 auto' },
-      },
-      React.createElement('circle', {
-        cx: 120, cy: 74, r: 36,
-        fill: `rgba(139,92,246,${(0.2 * p1).toFixed(2)})`, stroke: '#A78BFA', strokeWidth: 2.5,
-        ...dash(230, 0.0, 0.36),
-      }),
-      p1 > 0.3 &&
-        React.createElement('text', { x: 120, y: 79, fill: '#F5F3FF', fontSize: 14, fontWeight: 800, textAnchor: 'middle' }, 'المتفاعلات'),
-      React.createElement('line', {
-        x1: 172, y1: 74, x2: 336, y2: 74,
-        stroke: '#FDE68A', strokeWidth: 2.8,
-        ...dash(170, 0.32, 0.68),
-      }),
-      p2 > 0.7 && React.createElement('polygon', { points: '336,67 350,74 336,81', fill: '#FDE68A' }),
-      p2 > 0.35 &&
-        React.createElement('text', { x: 260, y: 58, fill: '#FDE68A', fontSize: 13, fontWeight: 800, textAnchor: 'middle' }, 'شروط التفاعل / Δ'),
-      React.createElement('circle', {
-        cx: 406, cy: 74, r: 36,
-        fill: `rgba(16,185,129,${(0.18 * p3).toFixed(2)})`, stroke: '#34D399', strokeWidth: 2.5,
-        ...dash(230, 0.64, 0.98),
-      }),
-      p3 > 0.3 &&
-        React.createElement('text', { x: 406, y: 79, fill: '#ECFDF5', fontSize: 14, fontWeight: 800, textAnchor: 'middle' }, 'النواتج'),
-      renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
-    );
-  }
-
-  if (kind === 'math_axes') {
-    const pCurve = subProgress(p, 0.15, 0.72);
-    const pTan = subProgress(p, 0.65, 1.0);
-    const penX = 110 + pCurve * 310;
-    const penY = 118 - pCurve * 88;
-
-    return React.createElement(
-      'svg',
-      {
-        viewBox: '0 0 540 150',
-        style: { width: '100%', maxWidth: 490, height: 'auto', display: 'block', margin: '0 auto' },
-      },
-      React.createElement('line', { x1: 70, y1: 122, x2: 460, y2: 122, stroke: 'rgba(203,213,225,0.45)', strokeWidth: 2, ...dash(400, 0, 0.25) }),
-      React.createElement('line', { x1: 110, y1: 18, x2: 110, y2: 134, stroke: 'rgba(203,213,225,0.45)', strokeWidth: 2, ...dash(130, 0, 0.25) }),
-      React.createElement('path', {
-        d: 'M 110 122 Q 220 114 292 68 T 432 26',
-        fill: 'none', stroke: '#38BDF8', strokeWidth: 3.2,
-        ...dash(420, 0.18, 0.72),
-      }),
-      React.createElement('line', {
-        x1: 215, y1: 98, x2: 368, y2: 36,
-        stroke: '#FDE68A', strokeWidth: 2.2, strokeDasharray: '6 4',
-        opacity: pTan,
-      }),
-      pTan > 0.25 && React.createElement('circle', { cx: 292, cy: 68, r: 6, fill: '#FDE68A' }),
-      React.createElement('text', { x: 468, y: 126, fill: '#CBD5E1', fontSize: 13, fontWeight: 800 }, 'X'),
-      React.createElement('text', { x: 104, y: 15, fill: '#CBD5E1', fontSize: 13, fontWeight: 800 }, 'Y'),
-      renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
-    );
-  }
-
-  // Default: Knowunity 3-Branch Illustrated Concept Mind-Map
-  const pCenter = subProgress(p, 0.0, 0.34);
-  const pBranches = subProgress(p, 0.28, 0.72);
-  const pNodes = subProgress(p, 0.62, 1.0);
-  const penX = p < 0.34 ? 270 : p < 0.72 ? 120 + pBranches * 300 : 415;
-  const penY = p < 0.34 ? 30 : 98;
-  const shortCenter = String(titleText || 'خريطة الفكرة الأساسية').slice(0, 26);
-
-  return React.createElement(
-    'svg',
-    {
-      viewBox: '0 0 540 144',
-      style: { width: '100%', maxWidth: 490, height: 'auto', display: 'block', margin: '0 auto' },
-    },
-    React.createElement('path', {
-      d: 'M 270 46 Q 170 66 115 96',
-      fill: 'none', stroke: '#38BDF8', strokeWidth: 2.3,
-      ...dash(190, 0.28, 0.64),
-    }),
-    React.createElement('line', {
-      x1: 270, y1: 46, x2: 270, y2: 96,
-      stroke: '#FDE68A', strokeWidth: 2.3,
-      ...dash(70, 0.34, 0.68),
-    }),
-    React.createElement('path', {
-      d: 'M 270 46 Q 370 66 425 96',
-      fill: 'none', stroke: '#34D399', strokeWidth: 2.3,
-      ...dash(190, 0.4, 0.74),
-    }),
-    React.createElement(
-      'g',
-      { opacity: Math.max(0.25, pCenter) },
-      React.createElement('rect', { x: 162, y: 10, width: 216, height: 36, rx: 18, fill: 'rgba(124,58,237,0.34)', stroke: '#C4B5FD', strokeWidth: 2 }),
-      React.createElement('text', { x: 270, y: 33, fill: '#FFFFFF', fontSize: 13.5, fontWeight: 800, textAnchor: 'middle' }, shortCenter)
-    ),
-    pNodes > 0.05 &&
-      React.createElement(
-        'g',
-        { opacity: pNodes },
-        React.createElement('rect', { x: 50, y: 96, width: 130, height: 34, rx: 12, fill: 'rgba(56,189,248,0.16)', stroke: '#38BDF8', strokeWidth: 1.8 }),
-        React.createElement('text', { x: 115, y: 118, fill: '#E0F2FE', fontSize: 12.5, fontWeight: 800, textAnchor: 'middle' }, '1. المفهوم والقاعدة'),
-        React.createElement('rect', { x: 205, y: 96, width: 130, height: 34, rx: 12, fill: 'rgba(250,204,21,0.15)', stroke: '#FACC15', strokeWidth: 1.8 }),
-        React.createElement('text', { x: 270, y: 118, fill: '#FEF9C3', fontSize: 12.5, fontWeight: 800, textAnchor: 'middle' }, '2. العلاقات والقانون'),
-        React.createElement('rect', { x: 360, y: 96, width: 130, height: 34, rx: 12, fill: 'rgba(52,211,153,0.16)', stroke: '#34D399', strokeWidth: 1.8 }),
-        React.createElement('text', { x: 425, y: 118, fill: '#D1FAE5', fontSize: 12.5, fontWeight: 800, textAnchor: 'middle' }, '3. تطبيق الامتحان')
-      ),
-    renderSvgStylus(penX, penY, isDrawingLive && p < 0.99)
   );
 }
 
@@ -470,15 +153,16 @@ function extractPointCallout(pt = '') {
   return null;
 }
 
-// Two-Phase Audio-Locked Handwriting:
-// Phase 1 (0 -> writeRatio): Writes the board note smoothly in exact sync with teacher's dictation!
-// Phase 2 (writeRatio -> 1): Full interactive text with sweeping neon marker highlight while teacher elaborates!
-function LiveWritingText({ text, active, progress = 1, writeRatio = 0.5, baseStyle, renderFull }) {
-  const full = formatFormulaText(String(text || ''));
-  const writeP = active ? subProgress(progress, 0, writeRatio) : 1;
+// Fast-Write-Then-Explain Chalk Text:
+// Writes the concise board cue swiftly in the first ~20% of the beat, then STOPS writing while the teacher explains by voice!
+function LiveWritingText({ text, active, progress = 1, writeRatio = 0.2, baseStyle, renderFull }) {
+  const concise = toConciseBoardCue(String(text || ''));
+  const full = formatFormulaText(concise || String(text || ''));
+  const fastRatio = Math.min(0.24, Math.max(0.14, Number(writeRatio) || 0.2));
+  const writeP = active ? subProgress(progress, 0, fastRatio) : 1;
 
   if (!active || writeP >= 0.98) {
-    return renderFull ? renderFull(text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
+    return renderFull ? renderFull(concise || text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
   }
 
   // Snap to whole words where possible so Arabic ligatures never flicker mid-character!
@@ -521,6 +205,8 @@ function SmartWhiteboard({
   beatProgress = 1,
   beatWriteRatio = 0.5,
   boardQaNote = null,
+  intuitionQuestion = null,
+  onRestartFromBeginning,
   onResumeLesson,
   glossary = [],
   activeTerm = null,
@@ -533,10 +219,17 @@ function SmartWhiteboard({
   const [penMode, setPenMode] = useState(false);
   const [penColor, setPenColor] = useState('#FDE68A');
   const [strokesBySeg, setStrokesBySeg] = useState({});
+  const [pickedBySeg, setPickedBySeg] = useState({});
 
   if (!segment) return null;
 
   const segKey = segment.title || 'default';
+  const pickedIntuition = Object.prototype.hasOwnProperty.call(pickedBySeg, segKey)
+    ? pickedBySeg[segKey]
+    : null;
+  const setPickedIntuition = (val) => {
+    setPickedBySeg((prev) => ({ ...prev, [segKey]: val }));
+  };
   const strokes = strokesBySeg[segKey] || [];
   const setStrokes = (updater) => {
     setStrokesBySeg((prev) => {
@@ -558,8 +251,6 @@ function SmartWhiteboard({
       break;
     }
   }
-
-  const diagramKind = detectDiagramKind(subjectId, segment.boardTitle || segment.title, formulaDisplay || '');
 
   // Strict Chalkboard Staging:
   // 1) Before Start AND during Spoken Intro ('welcome'): NOTHING is written on the chalkboard!
@@ -607,6 +298,19 @@ function SmartWhiteboard({
               >
                 <Text style={{ fontSize: 12, fontWeight: '800', color: penMode ? '#1E1B4B' : '#E2E8F0' }}>
                   {penMode ? '✓ إنهاء الرسم' : '✒️ قلم الطالب'}
+                </Text>
+              </TouchableOpacity>
+            )}
+            {hasStartedBoardWriting && onRestartFromBeginning && (
+              <TouchableOpacity
+                style={styles.penBtn}
+                onPress={() => {
+                  setPickedIntuition(null);
+                  onRestartFromBeginning();
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#67E8F9' }}>
+                  🔄 مسح وإعادة من الأول
                 </Text>
               </TouchableOpacity>
             )}
@@ -727,14 +431,49 @@ function SmartWhiteboard({
               )}
             </View>
 
-            <WebSvgDiagram
-              key={`${segment.title}_${diagramKind}`}
-              kind={diagramKind}
-              drawProgress={diagramProgress}
-              isDrawingLive={activeBeatKind === 'diagram' && isTalking}
-              formulaText={formulaDisplay || ''}
-              titleText={segment.boardTitle || segment.title}
+            <LiveChalkDiagram
+              subjectId={subjectId}
+              lessonTitle={segment.boardTitle || segment.title}
+              boardPoints={pts}
+              progress={diagramProgress}
+              isTalking={activeBeatKind === 'diagram' && isTalking}
+              height={275}
             />
+
+            {/* Quick Intuition Prediction before Law! */}
+            {intuitionQuestion && diagramProgress > 0.65 && (
+              <View style={styles.intuitionInlineCard}>
+                <Text style={styles.intuitionInlineTitle}>
+                  💡 توقّع بنفسك قبل القانون: {intuitionQuestion.prompt}
+                </Text>
+                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+                  {(intuitionQuestion.options || []).map((opt, oIdx) => {
+                    const isPicked = pickedIntuition === oIdx;
+                    const isOk = oIdx === intuitionQuestion.correctIndex;
+                    return (
+                      <TouchableOpacity
+                        key={oIdx}
+                        onPress={() => setPickedIntuition(oIdx)}
+                        style={[
+                          styles.penBtn,
+                          isPicked && {
+                            borderColor: isOk ? '#34D399' : '#FB7185',
+                            backgroundColor: isOk ? 'rgba(16, 185, 129, 0.22)' : 'rgba(244, 63, 94, 0.18)',
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>{opt}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {pickedIntuition !== null && (
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#6EE7B7', textAlign: 'right' }}>
+                    ✨ {intuitionQuestion.takeaway}
+                  </Text>
+                )}
+              </View>
+            )}
 
             {/* Centerpiece Neon Formula with Sweeping Golden Marker Highlight */}
             {formulaDisplay && diagramProgress > 0.55 ? (
@@ -1017,6 +756,24 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   boardQaResumeTxt: { fontSize: 12, fontWeight: '900', color: '#FFFFFF' },
+  intuitionInlineCard: {
+    width: '100%',
+    padding: 11,
+    borderRadius: 14,
+    backgroundColor: 'rgba(250, 204, 21, 0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.35)',
+    gap: 7,
+    alignItems: 'flex-end',
+    marginTop: 6,
+  },
+  intuitionInlineTitle: {
+    width: '100%',
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FEF08A',
+    textAlign: 'right',
+  },
   boardTopBar: {
     width: '100%',
     flexDirection: 'row',
