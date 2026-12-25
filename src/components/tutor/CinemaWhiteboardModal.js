@@ -14,6 +14,7 @@ import AppIcon from '../AppIcon';
 import TutorMascot3D from '../TutorMascot3D';
 import LiveChalkDiagram from './LiveChalkDiagram';
 import LessonArrowMapCard from './LessonArrowMapCard';
+import { BoardLiveCheckCard, BoardSmartInsightCard } from './BoardLiveCheckCard';
 import { formatFormulaText } from '../../utils/formulaText';
 import { toConciseBoardCue } from '../../data/instantMasterLessons';
 import { TYPE_SCALE } from '../../design/tokens';
@@ -53,6 +54,7 @@ function CinemaWhiteboardModal({
   visible,
   theme,
   subjectId = 'physics',
+  tutorMode = 'calm',
   lessonTitle = '',
   segment = null,
   segIdx = 0,
@@ -66,6 +68,9 @@ function CinemaWhiteboardModal({
   pausedBeatIdx = 0,
   segmentCompleted = false,
   intuitionQuestion = null,
+  liveInteraction = null,
+  onSelectInteractionOption,
+  onConfirmFocused,
   isPlaying = false,
   isHoldingTalk = false,
   boardQaNote = null,
@@ -108,6 +113,7 @@ function CinemaWhiteboardModal({
     !isIntroPhase &&
     (activeBeatKind === 'diagram' ||
       activeBeatKind === 'step' ||
+      activeBeatKind === 'interactive_check' ||
       activeBeatKind === 'trap' ||
       revealedCount > 0);
 
@@ -376,6 +382,16 @@ function CinemaWhiteboardModal({
                         })
                       )}
 
+                      {/* Live Mid-Explanation Student Check-In ("كمّل الكلمة معايا على السبورة!") */}
+                      {liveInteraction ? (
+                        <BoardLiveCheckCard
+                          liveInteraction={liveInteraction}
+                          tutorMode={tutorMode}
+                          onSelectOption={onSelectInteractionOption}
+                          onConfirmFocused={onConfirmFocused}
+                        />
+                      ) : null}
+
                       {/* Teacher Chalk Clarification Note when Student Asks a Question that needs Board Writing */}
                       {boardQaNote && boardQaNote.answer && boardQaNote.writeOnBoard ? (
                         <View style={styles.qaChalkNoteBox}>
@@ -388,17 +404,14 @@ function CinemaWhiteboardModal({
                         </View>
                       ) : null}
 
-                      {/* Exam Trap written neatly at bottom of notes */}
-                      {showTrap && (segment.examTrap || (segment.trapWrong && segment.trapRight)) ? (
-                        <View style={styles.chalkTrapRow}>
-                          <Text style={styles.chalkTrapText}>
-                            ⚠️ فخ الامتحان:{' '}
-                            {formatFormulaText(
-                              segment.examTrap ||
-                                `احذر (${segment.trapWrong}) — والصواب: ${segment.trapRight}`
-                            )}
-                          </Text>
-                        </View>
+                      {/* Rotating Positive Smart Insight Card (💎 لمحة المتفوقين / 🔑 مفتاح الحل الذكي / 🎯 تفرقة في 10 ثواني) */}
+                      {showTrap && (segment.smartInsight || segment.examTrap || (segment.trapWrong && segment.trapRight)) ? (
+                        <BoardSmartInsightCard
+                          segment={segment}
+                          segIdx={segIdx}
+                          lessonTitle={lessonTitle}
+                          active={activeBeatKind === 'trap'}
+                        />
                       ) : null}
                     </View>
 

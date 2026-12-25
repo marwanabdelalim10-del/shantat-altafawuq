@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import AppIcon from './AppIcon';
 import LiveChalkDiagram from './tutor/LiveChalkDiagram';
+import { BoardLiveCheckCard, BoardSmartInsightCard } from './tutor/BoardLiveCheckCard';
 import { formatFormulaText } from '../utils/formulaText';
 import { toConciseBoardCue } from '../data/instantMasterLessons';
 
@@ -197,14 +198,20 @@ const SKETCH_STEP_META = [
 function SmartWhiteboard({
   theme,
   subjectId,
+  lessonTitle = '',
+  segIdx = 0,
+  tutorMode = 'calm',
   segment,
   revealedCount = 0,
   isTalking = false,
-  activeBeatKind = 'idle', // 'idle' | 'welcome' | 'diagram' | 'step' | 'trap'
+  activeBeatKind = 'idle', // 'idle' | 'welcome' | 'diagram' | 'step' | 'interactive_check' | 'trap'
   activeStepIndex = -1,
   beatProgress = 1,
   beatWriteRatio = 0.5,
   boardQaNote = null,
+  liveInteraction = null,
+  onSelectInteractionOption,
+  onConfirmFocused,
   intuitionQuestion = null,
   onRestartFromBeginning,
   onResumeLesson,
@@ -259,7 +266,11 @@ function SmartWhiteboard({
   const hasStartedBoardWriting =
     !isFreshUnstarted &&
     !isIntroWelcome &&
-    (activeBeatKind === 'diagram' || activeBeatKind === 'step' || activeBeatKind === 'trap' || revealedCount > 0);
+    (activeBeatKind === 'diagram' ||
+      activeBeatKind === 'step' ||
+      activeBeatKind === 'interactive_check' ||
+      activeBeatKind === 'trap' ||
+      revealedCount > 0);
   const showDiagramStage = hasStartedBoardWriting;
   const titleWriteProgress = !hasStartedBoardWriting
     ? 0
@@ -563,6 +574,16 @@ function SmartWhiteboard({
           </View>
         )}
 
+        {/* LIVE MID-EXPLANATION INTERACTIVE CHECK-IN ("كمّل الكلمة معايا على السبورة!") */}
+        {hasStartedBoardWriting && liveInteraction ? (
+          <BoardLiveCheckCard
+            liveInteraction={liveInteraction}
+            tutorMode={tutorMode}
+            onSelectOption={onSelectInteractionOption}
+            onConfirmFocused={onConfirmFocused}
+          />
+        ) : null}
+
         {/* TEACHER INLINE Q&A CLARIFICATION ON CHALKBOARD (When student interrupts with Spacebar!) */}
         {boardQaNote && (boardQaNote.status === 'thinking' || boardQaNote.answer) ? (
           <View
@@ -591,25 +612,16 @@ function SmartWhiteboard({
           </View>
         ) : null}
 
-        {/* FINAL STAGE: KNOWUNITY SPLIT EXAM-TRAP CARD INSIDE BOARD */}
-        {showTrapOnBoard && segment.trapWrong && segment.trapRight ? (
+        {/* FINAL STAGE: ROTATING POSITIVE SMART INSIGHT CARD (💎 لمحة المتفوقين / 🔑 مفتاح الحل الذكي / 🎯 تفرقة في 10 ثواني) */}
+        {showTrapOnBoard && (segment.smartInsight || segment.examTrap || (segment.trapWrong && segment.trapRight)) ? (
           <>
             <WebCurvedConnector index={visiblePts.length} active={activeBeatKind === 'trap'} />
-            <View
-              style={[
-                styles.boardTrapSplit,
-                activeBeatKind === 'trap' && { borderColor: '#F59E0B', borderWidth: 2 },
-              ]}
-            >
-              <View style={styles.boardTrapColRight}>
-                <Text style={styles.trapColLabelOk}>✅ الصح في الامتحان</Text>
-                <Text style={styles.trapColBody}>{formatFormulaText(segment.trapRight)}</Text>
-              </View>
-              <View style={styles.boardTrapColWrong}>
-                <Text style={styles.trapColLabelErr}>❌ فخ شائع احذره</Text>
-                <Text style={styles.trapColBody}>{formatFormulaText(segment.trapWrong)}</Text>
-              </View>
-            </View>
+            <BoardSmartInsightCard
+              segment={segment}
+              segIdx={segIdx}
+              lessonTitle={lessonTitle || segment.boardTitle || segment.title}
+              active={activeBeatKind === 'trap'}
+            />
           </>
         ) : null}
 

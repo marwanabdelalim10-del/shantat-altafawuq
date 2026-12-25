@@ -43,6 +43,13 @@ import {
 import { formatFormulaText } from '../utils/formulaText';
 import { tokenizeGlossaryText, extractGlossaryForSegment } from '../data/glossaryTerms';
 import { buildInstantMasterLesson } from '../data/instantMasterLessons';
+import {
+  getSmartInsightVariant,
+  formatSmartInsightBody,
+  getFocusWakeUpFeedback,
+  getInteractiveClickFeedback,
+  deriveSegmentBoardInteraction,
+} from '../utils/tutorBoardInteractions';
 import { styles } from '../styles/tutorModalStyles';
 
 
@@ -61,6 +68,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const shouldAutoResumeAfterQaRef = useRef(false);
   const [activeSpokenText, setActiveSpokenText] = useState('');
   const [boardQaNote, setBoardQaNote] = useState(null);
+  const [liveInteraction, setLiveInteraction] = useState(null);
+  const interactionTimerRef = useRef(null);
+  const interactionContRef = useRef(null);
   const [showInlineBoardInput, setShowInlineBoardInput] = useState(false);
   const [inlineBoardDraft, setInlineBoardDraft] = useState('');
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
@@ -320,6 +330,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setSegmentCompleted(false);
     setRevealedCount(0);
     setPausedBeatIdx(0);
+    setLiveInteraction(null);
     setCheckpointResults({});
     setStepTab('explain');
     setTutorMode(nextMode);
@@ -441,6 +452,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setRevealedCount(0);
     setPausedBeatIdx(0);
     setBoardQaNote(null);
+    setLiveInteraction(null);
     setActiveBeatKind('diagram');
     setActiveStepIndex(-1);
     setActiveTerm(null);
@@ -662,8 +674,16 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setSpeechRate((r) => (r === 1 ? 1.25 : r === 1.25 ? 1.5 : 1));
   };
 
+  const clearInteractionTimer = () => {
+    if (interactionTimerRef.current) {
+      clearInterval(interactionTimerRef.current);
+      interactionTimerRef.current = null;
+    }
+  };
+
   const stopSyncedLesson = () => {
     beatSessionRef.current += 1;
+    clearInteractionTimer();
     stopTutorSpeech();
     setIsLessonPlaying(false);
     setIsPreparingVoice(false);
@@ -721,12 +741,27 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         writeRatio,
         text: fullSpoken,
       });
+
+      // Insert live mid-explanation fill-in-the-blank interaction right after the core concept point!
+      const checkAnchorIdx = Math.min(1, Math.max(0, pts.length - 1));
+      if (idx === checkAnchorIdx) {
+        const interaction = deriveSegmentBoardInteraction(seg, segIdx);
+        beats.push({
+          kind: 'interactive_check',
+          interaction,
+          text:
+            interaction.askVoice ||
+            'ثانية واحدة يا بطل.. كمّل معايا الكلمة دي على السبورة عشان أتأكد إنك مركز معايا!',
+        });
+      }
     });
 
-    if (seg.trapWrong && seg.trapRight) {
+    const insightBody = formatSmartInsightBody(seg);
+    if (insightBody) {
+      const insightMeta = getSmartInsightVariant(segIdx, lessonTitle);
       beats.push({
         kind: 'trap',
-        text: `وقبل ما ننقل، خلي بالك جدًا من فخ الامتحان المشهور ده: ناس كتير بتغلط وتقول ${seg.trapWrong}. لكن الإجابة العلمية الصح 100% هي: ${seg.trapRight}.`,
+        text: `${insightMeta.spokenLead} ${insightBody}`,
       });
     }
     return beats;
@@ -760,13 +795,84 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setActiveSpokenText(beat.text);
       setActiveBeatKind(beat.kind);
       setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
-      setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.55);
+      setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.2);
       setBeatProgress(0.02);
       setMascotState(beat.kind === 'welcome' ? 'talking_fun' : resolveTalkingEmotion(beat.text));
       if (beat.kind === 'step') {
         setRevealedCount((c) => Math.max(c, beat.stepIndex + 1));
       }
     };
+
+    // ==================== LIVE MID-EXPLANATION INTERACTION + 5s PERSONA FOCUS CHECK ====================
+    if (beat.kind === 'interactive_check' && beat.interaction) {
+      clearInteractionTimer();
+      const inter = beat.interaction;
+      interactionContRef.current = {
+        beats,
+        nextIdx: idx + 1,
+        interaction: inter,
+        handled: false,
+      };
+
+      setLiveInteraction({
+        status: 'waiting',
+        countdownSec: 5,
+        sentencePrefix: inter.sentencePrefix,
+        options: inter.options,
+        correctIndex: Number(inter.correctIndex) || 0,
+        filledWord: '',
+        isCorrect: null,
+        bannerTitle: '',
+        bannerText: '',
+        confirmedFocus: false,
+      });
+
+      const startFiveSecCountdown = () => {
+        if (sessionId !== beatSessionRef.current) return;
+        if (interactionContRef.current?.handled) return;
+        clearInteractionTimer();
+        let left = 5;
+        interactionTimerRef.current = setInterval(() => {
+          if (sessionId !== beatSessionRef.current || interactionContRef.current?.handled) {
+            clearInteractionTimer();
+            return;
+          }
+          left -= 1;
+          if (left > 0) {
+            setLiveInteraction((prev) =>
+              prev && prev.status === 'waiting' ? { ...prev, countdownSec: left } : prev
+            );
+          } else {
+            clearInteractionTimer();
+            triggerInteractionFocusWakeUp();
+          }
+        }, 1000);
+      };
+
+      if (!voiceEnabled) {
+        activateVisualsNow();
+        startFiveSecCountdown();
+        return;
+      }
+
+      setIsPreparingVoice(true);
+      speakTutorText(beat.text, {
+        voice: voicePersona,
+        rate: speechRate,
+        onProvider: () => {},
+        onStart: activateVisualsNow,
+        onProgress: (p) => {
+          if (sessionId === beatSessionRef.current) setBeatProgress(p);
+        },
+        onEnd: () => {
+          if (sessionId === beatSessionRef.current && !interactionContRef.current?.handled) {
+            setMascotState('idle');
+            startFiveSecCountdown();
+          }
+        },
+      });
+      return;
+    }
 
     if (!voiceEnabled) {
       activateVisualsNow();
@@ -813,6 +919,115 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, loadingIntro, segments, voiceEnabled]);
 
+  // Fired when 5 seconds pass on BoardLiveCheckCard without student clicking:
+  // Alerts student in their chosen mode (calm / fun / strict) to make sure they are focused, fills word on board, then resumes!
+  const triggerInteractionFocusWakeUp = () => {
+    const cont = interactionContRef.current;
+    if (!cont || cont.handled) return;
+    cont.handled = true;
+    clearInteractionTimer();
+    stopTutorSpeech();
+
+    const cIdx = Number(cont.interaction?.correctIndex) || 0;
+    const rightAns = cont.interaction?.options?.[cIdx] || cont.interaction?.options?.[0] || '';
+    const studentFirst = (user?.name || '').trim().split(' ')[0] || 'بطل';
+    const wake = getFocusWakeUpFeedback(tutorMode, studentFirst, rightAns);
+
+    setLiveInteraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'timeout_alert',
+            countdownSec: 0,
+            filledWord: rightAns,
+            bannerTitle: wake.bannerTitle,
+            bannerText: wake.bannerText,
+          }
+        : null
+    );
+    setMascotState(wake.mascotEmotion);
+    setActiveSpokenText(wake.spokenText);
+
+    beatSessionRef.current += 1;
+    const nextSessionId = beatSessionRef.current;
+    setIsLessonPlaying(true);
+
+    const proceedToNextBeat = () => {
+      if (nextSessionId !== beatSessionRef.current) return;
+      playBeatAt(cont.beats, cont.nextIdx, nextSessionId);
+    };
+
+    if (!voiceEnabled) {
+      setTimeout(proceedToNextBeat, 3000);
+      return;
+    }
+
+    speakTutorText(wake.spokenText, {
+      voice: voicePersona,
+      rate: speechRate,
+      onProvider: () => {},
+      onStart: () => setMascotState(wake.mascotEmotion),
+      onEnd: proceedToNextBeat,
+    });
+  };
+
+  // Fired when student clicks an option on BoardLiveCheckCard within the 5 seconds!
+  const handleSelectLiveInteractionOption = (optIdx) => {
+    const cont = interactionContRef.current;
+    if (!cont || cont.handled) return;
+    cont.handled = true;
+    clearInteractionTimer();
+    stopTutorSpeech();
+
+    const cIdx = Number(cont.interaction?.correctIndex) || 0;
+    const isRight = optIdx === cIdx;
+    const rightAns = cont.interaction?.options?.[cIdx] || cont.interaction?.options?.[0] || '';
+    const fb = getInteractiveClickFeedback(tutorMode, isRight, rightAns);
+
+    setLiveInteraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'answered',
+            countdownSec: 0,
+            filledWord: rightAns,
+            isCorrect: isRight,
+            bannerTitle: isRight ? '🎉 تركيز عالمي (+10 XP)!' : '💡 ثبتنا الصح سوا على السبورة',
+            bannerText: fb.bannerText,
+          }
+        : null
+    );
+    setMascotState(fb.mascotEmotion);
+    setActiveSpokenText(fb.spokenText);
+
+    beatSessionRef.current += 1;
+    const nextSessionId = beatSessionRef.current;
+    setIsLessonPlaying(true);
+
+    const proceedToNextBeat = () => {
+      if (nextSessionId !== beatSessionRef.current) return;
+      playBeatAt(cont.beats, cont.nextIdx, nextSessionId);
+    };
+
+    if (!voiceEnabled) {
+      setTimeout(proceedToNextBeat, 1600);
+      return;
+    }
+
+    speakTutorText(fb.spokenText, {
+      voice: voicePersona,
+      rate: speechRate,
+      onProvider: () => {},
+      onStart: () => setMascotState(fb.mascotEmotion),
+      onEnd: proceedToNextBeat,
+    });
+  };
+
+  const handleConfirmFocused = () => {
+    setLiveInteraction((prev) => (prev ? { ...prev, confirmedFocus: true } : null));
+    setMascotState('celebrating');
+  };
+
   const resumeLessonFromCurrentSpot = () => {
     const seg = segments[segIdx] || segments[0];
     if (!seg) return;
@@ -842,6 +1057,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     setRevealedCount(0);
     setPausedBeatIdx(0);
     setBoardQaNote(null);
+    setLiveInteraction(null);
     setShowInlineBoardInput(false);
     setActiveStepIndex(-1);
     setBeatProgress(0);
@@ -1512,6 +1728,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                   <SmartWhiteboard
                     theme={theme}
                     subjectId={subjObj.id}
+                    lessonTitle={lessonTitle}
+                    segIdx={segIdx}
+                    tutorMode={tutorMode}
                     segment={currentSegment}
                     revealedCount={revealedCount}
                     isTalking={isLessonPlaying || mascotState === 'talking'}
@@ -1520,6 +1739,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     beatProgress={beatProgress}
                     beatWriteRatio={beatWriteRatio}
                     boardQaNote={boardQaNote}
+                    liveInteraction={liveInteraction}
+                    onSelectInteractionOption={handleSelectLiveInteractionOption}
+                    onConfirmFocused={handleConfirmFocused}
                     intuitionQuestion={segIdx <= 1 ? instantMaster?.intuitionQuestion || null : null}
                     onRestartFromBeginning={handleRestartFromBeginning}
                     onResumeLesson={pausedBeatIdx > 0 ? resumeLessonFromCurrentSpot : null}
@@ -1953,6 +2175,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         visible={showCinemaBoard}
         theme={theme}
         subjectId={subjObj.id}
+        tutorMode={tutorMode}
         lessonTitle={lessonTitle}
         segment={segments[segIdx] || segments[0] || null}
         segIdx={segIdx}
@@ -1966,6 +2189,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         pausedBeatIdx={pausedBeatIdx}
         segmentCompleted={segmentCompleted}
         intuitionQuestion={instantMaster?.intuitionQuestion || null}
+        liveInteraction={liveInteraction}
+        onSelectInteractionOption={handleSelectLiveInteractionOption}
+        onConfirmFocused={handleConfirmFocused}
         isPlaying={isLessonPlaying}
         isHoldingTalk={isHoldingTalk}
         boardQaNote={boardQaNote}
@@ -1991,6 +2217,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           setPausedBeatIdx(0);
           setRevealedCount(0);
           setBoardQaNote(null);
+          setLiveInteraction(null);
           setSegIdx((i) => Math.max(0, i - 1));
         }}
         onNextSegment={() => {
@@ -1999,6 +2226,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
           setPausedBeatIdx(0);
           setRevealedCount(0);
           setBoardQaNote(null);
+          setLiveInteraction(null);
           setSegIdx((i) => Math.min(Math.max(0, segments.length - 1), i + 1));
         }}
         onStartPushToTalk={startPushToTalk}

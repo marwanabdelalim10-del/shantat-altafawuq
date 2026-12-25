@@ -96,10 +96,10 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
         checkpoint: buildPilotCheckpoint({ lessonTitle: guide.title, fact: facts[1] || facts[0] || null, mode, variant: 'concept' }),
       },
       {
-        title: '4. فخ الامتحان والزيتونة',
+        title: '4. لمحة المتفوقين ومفتاح الحل الذكي',
         blockType: 'trap',
         difficultyTier: 'advanced',
-        boardTitle: 'أهم فخاخ الامتحان',
+        boardTitle: '💎 لمحة المتفوقين وتفرقة الـ 10 ثواني',
         boardPoints: trap0
           ? [`احذر الخطأ الشائع: ${trap0.wrong}`, `القاعدة الصح 100%: ${trap0.right}`]
           : guide.rules.slice(0, 2),
