@@ -6,6 +6,8 @@
 //   4) Step-by-Step Exam Application
 //   5) Exam Trap & One-Glance Golden Memory Anchor ("البرشامة البصرية")
 
+import { findCuratedArabicLesson } from './curatedArabicUnit1.js';
+
 /**
  * Formats a point into a crisp, organized chalkboard line (writes fast in ~2s, then pen stops!)
  * while preserving equations and numbers intact.
@@ -53,6 +55,20 @@ export function buildInstantMasterLesson({
 } = {}) {
   const subj = String(subjectId || '').toLowerCase();
   const titleLow = String(lessonTitle || '').toLowerCase();
+
+  // 0. Curated Deep Scholarly Arabic Unit 1 Lessons (0ms instant load with bespoke per-scene visuals!)
+  if (subj === 'arabic') {
+    const curated = findCuratedArabicLesson(lessonTitle);
+    if (curated) {
+      return {
+        analogyTag: '📚 حصة معتمدة تغطي 40 فكرة امتحانية',
+        scienceTag: '🎯 منهج الوزارة + توقعات 2027',
+        keyFormula: '',
+        intuitionQuestion: curated.intuitionQuestion || null,
+        segments: curated.segments,
+      };
+    }
+  }
 
   // 1. Mathematics ONLY — never hijack Arabic grammar lessons like «المشتقات»!
   if (subj === 'math' || (!subj && /(اشتقاق|تفاضل|مماس|نهايات|تكامل|دوال مثلثية)/.test(titleLow))) {

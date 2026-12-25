@@ -601,10 +601,225 @@ function drawConceptDual(ctx, W, H, p, modeIdx) {
   drawCleanBox(210, 'مفتاح الحل في الامتحان', 'استبعد البدائل المخالفة للشرط', '#34D399', modeIdx === 2);
 }
 
+// ==================== BESPOKE PER-SCENE CHALKBOARD VISUALS (ZERO REPETITION!) ====================
+
+function drawRoundedBox(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawSceneConceptBridge(ctx, W, H, p, sv) {
+  drawCallout(ctx, sv.header || '', W / 2, 24, '#FEF08A', p * 3.5, 15.5);
+
+  const rightP = Math.max(0, Math.min(1, p * 2.4));
+  const leftP = Math.max(0, Math.min(1, (p - 0.34) * 2.4));
+
+  // Right column (RTL First)
+  if (rightP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = rightP;
+    drawRoundedBox(ctx, W * 0.54, 48, W * 0.42, 206, 16, 'rgba(250, 204, 21, 0.07)', '#FDE047', 2);
+    drawCallout(ctx, sv.rightTitle || '', W * 0.75, 70, '#FEF08A', 1, 14.5);
+    (sv.rightItems || []).slice(0, 3).forEach((item, i) => {
+      const ip = Math.max(0, Math.min(1, (rightP - i * 0.18) * 2.4));
+      drawCallout(ctx, item, W * 0.75, 112 + i * 44, '#F8FAFC', ip, 14);
+    });
+    ctx.restore();
+  }
+
+  // Center glowing bridge arrow
+  drawArrow(ctx, W * 0.53, 150, W * 0.47, 150, '#C4B5FD', (p - 0.28) * 3);
+
+  // Left column
+  if (leftP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = leftP;
+    drawRoundedBox(ctx, W * 0.04, 48, W * 0.42, 206, 16, 'rgba(56, 189, 248, 0.08)', '#38BDF8', 2);
+    drawCallout(ctx, sv.leftTitle || '', W * 0.25, 70, '#67E8F9', 1, 14.5);
+    (sv.leftItems || []).slice(0, 3).forEach((item, i) => {
+      const ip = Math.max(0, Math.min(1, (leftP - i * 0.18) * 2.4));
+      drawCallout(ctx, item, W * 0.25, 112 + i * 44, '#E0F2FE', ip, 14);
+    });
+    ctx.restore();
+  }
+
+  if (sv.bottomNote && p > 0.65) {
+    drawCallout(ctx, sv.bottomNote, W / 2, H - 22, '#C4B5FD', (p - 0.65) * 3, 13.5);
+  }
+}
+
+function drawSceneEvidenceChain(ctx, W, H, p, sv) {
+  drawCallout(ctx, sv.header || '', W / 2, 22, '#67E8F9', p * 3.5, 15.5);
+  const steps = (sv.steps || []).slice(0, 3);
+  const colors = ['#FDE047', '#38BDF8', '#34D399'];
+
+  steps.forEach((st, idx) => {
+    const sp = Math.max(0, Math.min(1, (p - idx * 0.22) * 2.8));
+    if (sp <= 0.02) return;
+    const y = 68 + idx * 66;
+    const col = colors[idx % colors.length];
+
+    ctx.save();
+    ctx.globalAlpha = sp;
+    // Right box (From)
+    drawRoundedBox(ctx, W - 268, y - 22, 232, 44, 12, 'rgba(15, 23, 42, 0.9)', col, 2);
+    drawCallout(ctx, st.from, W - 152, y, '#FFFFFF', 1, 13.5);
+
+    // Arrow from Right -> Center/Left
+    drawArrow(ctx, W - 274, y, W - 344, y, col, sp);
+
+    // Middle/Left box (To)
+    drawRoundedBox(ctx, 240, y - 22, W - 592, 44, 12, 'rgba(30, 27, 75, 0.78)', 'rgba(196, 181, 253, 0.55)', 1.8);
+    drawCallout(ctx, st.to, 240 + (W - 592) / 2, y, '#FEF08A', 1, 13.5);
+
+    // Tag pill on far left
+    if (st.tag) {
+      drawRoundedBox(ctx, 26, y - 18, 200, 36, 18, 'rgba(52, 211, 153, 0.14)', '#34D399', 1.4);
+      drawCallout(ctx, st.tag, 126, y, '#6EE7B7', 1, 12.5);
+    }
+    ctx.restore();
+  });
+
+  if (sv.conclusion && p > 0.7) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (p - 0.7) * 3.5);
+    drawRoundedBox(ctx, 40, H - 46, W - 80, 36, 12, 'rgba(124, 58, 237, 0.24)', '#A78BFA', 1.8);
+    drawCallout(ctx, sv.conclusion, W / 2, H - 28, '#FFFFFF', 1, 13.5);
+    ctx.restore();
+  }
+}
+
+function drawSceneRhetoricMap(ctx, W, H, p, sv) {
+  drawCallout(ctx, sv.header || '', W / 2, 20, '#FDE047', p * 3.5, 15.5);
+
+  // Table header strip
+  drawRoundedBox(ctx, 24, 38, W - 48, 30, 8, 'rgba(124, 58, 237, 0.26)', '#8B5CF6', 1.4);
+  drawCallout(ctx, 'التعبير من النص', W - 150, 53, '#FEF08A', 1, 13);
+  drawCallout(ctx, 'نوع الصورة / العلاقة', W / 2 - 10, 53, '#67E8F9', 1, 13);
+  drawCallout(ctx, 'سرّ الجمال والإيحاء', 175, 53, '#6EE7B7', 1, 13);
+
+  const rows = (sv.rows || []).slice(0, 4);
+  rows.forEach((row, idx) => {
+    const rp = Math.max(0, Math.min(1, (p - 0.12 - idx * 0.18) * 3));
+    if (rp <= 0.02) return;
+    const y = 96 + idx * 52;
+    ctx.save();
+    ctx.globalAlpha = rp;
+    drawRoundedBox(
+      ctx,
+      24,
+      y - 20,
+      W - 48,
+      42,
+      10,
+      idx % 2 === 0 ? 'rgba(15, 23, 42, 0.85)' : 'rgba(30, 27, 75, 0.55)',
+      'rgba(148, 163, 184, 0.25)',
+      1.2
+    );
+    drawCallout(ctx, row.quote, W - 150, y, '#FFFFFF', 1, 13.5);
+    drawCallout(ctx, row.kind, W / 2 - 10, y, '#38BDF8', 1, 13.5);
+    drawCallout(ctx, row.effect, 175, y, '#A7F3D0', 1, 12.8);
+    ctx.restore();
+  });
+}
+
+function drawSceneGrammarTree(ctx, W, H, p, sv) {
+  drawCallout(ctx, sv.header || '', W / 2, 22, '#34D399', p * 3.5, 15.5);
+
+  const nodes = (sv.nodes || []).slice(0, 4);
+  const cols = 2;
+  const cardW = (W - 76) / cols;
+  const cardH = 104;
+  const accents = ['#FDE047', '#38BDF8', '#A78BFA', '#34D399'];
+
+  nodes.forEach((nd, idx) => {
+    const np = Math.max(0, Math.min(1, (p - idx * 0.18) * 3));
+    if (np <= 0.02) return;
+    const colIdx = idx % 2; // 0 right, 1 left in RTL
+    const rowIdx = Math.floor(idx / 2);
+    const x = colIdx === 0 ? W - 26 - cardW : 26;
+    const y = 50 + rowIdx * (cardH + 18);
+    const acc = accents[idx % accents.length];
+
+    ctx.save();
+    ctx.globalAlpha = np;
+    drawRoundedBox(ctx, x, y, cardW, cardH, 14, 'rgba(15, 23, 42, 0.9)', acc, 2);
+    drawCallout(ctx, nd.word, x + cardW / 2, y + 26, '#FFFFFF', 1, 15);
+    drawRoundedBox(ctx, x + 26, y + 44, cardW - 52, 26, 13, 'rgba(255, 255, 255, 0.08)', acc, 1.2);
+    drawCallout(ctx, nd.parse, x + cardW / 2, y + 57, acc, 1, 13.5);
+    drawCallout(ctx, nd.note || '', x + cardW / 2, y + 86, '#CBD5E1', 1, 12.2);
+    ctx.restore();
+  });
+}
+
+function drawSceneExamCompare(ctx, W, H, p, sv) {
+  drawCallout(ctx, sv.header || '', W / 2, 24, '#FEF08A', p * 3.5, 15);
+
+  const rP = Math.max(0, Math.min(1, p * 2.4));
+  const wP = Math.max(0, Math.min(1, (p - 0.35) * 2.4));
+
+  // Right card: Correct patterns
+  if (rP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = rP;
+    drawRoundedBox(ctx, W * 0.52, 48, W * 0.44, 236, 16, 'rgba(16, 185, 129, 0.11)', '#34D399', 2);
+    drawCallout(ctx, sv.rightTitle || '✔ الإجابة الدقيقة', W * 0.74, 72, '#6EE7B7', 1, 14.5);
+    (sv.rightPoints || []).slice(0, 3).forEach((pt, i) => {
+      drawCallout(ctx, `• ${pt}`, W * 0.74, 120 + i * 50, '#FFFFFF', 1, 13.5);
+    });
+    ctx.restore();
+  }
+
+  // Left card: Distractors to eliminate
+  if (wP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = wP;
+    drawRoundedBox(ctx, W * 0.04, 48, W * 0.44, 236, 16, 'rgba(244, 63, 94, 0.10)', '#FB7185', 2);
+    drawCallout(ctx, sv.wrongTitle || '✖ عبارات مستبعدة', W * 0.26, 72, '#FDA4AF', 1, 14.5);
+    (sv.wrongPoints || []).slice(0, 3).forEach((pt, i) => {
+      drawCallout(ctx, `• ${pt}`, W * 0.26, 120 + i * 50, '#FDE2E7', 1, 13.5);
+    });
+    ctx.restore();
+  }
+}
+
+function drawCustomSceneVisual(ctx, W, H, p, sv) {
+  if (!sv || !sv.type) return false;
+  if (sv.type === 'concept_bridge') {
+    drawSceneConceptBridge(ctx, W, H, p, sv);
+    return true;
+  }
+  if (sv.type === 'evidence_chain') {
+    drawSceneEvidenceChain(ctx, W, H, p, sv);
+    return true;
+  }
+  if (sv.type === 'rhetoric_map') {
+    drawSceneRhetoricMap(ctx, W, H, p, sv);
+    return true;
+  }
+  if (sv.type === 'grammar_tree') {
+    drawSceneGrammarTree(ctx, W, H, p, sv);
+    return true;
+  }
+  if (sv.type === 'exam_compare') {
+    drawSceneExamCompare(ctx, W, H, p, sv);
+    return true;
+  }
+  return false;
+}
+
 function LiveChalkDiagram({
   subjectId = '',
   lessonTitle = '',
   boardPoints = [],
+  sceneVisual = null,
   progress = 1,
   isTalking = false,
   height = 310,
@@ -618,11 +833,13 @@ function LiveChalkDiagram({
   };
   const kind = pickDiagramKind(subjectId, lessonTitle);
   const options = getInteractiveOptions(kind);
+  const hasBespokeSceneVisual = Boolean(sceneVisual && sceneVisual.type);
 
   const propsRef = useRef({
     subjectId,
     lessonTitle,
     boardPoints,
+    sceneVisual,
     progress,
     isTalking,
     interactiveIdx,
@@ -633,11 +850,12 @@ function LiveChalkDiagram({
       subjectId,
       lessonTitle,
       boardPoints,
+      sceneVisual,
       progress,
       isTalking,
       interactiveIdx,
     };
-  }, [subjectId, lessonTitle, boardPoints, progress, isTalking, interactiveIdx]);
+  }, [subjectId, lessonTitle, boardPoints, sceneVisual, progress, isTalking, interactiveIdx]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -680,27 +898,31 @@ function LiveChalkDiagram({
       }
 
       if (p > 0.01) {
-        // Subtle chalk vertical divider between Real-Life half & Science half
-        ctx.save();
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-        ctx.setLineDash([5, 6]);
-        ctx.beginPath();
-        ctx.moveTo(W * 0.505, 42);
-        ctx.lineTo(W * 0.505, H - 24);
-        ctx.stroke();
-        ctx.restore();
-
-        const activeKind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
-        if (activeKind === 'math') {
-          drawMathCalculusDual(ctx, W, H, p, cur.interactiveIdx);
-        } else if (activeKind === 'physics') {
-          drawPhysicsDual(ctx, W, H, p, t, cur.interactiveIdx);
-        } else if (activeKind === 'chemistry') {
-          drawChemistryDual(ctx, W, H, p, cur.interactiveIdx);
-        } else if (activeKind === 'biology') {
-          drawBiologyDual(ctx, W, H, p, cur.interactiveIdx);
+        if (cur.sceneVisual && drawCustomSceneVisual(ctx, W, H, p, cur.sceneVisual)) {
+          // Bespoke scene-specific diagram rendered cleanly!
         } else {
-          drawConceptDual(ctx, W, H, p, cur.interactiveIdx);
+          // Subtle chalk vertical divider between Real-Life half & Science half
+          ctx.save();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+          ctx.setLineDash([5, 6]);
+          ctx.beginPath();
+          ctx.moveTo(W * 0.505, 42);
+          ctx.lineTo(W * 0.505, H - 24);
+          ctx.stroke();
+          ctx.restore();
+
+          const activeKind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
+          if (activeKind === 'math') {
+            drawMathCalculusDual(ctx, W, H, p, cur.interactiveIdx);
+          } else if (activeKind === 'physics') {
+            drawPhysicsDual(ctx, W, H, p, t, cur.interactiveIdx);
+          } else if (activeKind === 'chemistry') {
+            drawChemistryDual(ctx, W, H, p, cur.interactiveIdx);
+          } else if (activeKind === 'biology') {
+            drawBiologyDual(ctx, W, H, p, cur.interactiveIdx);
+          } else {
+            drawConceptDual(ctx, W, H, p, cur.interactiveIdx);
+          }
         }
       }
 
@@ -722,8 +944,8 @@ function LiveChalkDiagram({
         style={{ width: '100%', maxWidth: 940, height, display: 'block' }}
       />
 
-      {/* 5-Second Hands-On Interactive Chalk Experiment Strip */}
-      {progress > 0.45 && (
+      {/* 5-Second Hands-On Interactive Chalk Experiment Strip (ONLY for interactive science/math dual scenes, never generic boilerplate!) */}
+      {!hasBespokeSceneVisual && kind !== 'concept' && progress > 0.45 && (
         <View style={styles.experimentRow}>
           <Text style={styles.experimentLabel}>👆 جرّب بإيدك على السبورة:</Text>
           <View style={styles.pillsWrap}>

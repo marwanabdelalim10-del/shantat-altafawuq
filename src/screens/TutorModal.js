@@ -419,7 +419,11 @@ export default function TutorModal({
       .then((data) => {
         if (abortTimer) clearTimeout(abortTimer);
         if (!active || hasStartedInteractingRef.current) return;
-        // Only swap in server segments if they come from a curated/canonical DB cache (never overwrite with weak fallback!)
+        // Never downgrade a local curated lesson that already carries bespoke per-scene visuals
+        const localHasBespokeVisuals = Boolean(instantMaster?.segments?.[0]?.sceneVisual);
+        const serverHasBespokeVisuals = Boolean(data?.segments?.[0]?.sceneVisual);
+        if (localHasBespokeVisuals && !serverHasBespokeVisuals) return;
+        // Only swap in server segments if they come from a curated/canonical DB cache
         if (
           data?.canonical &&
           (data?.cached === 'redis' || data?.cached === 'supabase' || String(data?.engine || '').includes('admin-curated')) &&

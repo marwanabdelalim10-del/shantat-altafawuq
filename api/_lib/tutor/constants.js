@@ -191,6 +191,18 @@ function sanitizeSegments(raw) {
       if (checkpoint) {
         out.checkpoint = checkpoint;
       }
+      if (seg?.sceneVisual && typeof seg.sceneVisual === 'object' && seg.sceneVisual.type) {
+        out.sceneVisual = seg.sceneVisual;
+      }
+      if (seg?.smartInsight && typeof seg.smartInsight === 'object') {
+        out.smartInsight = seg.smartInsight;
+      }
+      if (seg?.boardInteraction && typeof seg.boardInteraction === 'object') {
+        out.boardInteraction = seg.boardInteraction;
+      }
+      if (seg?.realLifeAnalogy && typeof seg.realLifeAnalogy === 'object') {
+        out.realLifeAnalogy = seg.realLifeAnalogy;
+      }
       return out;
     })
     .filter(Boolean);

@@ -4,7 +4,6 @@ import AppIcon from './AppIcon';
 import LiveChalkDiagram from './tutor/LiveChalkDiagram';
 import { BoardLiveCheckCard, BoardSmartInsightCard } from './tutor/BoardLiveCheckCard';
 import { formatFormulaText } from '../utils/formulaText';
-import { toConciseBoardCue } from '../data/instantMasterLessons';
 
 // Segment a master 0..1 progress into a sub-window [start..end] -> 0..1
 function subProgress(p, start, end) {
@@ -157,13 +156,12 @@ function extractPointCallout(pt = '') {
 // Fast-Write-Then-Explain Chalk Text:
 // Writes the concise board cue swiftly in the first ~20% of the beat, then STOPS writing while the teacher explains by voice!
 function LiveWritingText({ text, active, progress = 1, writeRatio = 0.2, baseStyle, renderFull }) {
-  const concise = toConciseBoardCue(String(text || ''));
-  const full = formatFormulaText(concise || String(text || ''));
+  const full = formatFormulaText(String(text || '').trim());
   const fastRatio = Math.min(0.24, Math.max(0.14, Number(writeRatio) || 0.2));
   const writeP = active ? subProgress(progress, 0, fastRatio) : 1;
 
   if (!active || writeP >= 0.98) {
-    return renderFull ? renderFull(concise || text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
+    return renderFull ? renderFull(text, baseStyle) : <Text style={baseStyle}>{full}</Text>;
   }
 
   // Snap to whole words where possible so Arabic ligatures never flicker mid-character!
@@ -446,9 +444,10 @@ function SmartWhiteboard({
               subjectId={subjectId}
               lessonTitle={segment.boardTitle || segment.title}
               boardPoints={pts}
+              sceneVisual={segment.sceneVisual || null}
               progress={diagramProgress}
               isTalking={activeBeatKind === 'diagram' && isTalking}
-              height={275}
+              height={295}
             />
 
             {/* Quick Intuition Prediction before Law! */}

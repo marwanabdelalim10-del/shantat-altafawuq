@@ -16,7 +16,6 @@ import LiveChalkDiagram from './LiveChalkDiagram';
 import LessonArrowMapCard from './LessonArrowMapCard';
 import { BoardLiveCheckCard, BoardSmartInsightCard } from './BoardLiveCheckCard';
 import { formatFormulaText } from '../../utils/formulaText';
-import { toConciseBoardCue } from '../../data/instantMasterLessons';
 import { TYPE_SCALE } from '../../design/tokens';
 
 function subProgress(p, start, end) {
@@ -31,8 +30,7 @@ function subProgress(p, start, end) {
  * then STOPS writing completely while the teacher elaborates freely by voice!
  */
 function ChalkLineText({ text, active, progress = 1, writeRatio = 0.2, style }) {
-  const concise = toConciseBoardCue(text);
-  const full = formatFormulaText(String(concise || text || ''));
+  const full = formatFormulaText(String(text || '').trim());
   const effectiveRatio = Math.min(0.24, Math.max(0.14, Number(writeRatio) || 0.2));
   const writeP = active ? subProgress(progress, 0, effectiveRatio) : 1;
 
@@ -421,9 +419,10 @@ function CinemaWhiteboardModal({
                         subjectId={subjectId}
                         lessonTitle={segment.boardTitle || lessonTitle}
                         boardPoints={points}
+                        sceneVisual={segment.sceneVisual || null}
                         progress={diagramProgress}
                         isTalking={isPlaying}
-                        height={isWideBoard ? 300 : 240}
+                        height={isWideBoard ? 320 : 250}
                       />
 
                       {extractedFormula && (segIdx >= 2 || revealedCount >= points.length) && diagramProgress > 0.55 ? (
