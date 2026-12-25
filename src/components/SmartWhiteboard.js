@@ -520,6 +520,8 @@ function SmartWhiteboard({
   activeStepIndex = -1,
   beatProgress = 1,
   beatWriteRatio = 0.5,
+  boardQaNote = null,
+  onResumeLesson,
   glossary = [],
   activeTerm = null,
   onSelectTerm,
@@ -559,17 +561,28 @@ function SmartWhiteboard({
 
   const diagramKind = detectDiagramKind(subjectId, segment.boardTitle || segment.title, formulaDisplay || '');
 
-  // Progressive visibility states (Knowunity builds the board LIVE from clean canvas!)
+  // Strict Chalkboard Staging:
+  // 1) Before Start AND during Spoken Intro ('welcome'): NOTHING is written on the chalkboard!
   const isFreshUnstarted = revealedCount === 0 && activeBeatKind === 'idle';
-  const showDiagramStage =
+  const isIntroWelcome = activeBeatKind === 'welcome';
+  const hasStartedBoardWriting =
     !isFreshUnstarted &&
+    !isIntroWelcome &&
     (activeBeatKind === 'diagram' || activeBeatKind === 'step' || activeBeatKind === 'trap' || revealedCount > 0);
-  const diagramProgress =
-    activeBeatKind === 'diagram' ? beatProgress : showDiagramStage ? 1 : 0;
-  const titleWriteProgress =
-    activeBeatKind === 'welcome' ? subProgress(beatProgress, 0.15, 0.92) : 1;
+  const showDiagramStage = hasStartedBoardWriting;
+  const titleWriteProgress = !hasStartedBoardWriting
+    ? 0
+    : activeBeatKind === 'diagram'
+      ? subProgress(beatProgress, 0.0, 0.32)
+      : 1;
+  const diagramProgress = !hasStartedBoardWriting
+    ? 0
+    : activeBeatKind === 'diagram'
+      ? subProgress(beatProgress, 0.22, 1.0)
+      : 1;
   const showTrapOnBoard =
-    activeBeatKind === 'trap' || (pts.length > 0 && revealedCount >= pts.length);
+    hasStartedBoardWriting &&
+    (activeBeatKind === 'trap' || (pts.length > 0 && revealedCount >= pts.length));
 
   return (
     <View style={styles.container}>
@@ -629,22 +642,26 @@ function SmartWhiteboard({
               </>
             )}
           </View>
+        </View>
 
-          <View
-            style={[
-              styles.titlePill,
-              activeBeatKind === 'welcome' && { borderColor: '#FDE68A', backgroundColor: 'rgba(250, 204, 21, 0.14)' },
-            ]}
-          >
+        {/* CHALK TITLE WRITTEN FIRST ONLY WHEN EXPLANATION STARTS (NEVER DURING INTRO!) */}
+        {hasStartedBoardWriting && (
+          <View style={styles.chalkBoardTitleBlock}>
             <LiveWritingText
               text={segment.boardTitle || segment.title}
-              active={activeBeatKind === 'welcome' && isTalking}
+              active={activeBeatKind === 'diagram' && isTalking}
               progress={titleWriteProgress}
               writeRatio={1}
-              baseStyle={styles.titlePillTxt}
+              baseStyle={styles.chalkBoardTitleTxt}
+            />
+            <View
+              style={[
+                styles.chalkBoardTitleLine,
+                { width: `${Math.round(Math.max(14, titleWriteProgress * 100))}%` },
+              ]}
             />
           </View>
-        </View>
+        )}
 
         {/* STATE A: FRESH CLEAN CANVAS BEFORE LESSON STARTS (Click right on board to launch live sketch!) */}
         {isFreshUnstarted && (
@@ -671,11 +688,13 @@ function SmartWhiteboard({
           </View>
         )}
 
-        {/* STATE B: OPENING WAVE STAGE (Mascot waves & checks in on student while title sketches live) */}
-        {activeBeatKind === 'welcome' && (
+        {/* STATE B: SPOKEN INTRO ('welcome') — CHALKBOARD STAYS 100% CLEAN WITH ZERO WRITING */}
+        {isIntroWelcome && (
           <View style={styles.openingWaveStage}>
             <View style={styles.openingPulseBadge}>
-              <Text style={styles.openingPulseTxt}>👋 سَند AI يرحّب بك ويجهّز تخطيط الدرس على السبورة...</Text>
+              <Text style={styles.openingPulseTxt}>
+                🎙️ سَند يمهّد للدرس صوتيًا... سيبدأ كتابة العنوان والشرح المنظّم على السبورة فور انتهاء المقدمة
+              </Text>
             </View>
           </View>
         )}
@@ -755,57 +774,42 @@ function SmartWhiteboard({
           </View>
         )}
 
-        {/* STAGES 2..N: KNOWUNITY ILLUSTRATED MIND-MAP NODES (Write in Phase 1 -> Marker-Highlight in Phase 2!) */}
-        {visiblePts.length > 0 && (
+        {/* STAGES 2..N: ORGANIZED CHALKBOARD EXPLANATION LINES (Clean numbered chalk writing — no boxy zig-zag cards!) */}
+        {hasStartedBoardWriting && visiblePts.length > 0 && (
           <View style={styles.pointsList}>
             {visiblePts.map((pt, idx) => {
               const isActive = activeBeatKind === 'step' && idx === activeStepIndex;
               const meta = SKETCH_STEP_META[idx % SKETCH_STEP_META.length];
               const callout = extractPointCallout(pt);
-              const explainHighlightP = isActive
-                ? subProgress(beatProgress, beatWriteRatio, 0.98)
-                : 1;
               const isWritingPhase = isActive && isTalking && beatProgress < beatWriteRatio;
 
               return (
-                <React.Fragment key={idx}>
-                  <WebCurvedConnector index={idx} active={isActive} />
+                <TouchableOpacity
+                  key={idx}
+                  activeOpacity={0.86}
+                  onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
+                  style={[
+                    styles.organizedChalkRow,
+                    isActive && styles.organizedChalkRowActive,
+                  ]}
+                >
+                  <Text style={[styles.organizedChalkNum, { color: isActive ? '#FDE047' : meta.color }]}>
+                    {idx + 1}.
+                  </Text>
 
-                  <TouchableOpacity
-                    activeOpacity={0.86}
-                    onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
-                    style={[
-                      styles.sketchNodeCard,
-                      {
-                        borderColor: isActive ? meta.color : meta.border,
-                        backgroundColor: isActive ? 'rgba(30, 27, 75, 0.78)' : 'rgba(15, 23, 42, 0.58)',
-                      },
-                      idx % 2 === 1 && styles.sketchNodeOffset,
-                    ]}
-                  >
-                    {/* Node Header: Live Pen Status + Colored Knowunity Category Tag + Step Number */}
-                    <View style={styles.sketchCardHead}>
-                      {isActive ? (
-                        <View style={styles.livePhasePill}>
-                          <Text style={styles.liveStepBadge}>
-                            {isWritingPhase ? '✒️ يكتب على السبورة...' : '🖍️ يظلّل ويشرح الفكرة...'}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text style={styles.tapReplayHint}>🔊 اضغط للإعادة</Text>
-                      )}
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <LiveWritingText
+                      text={pt}
+                      active={isActive && isTalking}
+                      progress={beatProgress}
+                      writeRatio={beatWriteRatio}
+                      baseStyle={[
+                        styles.pointTxt,
+                        isActive && { color: '#FFFFFF' },
+                      ]}
+                      renderFull={renderInteractiveLine}
+                    />
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                        <View style={[styles.sketchTagPill, { backgroundColor: meta.bg, borderColor: meta.color }]}>
-                          <Text style={[styles.sketchTagTxt, { color: meta.color }]}>{meta.tag}</Text>
-                        </View>
-                        <View style={[styles.stepDot, { backgroundColor: isActive ? meta.color : 'rgba(167,139,250,0.25)' }]}>
-                          <Text style={[styles.stepDotTxt, isActive && { color: '#0F172A' }]}>{idx + 1}</Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    {/* Extracted Knowunity Formula / Relation Sticker (lights up during explanation phase!) */}
                     {callout && (!isWritingPhase || beatProgress > beatWriteRatio * 0.7) ? (
                       <View style={[styles.inlineCalloutChip, { borderColor: meta.color, backgroundColor: meta.bg }]}>
                         <Text style={[styles.inlineCalloutTxt, { color: '#FFFFFF' }]}>
@@ -813,36 +817,40 @@ function SmartWhiteboard({
                         </Text>
                       </View>
                     ) : null}
-
-                    {/* Synchronized Live Handwriting Text */}
-                    <LiveWritingText
-                      text={pt}
-                      active={isActive && isTalking}
-                      progress={beatProgress}
-                      writeRatio={beatWriteRatio}
-                      baseStyle={styles.pointTxt}
-                      renderFull={renderInteractiveLine}
-                    />
-
-                    {/* Phase 2 Marker Highlighter Sweep Bar (Sweeps smoothly 0 -> 100% while teacher explains why & how!) */}
-                    <View style={styles.markerSweepTrack}>
-                      <View
-                        style={[
-                          styles.markerSweepFill,
-                          {
-                            width: `${Math.round(explainHighlightP * 100)}%`,
-                            backgroundColor: meta.color,
-                            opacity: isActive ? 0.95 : 0.35,
-                          },
-                        ]}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </React.Fragment>
+                  </View>
+                </TouchableOpacity>
               );
             })}
           </View>
         )}
+
+        {/* TEACHER INLINE Q&A CLARIFICATION ON CHALKBOARD (When student interrupts with Spacebar!) */}
+        {boardQaNote && (boardQaNote.status === 'thinking' || boardQaNote.answer) ? (
+          <View
+            style={[
+              styles.boardQaBox,
+              !boardQaNote.writeOnBoard && { borderColor: 'rgba(103, 232, 249, 0.45)', backgroundColor: 'rgba(15, 23, 42, 0.85)' },
+            ]}
+          >
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={styles.boardQaHeader}>
+                {boardQaNote.status === 'thinking'
+                  ? `🎙️ سؤالك: «${boardQaNote.question}» — سَند يجهّز الرد...`
+                  : boardQaNote.writeOnBoard
+                    ? `📌 شرح سَند على السبورة لسؤالك: «${boardQaNote.question}»`
+                    : `🎙️ رد سَند الشفهي (سيُكمل الشرح تلقائيًا):`}
+              </Text>
+              {onResumeLesson ? (
+                <TouchableOpacity onPress={onResumeLesson} style={styles.boardQaResumeBtn}>
+                  <Text style={styles.boardQaResumeTxt}>▶ كمّل الشرح</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {boardQaNote.answer ? (
+              <Text style={styles.boardQaBody}>{formatFormulaText(boardQaNote.answer)}</Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* FINAL STAGE: KNOWUNITY SPLIT EXAM-TRAP CARD INSIDE BOARD */}
         {showTrapOnBoard && segment.trapWrong && segment.trapRight ? (
@@ -932,22 +940,83 @@ const styles = StyleSheet.create({
   container: { width: '100%', gap: 12 },
   board: {
     width: '100%',
-    backgroundColor: '#0E1225',
+    minHeight: 540,
+    backgroundColor: '#0D1224',
     borderColor: 'rgba(167, 139, 250, 0.48)',
     borderWidth: 1.5,
     borderRadius: 22,
-    padding: 18,
+    padding: 22,
     alignItems: 'center',
-    gap: 10,
+    gap: 14,
     ...(Platform.OS === 'web'
       ? {
+          minHeight: '72vh',
           backgroundImage:
-            'radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.14), transparent 48%), radial-gradient(circle at 84% 80%, rgba(139, 92, 246, 0.20), transparent 52%), radial-gradient(rgba(196, 181, 253, 0.17) 1.1px, transparent 1.1px)',
-          backgroundSize: '100% 100%, 100% 100%, 20px 20px',
-          boxShadow: 'inset 0 0 46px rgba(6, 8, 20, 0.6), 0 14px 36px rgba(13, 11, 26, 0.32)',
+            'radial-gradient(circle at 16% 18%, rgba(56, 189, 248, 0.11), transparent 48%), radial-gradient(circle at 84% 80%, rgba(139, 92, 246, 0.15), transparent 52%), radial-gradient(rgba(196, 181, 253, 0.15) 1.1px, transparent 1.1px)',
+          backgroundSize: '100% 100%, 100% 100%, 22px 22px',
+          boxShadow: 'inset 0 0 54px rgba(6, 8, 20, 0.68), 0 14px 36px rgba(13, 11, 26, 0.32)',
         }
       : null),
   },
+  chalkBoardTitleBlock: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '94%',
+    marginBottom: 4,
+  },
+  chalkBoardTitleTxt: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FEF08A',
+    textAlign: 'center',
+  },
+  chalkBoardTitleLine: {
+    height: 3,
+    borderRadius: 999,
+    backgroundColor: '#38BDF8',
+  },
+  organizedChalkRow: {
+    width: '100%',
+    flexDirection: 'row-reverse',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(226, 232, 240, 0.11)',
+    borderRadius: 10,
+  },
+  organizedChalkRowActive: {
+    backgroundColor: 'rgba(250, 204, 21, 0.08)',
+    borderBottomColor: 'rgba(250, 204, 21, 0.45)',
+  },
+  organizedChalkNum: {
+    fontSize: 16,
+    fontWeight: '900',
+    minWidth: 24,
+    textAlign: 'right',
+    lineHeight: 27,
+  },
+  boardQaBox: {
+    width: '100%',
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#38BDF8',
+    backgroundColor: 'rgba(8, 145, 178, 0.16)',
+    gap: 6,
+    marginTop: 4,
+  },
+  boardQaHeader: { flex: 1, fontSize: 13, fontWeight: '900', color: '#67E8F9', textAlign: 'right' },
+  boardQaBody: { fontSize: 14.5, fontWeight: '700', color: '#F8FAFC', textAlign: 'right', lineHeight: 23 },
+  boardQaResumeBtn: {
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  boardQaResumeTxt: { fontSize: 12, fontWeight: '900', color: '#FFFFFF' },
   boardTopBar: {
     width: '100%',
     flexDirection: 'row',

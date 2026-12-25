@@ -45,6 +45,8 @@ import { tokenizeGlossaryText, extractGlossaryForSegment } from '../data/glossar
 import { styles } from '../styles/tutorModalStyles';
 
 
+const getClockMs = () => Date.now();
+
 export default function TutorModal({ theme, visible, user, selectedSubject, initialLesson = null, initialQuestion = null, onClose }) {
   const { width } = useWindowDimensions();
   const isWide = width >= 840;
@@ -53,6 +55,13 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const [isHoldingTalk, setIsHoldingTalk] = useState(false);
   const pttTranscriptRef = useRef('');
   const pttRecRef = useRef(null);
+  const pttHoldStartRef = useRef(0);
+  const wasPlayingAtPttStartRef = useRef(false);
+  const shouldAutoResumeAfterQaRef = useRef(false);
+  const [activeSpokenText, setActiveSpokenText] = useState('');
+  const [boardQaNote, setBoardQaNote] = useState(null);
+  const [showInlineBoardInput, setShowInlineBoardInput] = useState(false);
+  const [inlineBoardDraft, setInlineBoardDraft] = useState('');
   const sys = SYSTEM_CONFIG[user?.system] || SYSTEM_CONFIG.thanawiya;
   const gradeObj = sys.grades.find((g) => g.id === user?.grade) || sys.grades[0];
   const tracksList = getTracksForGrade(user?.system, gradeObj.id);
@@ -728,6 +737,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
       setMascotState('idle');
       setActiveBeatKind('idle');
       setActiveStepIndex(-1);
+      setActiveSpokenText('');
       setBeatProgress(1);
       setPausedBeatIdx(0);
       return;
@@ -743,6 +753,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     const activateVisualsNow = () => {
       if (sessionId !== beatSessionRef.current) return;
       setIsPreparingVoice(false);
+      setActiveSpokenText(beat.text);
       setActiveBeatKind(beat.kind);
       setActiveStepIndex(beat.kind === 'step' ? beat.stepIndex : -1);
       setBeatWriteRatio(typeof beat.writeRatio === 'number' ? beat.writeRatio : 0.55);
@@ -798,6 +809,19 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, loadingIntro, segments, voiceEnabled]);
 
+  const resumeLessonFromCurrentSpot = () => {
+    const seg = segments[segIdx] || segments[0];
+    if (!seg) return;
+    const beats = buildSegmentBeats(seg, segIdx === 0);
+    if (beats.length === 0) return;
+    const resumeIdx = pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
+    setShowInlineBoardInput(false);
+    beatSessionRef.current += 1;
+    const myId = beatSessionRef.current;
+    setIsLessonPlaying(true);
+    playBeatAt(beats, resumeIdx, myId);
+  };
+
   const handleToggleStartPauseLesson = () => {
     unlockTutorAudio();
     if (isLessonPlaying) {
@@ -810,10 +834,118 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
     const beats = buildSegmentBeats(seg, segIdx === 0);
     if (beats.length === 0) return;
     const startIdx = pausedBeatIdx < beats.length ? pausedBeatIdx : 0;
+    if (startIdx === 0) {
+      setRevealedCount(0);
+      setBoardQaNote(null);
+      setActiveBeatKind('idle');
+      setActiveStepIndex(-1);
+    }
+    setShowInlineBoardInput(false);
     beatSessionRef.current += 1;
     const myId = beatSessionRef.current;
     setIsLessonPlaying(true);
     playBeatAt(beats, startIdx, myId);
+  };
+
+  // Answer student interruption RIGHT on the chalkboard (verbal-only OR chalk note on board), then auto-resume!
+  const handleInlineBoardQuestion = async (rawQuestion) => {
+    const qText = String(rawQuestion || '').trim();
+    if (!qText || sendingChat) return;
+    const shouldResume = shouldAutoResumeAfterQaRef.current || pausedBeatIdx > 0;
+    shouldAutoResumeAfterQaRef.current = false;
+
+    unlockTutorAudio();
+    stopSyncedLesson();
+    setShowInlineBoardInput(false);
+    setInlineBoardDraft('');
+    setSendingChat(true);
+    setMascotState('thinking');
+    setBoardQaNote({
+      status: 'thinking',
+      question: qText,
+      answer: '',
+      writeOnBoard: false,
+    });
+
+    const nextHistory = [...chatHistory, { role: 'user', text: qText, imageUri: null }];
+    setChatHistory(nextHistory);
+
+    try {
+      const res = await fetch(`${PUBLIC_APP_URL}/api/tutor`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'chat',
+          tutorMode,
+          userId: user?.id || user?.identifier || '',
+          gradeId: gradeObj.id,
+          subjectId: subjObj.id,
+          gradeName: gradeObj.name,
+          subjectName: subjObj.name,
+          unitTitle,
+          lessonTitle: `${lessonTitle} (${currentSegment?.title || ''})`,
+          message: qText,
+          history: nextHistory.slice(-4).map((m) => ({ role: m.role, text: m.text })),
+          lessonFacts,
+        }),
+      });
+      const data = await res.json();
+      if (typeof data?.dailyQuota?.remaining === 'number') {
+        setDailyRemaining(data.dailyQuota.remaining);
+      }
+      const reply =
+        data?.reply || 'سؤال ممتاز يا بطل! الفكرة ببساطة مرتبطة بالعلاقة الأساسية للدرس، ويلا نكمّل الشرح مع بعض.';
+      const needsBoardWriting =
+        /(سبورة|اكتب|مثال|قانون|معادلة|رسم|وضح|خطوات|فرق|قارن|برهان|استنتاج)/.test(qText) ||
+        /[=→←∝÷×]/.test(reply);
+
+      setChatHistory((prev) => [...prev, { role: 'tutor', text: reply, qaCached: Boolean(data?.qaCached) }]);
+      setBoardQaNote({
+        status: 'answering',
+        question: qText,
+        answer: reply,
+        writeOnBoard: needsBoardWriting,
+      });
+      setSendingChat(false);
+
+      const autoContinue = () => {
+        setMascotState('idle');
+        if (shouldResume) {
+          setTimeout(() => {
+            resumeLessonFromCurrentSpot();
+          }, 650);
+        }
+      };
+
+      if (voiceEnabled) {
+        const talkEmotion = resolveTalkingEmotion(reply);
+        speakTutorText(reply, {
+          voice: voicePersona,
+          rate: speechRate,
+          onProvider: () => {},
+          onStart: () => setMascotState(talkEmotion),
+          onEnd: autoContinue,
+        });
+      } else {
+        setMascotState('idle');
+        if (shouldResume) {
+          setTimeout(autoContinue, 3200);
+        }
+      }
+    } catch {
+      const fallback = 'تعذر الاتصال اللحظي — هنكمّل الشرح دلوقتي وتقدر تسألني تاني في أي لحظة.';
+      setBoardQaNote({
+        status: 'answering',
+        question: qText,
+        answer: fallback,
+        writeOnBoard: false,
+      });
+      setSendingChat(false);
+      setMascotState('idle');
+      if (shouldResume) {
+        setTimeout(() => resumeLessonFromCurrentSpot(), 1200);
+      }
+    }
   };
 
   // Auto-open initialQuestion (from "اشرحلي غلطتي على السبورة")
@@ -830,6 +962,9 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   // GoPrep-style Push-to-Talk (Hold Spacebar on Desktop OR Press-and-Hold Mic on Mobile)
   const startPushToTalk = () => {
     if (isHoldingTalk) return;
+    wasPlayingAtPttStartRef.current = isLessonPlaying;
+    shouldAutoResumeAfterQaRef.current = isLessonPlaying || pausedBeatIdx > 0;
+    pttHoldStartRef.current = getClockMs();
     stopSyncedLesson();
     setIsHoldingTalk(true);
     setMascotState('listening');
@@ -861,22 +996,46 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
   const endPushToTalk = () => {
     if (!isHoldingTalk) return;
     setIsHoldingTalk(false);
-    try {
-      if (pttRecRef.current) {
-        pttRecRef.current.stop();
-        pttRecRef.current = null;
-      }
-    } catch {}
-    setTimeout(() => {
-      const spoken = pttTranscriptRef.current;
+    const nowTs = getClockMs();
+    const holdDurationMs = nowTs - (pttHoldStartRef.current || nowTs);
+    const rec = pttRecRef.current;
+    pttRecRef.current = null;
+
+    let finalized = false;
+    const finishPtt = () => {
+      if (finalized) return;
+      finalized = true;
+      const spoken = String(pttTranscriptRef.current || '').trim();
       pttTranscriptRef.current = '';
+
       if (spoken && spoken.length >= 2) {
-        setStepTab('chat');
-        handleSendChat(spoken);
-      } else {
-        setMascotState('idle');
+        handleInlineBoardQuestion(spoken);
+        return;
       }
-    }, 260);
+
+      // Quick tap on Spacebar (< 450ms) when already paused -> immediately resume from pausedBeatIdx!
+      if (holdDurationMs < 450 && !wasPlayingAtPttStartRef.current && pausedBeatIdx > 0) {
+        setMascotState('idle');
+        resumeLessonFromCurrentSpot();
+        return;
+      }
+
+      // Otherwise stay paused on the chalkboard and show quick inline question input + 1-click resume!
+      setMascotState('idle');
+      setShowInlineBoardInput(true);
+    };
+
+    if (rec) {
+      try {
+        rec.onend = finishPtt;
+        rec.stop();
+      } catch {
+        finishPtt();
+      }
+      setTimeout(finishPtt, 650);
+    } else {
+      setTimeout(finishPtt, 120);
+    }
   };
 
   useEffect(() => {
@@ -1024,7 +1183,7 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
               style={[
                 styles.tutorPanel,
                 {
-                  width: isWide ? 310 : '100%',
+                  width: isWide ? 236 : '100%',
                   backgroundColor: theme.card,
                   borderColor: theme.border,
                 },
@@ -1245,6 +1404,66 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     </View>
                   </View>
 
+                  {/* Inline Quick Question & Instant Resume Strip right on the Chalkboard */}
+                  {showInlineBoardInput && (
+                    <View
+                      style={{
+                        flexDirection: 'row-reverse',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: 10,
+                        borderRadius: 14,
+                        backgroundColor: '#13182E',
+                        borderWidth: 1.5,
+                        borderColor: '#8B5CF6',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <TextInput
+                        value={inlineBoardDraft}
+                        onChangeText={setInlineBoardDraft}
+                        onSubmitEditing={() => {
+                          if (inlineBoardDraft.trim()) handleInlineBoardQuestion(inlineBoardDraft);
+                        }}
+                        placeholder="اسأل سَند هنا... هيرد عليك (شفهيًا أو على السبورة) ويكمّل الشرح من نفس النقطة"
+                        placeholderTextColor="#94A3B8"
+                        style={{
+                          flex: 1,
+                          minWidth: 200,
+                          color: '#FFFFFF',
+                          fontSize: 13.5,
+                          fontWeight: '700',
+                          textAlign: 'right',
+                          paddingVertical: 6,
+                          paddingHorizontal: 10,
+                        }}
+                      />
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (inlineBoardDraft.trim()) handleInlineBoardQuestion(inlineBoardDraft);
+                        }}
+                        style={[styles.canonicalBadge, { backgroundColor: '#0891B2', borderColor: '#67E8F9' }]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>اسأل وكمّل ↵</Text>
+                      </TouchableOpacity>
+                      {pausedBeatIdx > 0 && (
+                        <TouchableOpacity
+                          onPress={resumeLessonFromCurrentSpot}
+                          style={[styles.canonicalBadge, { backgroundColor: '#7C3AED', borderColor: '#C4B5FD' }]}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>▶ كمّل الشرح فورًا</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        onPress={() => setShowInlineBoardInput(false)}
+                        style={{ paddingHorizontal: 6 }}
+                      >
+                        <AppIcon name="close" size={14} color="#CBD5E1" />
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
                   {/* LIVE SYNCED KNOWUNITY-STYLE SMART WHITEBOARD */}
                   <SmartWhiteboard
                     theme={theme}
@@ -1256,6 +1475,8 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
                     activeStepIndex={activeStepIndex}
                     beatProgress={beatProgress}
                     beatWriteRatio={beatWriteRatio}
+                    boardQaNote={boardQaNote}
+                    onResumeLesson={pausedBeatIdx > 0 ? resumeLessonFromCurrentSpot : null}
                     glossary={extractGlossaryForSegment(currentSegment)}
                     activeTerm={activeTerm}
                     onSelectTerm={setActiveTerm}
@@ -1691,19 +1912,40 @@ export default function TutorModal({ theme, visible, user, selectedSubject, init
         segIdx={segIdx}
         totalSegments={segments.length}
         revealedCount={revealedCount}
+        activeBeatKind={activeBeatKind}
+        activeStepIndex={activeStepIndex}
         beatProgress={beatProgress}
+        beatWriteRatio={beatWriteRatio}
+        activeSpokenText={activeSpokenText}
+        pausedBeatIdx={pausedBeatIdx}
         isPlaying={isLessonPlaying}
+        isHoldingTalk={isHoldingTalk}
+        boardQaNote={boardQaNote}
         mascotState={mascotState}
         arrowMap={arrowMap}
         onTogglePlay={handleToggleStartPauseLesson}
+        onRevealAll={() => setRevealedCount((currentSegment?.boardPoints || []).length)}
         onPrevSegment={() => {
           stopSyncedLesson();
+          setPausedBeatIdx(0);
+          setRevealedCount(0);
+          setBoardQaNote(null);
           setSegIdx((i) => Math.max(0, i - 1));
         }}
         onNextSegment={() => {
           stopSyncedLesson();
+          setPausedBeatIdx(0);
+          setRevealedCount(0);
+          setBoardQaNote(null);
           setSegIdx((i) => Math.min(Math.max(0, segments.length - 1), i + 1));
         }}
+        onStartPushToTalk={startPushToTalk}
+        onEndPushToTalk={endPushToTalk}
+        onSubmitInlineQuestion={(q) => {
+          shouldAutoResumeAfterQaRef.current = isLessonPlaying || pausedBeatIdx > 0;
+          handleInlineBoardQuestion(q);
+        }}
+        onResumeLesson={resumeLessonFromCurrentSpot}
         onAskTutor={() => {
           stopSyncedLesson();
           setShowCinemaBoard(false);

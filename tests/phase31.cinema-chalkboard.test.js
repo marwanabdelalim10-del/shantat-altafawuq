@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const ROOT = process.cwd();
 
-test('phase31: LiveChalkDiagram renders progressive chalk strokes and cancels animation loop on unmount', () => {
+test('phase31: LiveChalkDiagram stays blank at progress=0 and draws progressive chalk strokes cleanly', () => {
   const file = path.join(ROOT, 'src', 'components', 'tutor', 'LiveChalkDiagram.js');
   assert.equal(fs.existsSync(file), true);
   const src = fs.readFileSync(file, 'utf8');
@@ -13,6 +13,7 @@ test('phase31: LiveChalkDiagram renders progressive chalk strokes and cancels an
   assert.match(src, /drawPartialLine/);
   assert.match(src, /drawArrow/);
   assert.match(src, /drawCallout/);
+  assert.match(src, /if \(p > 0\.01\)/);
   assert.match(src, /physics/);
   assert.match(src, /biology/);
   assert.match(src, /chemistry/);
@@ -20,29 +21,38 @@ test('phase31: LiveChalkDiagram renders progressive chalk strokes and cancels an
   assert.match(src, /cancelAnimationFrame/);
 });
 
-test('phase31: CinemaWhiteboardModal enforces 100vw x 100vh full-screen chalkboard with live notes and ask-tutor bar', () => {
-  const file = path.join(ROOT, 'src', 'components', 'tutor', 'CinemaWhiteboardModal.js');
-  assert.equal(fs.existsSync(file), true);
-  const src = fs.readFileSync(file, 'utf8');
+test('phase31: CinemaWhiteboardModal & SmartWhiteboard fill large screen area, stay blank during intro, and write title first then organized chalk lines', () => {
+  const cinemaFile = path.join(ROOT, 'src', 'components', 'tutor', 'CinemaWhiteboardModal.js');
+  const smartFile = path.join(ROOT, 'src', 'components', 'SmartWhiteboard.js');
+  const cinemaSrc = fs.readFileSync(cinemaFile, 'utf8');
+  const smartSrc = fs.readFileSync(smartFile, 'utf8');
 
-  assert.match(src, /width:\s*'100vw'/);
-  assert.match(src, /height:\s*'100vh'/);
-  assert.match(src, /position:\s*'fixed'/);
-  assert.match(src, /LiveChalkDiagram/);
-  assert.match(src, /LessonArrowMapCard/);
-  assert.match(src, /TutorMascot3D/);
-  assert.match(src, /وقّف واسأل سَند/);
-  assert.match(src, /keyFormula/);
-  assert.match(src, /examTrap/);
+  // Dominant chalkboard sizing
+  assert.match(cinemaSrc, /width:\s*'100vw'/);
+  assert.match(cinemaSrc, /height:\s*'100vh'/);
+  assert.match(cinemaSrc, /maxWidth:\s*1680/);
+  assert.match(smartSrc, /minHeight:\s*'72vh'/);
+
+  // Strict blank board during welcome intro, then title first, then organized chalk lines
+  assert.match(cinemaSrc, /const isIntroPhase = activeBeatKind === 'welcome'/);
+  assert.match(cinemaSrc, /chalkTitleWrap/);
+  assert.match(cinemaSrc, /chalkLineRow/);
+  assert.match(cinemaSrc, /وقّف واسأل سَند/);
+
+  assert.match(smartSrc, /const isIntroWelcome = activeBeatKind === 'welcome'/);
+  assert.match(smartSrc, /chalkBoardTitleBlock/);
+  assert.match(smartSrc, /organizedChalkRow/);
 });
 
-test('phase31: TutorModal mounts CinemaWhiteboardModal and keeps api/ strictly at 3 top-level files', () => {
+test('phase31: TutorModal supports Spacebar Q&A verbal/chalkboard reply with auto-resume from pausedBeatIdx and keeps api/ at 3 files', () => {
   const tutorPath = path.join(ROOT, 'src', 'screens', 'TutorModal.js');
   const tutorSrc = fs.readFileSync(tutorPath, 'utf8');
 
   assert.match(tutorSrc, /import CinemaWhiteboardModal from '\.\.\/components\/tutor\/CinemaWhiteboardModal'/);
-  assert.match(tutorSrc, /showCinemaBoard/);
-  assert.match(tutorSrc, /السبورة بملء الشاشة/);
+  assert.match(tutorSrc, /resumeLessonFromCurrentSpot/);
+  assert.match(tutorSrc, /handleInlineBoardQuestion/);
+  assert.match(tutorSrc, /needsBoardWriting/);
+  assert.match(tutorSrc, /boardQaNote/);
   assert.match(tutorSrc, /<CinemaWhiteboardModal/);
 
   const apiFiles = fs

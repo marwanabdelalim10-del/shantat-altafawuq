@@ -296,7 +296,14 @@ function drawConceptFlow(ctx, W, H, p, points = []) {
   });
 }
 
-function LiveChalkDiagram({ subjectId = '', lessonTitle = '', boardPoints = [], progress = 1, isTalking = false }) {
+function LiveChalkDiagram({
+  subjectId = '',
+  lessonTitle = '',
+  boardPoints = [],
+  progress = 1,
+  isTalking = false,
+  height = 310,
+}) {
   const canvasRef = useRef(null);
   const propsRef = useRef({ subjectId, lessonTitle, boardPoints, progress, isTalking });
 
@@ -312,8 +319,8 @@ function LiveChalkDiagram({ subjectId = '', lessonTitle = '', boardPoints = [], 
     if (!ctx) return undefined;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = 680;
-    const H = 300;
+    const W = 780;
+    const H = 340;
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -324,35 +331,37 @@ function LiveChalkDiagram({ subjectId = '', lessonTitle = '', boardPoints = [], 
     const render = (now) => {
       const t = (now - startTs) / 1000;
       const cur = propsRef.current;
-      const p = cur.isTalking ? Math.max(0.18, Math.min(1, Number(cur.progress) || 0.25)) : 1;
+      const p = Math.max(0, Math.min(1, Number(cur.progress) || 0));
 
       ctx.clearRect(0, 0, W, H);
 
       // Subtle chalkboard grid texture
-      ctx.strokeStyle = 'rgba(196, 181, 253, 0.06)';
+      ctx.strokeStyle = 'rgba(196, 181, 253, 0.05)';
       ctx.lineWidth = 1;
-      for (let x = 34; x < W; x += 34) {
+      for (let x = 36; x < W; x += 36) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, H);
         ctx.stroke();
       }
-      for (let y = 34; y < H; y += 34) {
+      for (let y = 36; y < H; y += 36) {
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(W, y);
         ctx.stroke();
       }
 
-      const kind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
-      if (kind === 'physics') {
-        drawPhysicsCircuit(ctx, W, H, p, t);
-      } else if (kind === 'biology') {
-        drawBiologyLungs(ctx, W, H, p);
-      } else if (kind === 'chemistry') {
-        drawChemistryEnergy(ctx, W, H, p);
-      } else {
-        drawConceptFlow(ctx, W, H, p, cur.boardPoints);
+      if (p > 0.01) {
+        const kind = pickDiagramKind(cur.subjectId, cur.lessonTitle);
+        if (kind === 'physics') {
+          drawPhysicsCircuit(ctx, W, H, p, t);
+        } else if (kind === 'biology') {
+          drawBiologyLungs(ctx, W, H, p);
+        } else if (kind === 'chemistry') {
+          drawChemistryEnergy(ctx, W, H, p);
+        } else {
+          drawConceptFlow(ctx, W, H, p, cur.boardPoints);
+        }
       }
 
       rafId = window.requestAnimationFrame(render);
@@ -370,7 +379,7 @@ function LiveChalkDiagram({ subjectId = '', lessonTitle = '', boardPoints = [], 
     <View style={{ width: '100%', alignItems: 'center', justifyContent: 'center' }}>
       <canvas
         ref={canvasRef}
-        style={{ width: '100%', maxWidth: 760, height: 280, display: 'block' }}
+        style={{ width: '100%', maxWidth: 920, height, display: 'block' }}
       />
     </View>
   );
