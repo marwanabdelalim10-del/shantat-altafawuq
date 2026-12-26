@@ -1,20 +1,49 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 
-function CurvedConnectorSvg({ color = '#A78BFA', label = '', isLtr = false }) {
+function CurvedConnectorSvg({ color = '#A78BFA', label = '', isLtr = false, vertical = false }) {
   if (Platform.OS !== 'web') {
-    const arrowChar = isLtr ? '→' : '←';
+    const arrowChar = vertical ? '↓' : isLtr ? '→' : '←';
     return (
-      <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', padding: 4 }}>
         <Text style={{ fontSize: 13, fontWeight: '800', color }}>
           {label ? `${label} ${arrowChar}` : arrowChar}
         </Text>
       </View>
     );
   }
+
+  if (vertical) {
+    return (
+      <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 2 }}>
+        <svg width="110" height="40" viewBox="0 0 110 40" fill="none" style={{ flexShrink: 0 }}>
+          <path
+            d="M36 4 C28 16, 28 24, 36 35"
+            stroke={color}
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeDasharray="4 3"
+          />
+          <path
+            d="M30 29 L36 36 L42 29"
+            stroke={color}
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          {label ? (
+            <text x="68" y="24" textAnchor="middle" fill={color} fontSize="12.5" fontWeight="800">
+              {label}
+            </text>
+          ) : null}
+        </svg>
+      </View>
+    );
+  }
+
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-      <svg width="86" height="46" viewBox="0 0 92 48" fill="none" style={{ flexShrink: 0 }}>
+    <View style={{ alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
+      <svg width="84" height="46" viewBox="0 0 92 48" fill="none" style={{ flexShrink: 0 }}>
         <g transform={isLtr ? 'translate(92,0) scale(-1,1)' : undefined}>
           <path
             d="M84 26 C64 8, 34 8, 12 25"
@@ -79,31 +108,66 @@ function getVisualColors(boardTheme = 'dark') {
 }
 
 /**
- * Crisp Vector/DOM Renderer for all 5 bespoke `sceneVisual` diagrams.
- * Respects subject direction (RTL for Arabic/Arabic-medium, LTR for foreign languages)
- * without double-reversing flexDirection on `<html dir="rtl">` web documents.
+ * Crisp Responsive Vector/DOM Renderer for all 5 bespoke `sceneVisual` diagrams.
+ * - Adapts seamlessly across phones (360px), tablets (768px), laptops, and wide monitors
+ * - Enforces equal-height symmetrical boxes (2x2 or 3x1 grid, zero orphan stretched boxes)
+ * - Rotates curved connector arrows downwards automatically when boxes stack on mobile
  */
 export default function BespokeSceneVisualCard({
   sceneVisual,
   boardTheme = 'dark',
   isLtr = false,
 }) {
+  const { width } = useWindowDimensions();
+  const isCompact = width < 680;
+  const isMedium = width >= 680 && width < 960;
+
   if (!sceneVisual || !sceneVisual.type) return null;
   const c = getVisualColors(boardTheme);
-  const rowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const rowDir = isCompact
+    ? 'column'
+    : Platform.OS === 'web'
+      ? 'row'
+      : isLtr
+        ? 'row'
+        : 'row-reverse';
   const textDir = isLtr ? 'left' : 'right';
   const webDirStyle = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
 
-  // 1. CONCEPT BRIDGE (Two balanced cards connected by a curved artistic SVG arrow)
+  const getSymmetricalGridStyle = (count) => {
+    if (Platform.OS === 'web') {
+      const cols = isCompact ? 1 : count === 3 && !isMedium ? 3 : 2;
+      return {
+        display: 'grid',
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gap: 12,
+        width: '100%',
+      };
+    }
+    return {
+      flexDirection: isCompact ? 'column' : isLtr ? 'row' : 'row-reverse',
+      flexWrap: 'wrap',
+      gap: 12,
+    };
+  };
+
+  // 1. CONCEPT BRIDGE (Two equal-height balanced cards connected by a curved SVG arrow)
   if (sceneVisual.type === 'concept_bridge') {
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
+      <View
+        style={[
+          styles.outerCard,
+          isCompact && { padding: 14, gap: 11 },
+          { backgroundColor: c.surface, borderColor: c.border },
+          webDirStyle,
+        ]}
+      >
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.purple }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={[styles.bridgeRow, { flexDirection: rowDir }]}>
-          <View style={[styles.bridgeBox, { backgroundColor: c.bg, borderColor: c.orange }]}>
+        <View style={[styles.bridgeRow, { flexDirection: rowDir, alignItems: 'stretch' }]}>
+          <View style={[styles.bridgeBox, isCompact && { minWidth: 0, width: '100%' }, { backgroundColor: c.bg, borderColor: c.orange }]}>
             <Text style={[styles.boxTitle, { color: c.orange }]}>{sceneVisual.leftTitle || ''}</Text>
             {(sceneVisual.leftItems || []).map((it, i) => (
               <Text key={i} style={[styles.boxItem, { color: c.ink }]}>
@@ -112,9 +176,14 @@ export default function BespokeSceneVisualCard({
             ))}
           </View>
 
-          <CurvedConnectorSvg color={c.purple} label={isLtr ? 'leads to' : 'يؤدي إلى'} isLtr={isLtr} />
+          <CurvedConnectorSvg
+            color={c.purple}
+            label={isLtr ? 'leads to' : 'يؤدي إلى'}
+            isLtr={isLtr}
+            vertical={isCompact}
+          />
 
-          <View style={[styles.bridgeBox, { backgroundColor: c.bg, borderColor: c.green }]}>
+          <View style={[styles.bridgeBox, isCompact && { minWidth: 0, width: '100%' }, { backgroundColor: c.bg, borderColor: c.green }]}>
             <Text style={[styles.boxTitle, { color: c.green }]}>{sceneVisual.rightTitle || ''}</Text>
             {(sceneVisual.rightItems || []).map((it, i) => (
               <Text key={i} style={[styles.boxItem, { color: c.ink }]}>
@@ -131,22 +200,37 @@ export default function BespokeSceneVisualCard({
     );
   }
 
-  // 2. EVIDENCE CHAIN (3 crisp step cards connected by curved SVG arrows + conclusion strip)
+  // 2. EVIDENCE CHAIN (3 crisp equal-height step cards connected by curved SVG arrows + conclusion strip)
   if (sceneVisual.type === 'evidence_chain') {
     const steps = Array.isArray(sceneVisual.steps) ? sceneVisual.steps : [];
     const stepColors = [c.blue, c.purple, c.green];
+    const stackChain = width < 820;
+    const chainDir = stackChain
+      ? 'column'
+      : Platform.OS === 'web'
+        ? 'row'
+        : isLtr
+          ? 'row'
+          : 'row-reverse';
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
+      <View
+        style={[
+          styles.outerCard,
+          isCompact && { padding: 14, gap: 11 },
+          { backgroundColor: c.surface, borderColor: c.border },
+          webDirStyle,
+        ]}
+      >
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.blue }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={[styles.chainWrap, { flexDirection: rowDir }]}>
+        <View style={[styles.chainWrap, { flexDirection: chainDir, alignItems: 'stretch' }]}>
           {steps.map((st, idx) => {
             const col = stepColors[idx % stepColors.length];
             return (
               <React.Fragment key={idx}>
-                <View style={[styles.chainBox, { backgroundColor: c.bg, borderColor: col }]}>
+                <View style={[styles.chainBox, stackChain && { minWidth: 0, width: '100%' }, { backgroundColor: c.bg, borderColor: col }]}>
                   <Text style={[styles.boxTitle, { color: col }]}>{st.from}</Text>
                   <Text style={[styles.boxItem, { color: c.ink }]}>{st.to}</Text>
                   {st.tag ? (
@@ -158,6 +242,7 @@ export default function BespokeSceneVisualCard({
                     color={col}
                     label={isLtr ? (idx === 0 ? 'also' : 'then') : idx === 0 ? 'وكذلك' : 'ثم'}
                     isLtr={isLtr}
+                    vertical={stackChain}
                   />
                 ) : null}
               </React.Fragment>
@@ -174,18 +259,32 @@ export default function BespokeSceneVisualCard({
     );
   }
 
-  // 3. RHETORIC MAP (Clean spacious grid of literary/rhetoric cards)
+  // 3. RHETORIC MAP (Symmetrical 2x2 or 3x1 equal-height grid of literary/rhetoric cards)
   if (sceneVisual.type === 'rhetoric_map') {
     const rows = Array.isArray(sceneVisual.rows) ? sceneVisual.rows : [];
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
+      <View
+        style={[
+          styles.outerCard,
+          isCompact && { padding: 14, gap: 11 },
+          { backgroundColor: c.surface, borderColor: c.border },
+          webDirStyle,
+        ]}
+      >
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.purple }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={[styles.gridWrap, { flexDirection: rowDir }]}>
+        <View style={getSymmetricalGridStyle(rows.length)}>
           {rows.map((row, idx) => (
-            <View key={idx} style={[styles.rhetoricCard, { backgroundColor: c.bg, borderColor: c.border }]}>
+            <View
+              key={idx}
+              style={[
+                styles.rhetoricCard,
+                Platform.OS !== 'web' && { flexBasis: isCompact ? '100%' : '47%' },
+                { backgroundColor: c.bg, borderColor: c.border },
+              ]}
+            >
               <Text style={[styles.rhetoricQuote, { color: c.purple, textAlign: textDir }]}>{row.quote}</Text>
               <Text style={[styles.rhetoricKind, { color: c.ink, textAlign: textDir }]}>{row.kind}</Text>
               <Text style={[styles.rhetoricEffect, { color: c.muted, textAlign: textDir }]}>{row.effect}</Text>
@@ -196,21 +295,35 @@ export default function BespokeSceneVisualCard({
     );
   }
 
-  // 4. GRAMMAR TREE (Spacious crisp parsing cards with color-coded borders)
+  // 4. GRAMMAR TREE (Symmetrical 2x2 or 3x1 equal-height parsing cards with color-coded borders)
   if (sceneVisual.type === 'grammar_tree') {
     const nodes = Array.isArray(sceneVisual.nodes) ? sceneVisual.nodes : [];
     const nodeColors = [c.green, c.purple, c.amber, c.blue];
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
+      <View
+        style={[
+          styles.outerCard,
+          isCompact && { padding: 14, gap: 11 },
+          { backgroundColor: c.surface, borderColor: c.border },
+          webDirStyle,
+        ]}
+      >
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.green }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={[styles.gridWrap, { flexDirection: rowDir }]}>
+        <View style={getSymmetricalGridStyle(nodes.length)}>
           {nodes.map((nd, idx) => {
             const col = nodeColors[idx % nodeColors.length];
             return (
-              <View key={idx} style={[styles.grammarCard, { backgroundColor: c.bg, borderColor: col }]}>
+              <View
+                key={idx}
+                style={[
+                  styles.grammarCard,
+                  Platform.OS !== 'web' && { flexBasis: isCompact ? '100%' : '47%' },
+                  { backgroundColor: c.bg, borderColor: col },
+                ]}
+              >
                 <Text style={[styles.grammarWord, { color: col }]}>{nd.word}</Text>
                 <Text style={[styles.grammarParse, { color: c.ink }]}>{nd.parse}</Text>
                 {nd.note ? (
@@ -224,16 +337,23 @@ export default function BespokeSceneVisualCard({
     );
   }
 
-  // 5. EXAM COMPARE (Two clear side-by-side cards: Guaranteed Rules vs Distractors)
+  // 5. EXAM COMPARE (Two symmetrical equal-height cards: Guaranteed Rules vs Distractors)
   if (sceneVisual.type === 'exam_compare') {
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
+      <View
+        style={[
+          styles.outerCard,
+          isCompact && { padding: 14, gap: 11 },
+          { backgroundColor: c.surface, borderColor: c.border },
+          webDirStyle,
+        ]}
+      >
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.amber }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={[styles.bridgeRow, { flexDirection: rowDir }]}>
-          <View style={[styles.bridgeBox, { backgroundColor: c.greenSoft, borderColor: c.green }]}>
+        <View style={[styles.bridgeRow, { flexDirection: rowDir, alignItems: 'stretch' }]}>
+          <View style={[styles.bridgeBox, isCompact && { minWidth: 0, width: '100%' }, { backgroundColor: c.greenSoft, borderColor: c.green }]}>
             <Text style={[styles.boxTitle, { color: c.green }]}>{sceneVisual.rightTitle || '✔ ثوابت الدرس المضمونة'}</Text>
             {(sceneVisual.rightPoints || []).map((pt, i) => (
               <Text key={i} style={[styles.compareItem, { color: c.ink, textAlign: textDir }]}>
@@ -242,7 +362,7 @@ export default function BespokeSceneVisualCard({
             ))}
           </View>
 
-          <View style={[styles.bridgeBox, { backgroundColor: c.redSoft, borderColor: c.red }]}>
+          <View style={[styles.bridgeBox, isCompact && { minWidth: 0, width: '100%' }, { backgroundColor: c.redSoft, borderColor: c.red }]}>
             <Text style={[styles.boxTitle, { color: c.red }]}>{sceneVisual.wrongTitle || '✖ عبارات مخالفة تُستبعد'}</Text>
             {(sceneVisual.wrongPoints || []).map((pt, i) => (
               <Text key={i} style={[styles.compareItem, { color: c.ink, textAlign: textDir }]}>
@@ -273,19 +393,18 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   bridgeRow: {
-    flexWrap: 'wrap',
-    alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   bridgeBox: {
     flex: 1,
-    minWidth: 230,
+    minWidth: 210,
     borderRadius: 16,
     borderWidth: 2,
     padding: 14,
     gap: 8,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   boxTitle: {
     fontSize: 15.5,
@@ -310,19 +429,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   chainWrap: {
-    flexWrap: 'wrap',
-    alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
   chainBox: {
     flex: 1,
-    minWidth: 175,
+    minWidth: 165,
     borderRadius: 16,
     borderWidth: 2,
     padding: 13,
     gap: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   tagTxt: {
     fontSize: 12.5,
@@ -341,17 +459,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
   },
-  gridWrap: {
-    flexWrap: 'wrap',
-    gap: 12,
-  },
   rhetoricCard: {
-    flex: 1,
-    minWidth: 195,
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
-    gap: 5,
+    gap: 6,
+    justifyContent: 'center',
   },
   rhetoricQuote: {
     fontSize: 15.5,
@@ -367,13 +480,12 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   grammarCard: {
-    flex: 1,
-    minWidth: 205,
     borderRadius: 16,
     borderWidth: 2,
     padding: 14,
     gap: 6,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   grammarWord: {
     fontSize: 15.5,

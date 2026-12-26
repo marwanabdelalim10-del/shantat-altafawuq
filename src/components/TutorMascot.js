@@ -97,8 +97,24 @@ export const SUBJECT_PERSONAS = {
 // Expressive Pixar-style Animated Mascot for Shantat Al-Tafawuq
 // Adapts outfit & persona badge to the student's current subject
 // States: 'idle' | 'talking' | 'thinking' | 'celebrating'
-export default function TutorMascot({ state = 'idle', subjectId = 'arabic', theme, size = 1 }) {
+export default function TutorMascot({
+  state = 'idle',
+  subjectId = 'arabic',
+  tutorMode = 'calm',
+  compact = false,
+  theme,
+  size = 1,
+}) {
   const persona = SUBJECT_PERSONAS[subjectId] || SUBJECT_PERSONAS.arabic;
+  // Resting idle state stays calm & pleasant; active speaking reflects chosen persona!
+  const effectiveState =
+    state === 'talking'
+      ? tutorMode === 'fun'
+        ? 'talking_fun'
+        : tutorMode === 'strict'
+          ? 'talking_strict'
+          : 'talking'
+      : state;
 
   const [floatAnim] = useState(() => new Animated.Value(0));
   const [talkAnim] = useState(() => new Animated.Value(0));
@@ -116,21 +132,26 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
   }, [floatAnim]);
 
   useEffect(() => {
-    if (state !== 'talking') {
+    const isSpeakingNow =
+      effectiveState === 'talking' ||
+      effectiveState === 'talking_fun' ||
+      effectiveState === 'talking_strict';
+    if (!isSpeakingNow) {
       talkAnim.setValue(0);
       return undefined;
     }
+    const beatMs = tutorMode === 'strict' ? 145 : tutorMode === 'fun' ? 155 : 185;
     const talkLoop = Animated.loop(
       Animated.sequence([
-        Animated.timing(talkAnim, { toValue: 1, duration: 180, useNativeDriver: false }),
-        Animated.timing(talkAnim, { toValue: 0.25, duration: 150, useNativeDriver: false }),
-        Animated.timing(talkAnim, { toValue: 0.9, duration: 170, useNativeDriver: false }),
-        Animated.timing(talkAnim, { toValue: 0, duration: 180, useNativeDriver: false }),
+        Animated.timing(talkAnim, { toValue: 1, duration: beatMs, useNativeDriver: false }),
+        Animated.timing(talkAnim, { toValue: 0.25, duration: beatMs - 20, useNativeDriver: false }),
+        Animated.timing(talkAnim, { toValue: 0.9, duration: beatMs, useNativeDriver: false }),
+        Animated.timing(talkAnim, { toValue: 0, duration: beatMs, useNativeDriver: false }),
       ])
     );
     talkLoop.start();
     return () => talkLoop.stop();
-  }, [state, talkAnim]);
+  }, [effectiveState, tutorMode, talkAnim]);
 
   useEffect(() => {
     if (state !== 'thinking' && state !== 'celebrating') {
@@ -156,48 +177,59 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
     outputRange: ['0deg', '-2.5deg', '2.5deg'],
   });
 
-  const stateBadge =
-    state === 'listening'
-      ? { text: 'سامعك — اتكلم الآن', color: '#22D3EE' }
-      : state === 'talking_strict'
-        ? { text: 'ركّز كويس هنا!', color: '#FB7185' }
-        : state === 'talking_fun'
-          ? { text: 'يلا نفهمها بضحكة!', color: '#F59E0B' }
-          : state === 'talking'
-            ? { text: 'بيشرحلك الآن...', color: '#8B5CF6' }
-            : state === 'thinking'
-              ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
-              : state === 'celebrating' || state === 'happy'
-                ? { text: 'ممتاز!', color: '#10B981' }
-                : state === 'sad'
-                  ? { text: 'لا تقلق، نجرب تاني', color: '#60A5FA' }
-                  : state === 'angry' || state === 'strict'
-                    ? { text: 'ركّز معايا كويس!', color: '#FB7185' }
-                    : { text: persona.title, color: theme?.teal || '#6D28D9' };
+  const modeAccent =
+    tutorMode === 'strict'
+      ? { primary: '#FB923C', secondary: '#FB7185', idleText: `${persona.title} • أسلوب حازم` }
+      : tutorMode === 'fun'
+        ? { primary: '#A855F7', secondary: '#F59E0B', idleText: `${persona.title} • أسلوب مرح` }
+        : { primary: '#0891B2', secondary: '#22D3EE', idleText: `${persona.title} • أسلوب هادئ` };
 
-  const WAVE_BARS = [16, 26, 40, 28, 52, 68, 44, 78, 86, 58, 72, 46, 46, 72, 86, 76, 52, 64, 42, 28, 38, 24, 18, 14];
+  const stateBadge =
+    effectiveState === 'listening'
+      ? { text: 'سامعك — اتكلم الآن', color: '#22D3EE' }
+      : effectiveState === 'talking_strict'
+        ? { text: 'يشرح بتركيز وحزم...', color: '#FB923C' }
+        : effectiveState === 'talking_fun'
+          ? { text: 'يشرح بروح مرحة...', color: '#A855F7' }
+          : effectiveState === 'talking'
+            ? { text: 'يشرح بهدوء خطوة بخطوة...', color: '#0891B2' }
+            : effectiveState === 'thinking'
+              ? { text: 'بيجهّز الإجابة...', color: '#F59E0B' }
+              : effectiveState === 'celebrating' || effectiveState === 'happy'
+                ? { text: 'ممتاز يا بطل!', color: '#10B981' }
+                : effectiveState === 'sad'
+                  ? { text: 'لا تقلق، نجرب تاني', color: '#60A5FA' }
+                  : effectiveState === 'angry' || effectiveState === 'strict'
+                    ? { text: 'ركّز معايا كويس!', color: '#FB7185' }
+                    : { text: modeAccent.idleText, color: modeAccent.primary };
+
+  const WAVE_BARS = compact
+    ? [18, 34, 52, 74, 86, 62, 46, 62, 86, 74, 52, 34, 18]
+    : [16, 26, 40, 28, 52, 68, 44, 78, 86, 58, 72, 46, 46, 72, 86, 76, 52, 64, 42, 28, 38, 24, 18, 14];
   const isWaveActive =
-    state === 'talking' ||
-    state === 'talking_fun' ||
-    state === 'talking_strict' ||
-    state === 'listening';
+    effectiveState === 'talking' ||
+    effectiveState === 'talking_fun' ||
+    effectiveState === 'talking_strict' ||
+    effectiveState === 'listening';
+  const stagePx = compact ? 104 : 148;
 
   return (
-    <View style={[styles.wrap, { transform: [{ scale: size }] }]}>
-      <View style={styles.stage3D}>
+    <View style={[styles.wrap, compact && { gap: 3 }, { transform: [{ scale: size }] }]}>
+      <View style={[styles.stage3D, { width: stagePx, height: stagePx }]}>
         {Platform.OS === 'web' ? (
           <TutorMascot3D
-            state={state === 'listening' ? 'thinking' : state}
+            state={effectiveState === 'listening' ? 'thinking' : effectiveState}
             subjectId={subjectId}
-            size={156}
+            size={stagePx}
           />
         ) : (
           <>
             <Animated.View
               style={[
                 styles.pixarGlow,
+                compact && { width: 84, height: 84, borderRadius: 42 },
                 {
-                  backgroundColor: stateBadge.color || '#8B5CF6',
+                  backgroundColor: stateBadge.color || modeAccent.primary,
                   opacity: isWaveActive ? 0.34 : 0.2,
                   transform: [{ scale: isWaveActive ? talkScale : 1 }],
                 },
@@ -209,13 +241,17 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
                 {
                   transform: [
                     { translateY: floatAnim },
-                    { scale: isWaveActive ? talkScale : state === 'celebrating' || state === 'happy' ? 1.07 : 1 },
-                    { rotate: state === 'talking' ? talkTilt : '0deg' },
+                    { scale: isWaveActive ? talkScale : effectiveState === 'celebrating' || effectiveState === 'happy' ? 1.07 : 1 },
+                    { rotate: isWaveActive ? talkTilt : '0deg' },
                   ],
                 },
               ]}
             >
-              <Image source={MASCOT_PIXAR_3D} style={styles.pixarImg} resizeMode="contain" />
+              <Image
+                source={MASCOT_PIXAR_3D}
+                style={[styles.pixarImg, compact && { width: 92, height: 104 }]}
+                resizeMode="contain"
+              />
             </Animated.View>
           </>
         )}
@@ -238,11 +274,16 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
         )}
       </View>
 
-      {/* 24-Bar Glowing Violet-to-Cyan Audio Waveform */}
-      <View style={styles.waveRow}>
+      {/* Glowing Mode-Tinted Audio Waveform */}
+      <View style={[styles.waveRow, compact && { height: 24, marginVertical: 0 }]}>
         {WAVE_BARS.map((h, i) => {
-          const isLeft = i < 12;
-          const barColor = state === 'listening' ? '#06B6D4' : isLeft ? '#8B5CF6' : '#22D3EE';
+          const isLeft = i < Math.ceil(WAVE_BARS.length / 2);
+          const barColor =
+            effectiveState === 'listening'
+              ? '#06B6D4'
+              : isLeft
+                ? modeAccent.primary
+                : modeAccent.secondary;
           return (
             <Animated.View
               key={i}
@@ -250,13 +291,16 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
                 styles.waveBar,
                 {
                   backgroundColor: barColor,
-                  opacity: isWaveActive ? 0.95 : 0.38,
+                  opacity: isWaveActive ? 0.95 : 0.35,
                   height: isWaveActive
                     ? talkAnim.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [Math.max(4, Math.round(h * 0.2)), Math.max(8, Math.round(h * 0.42))],
+                        outputRange: [
+                          Math.max(4, Math.round(h * (compact ? 0.16 : 0.2))),
+                          Math.max(8, Math.round(h * (compact ? 0.32 : 0.42))),
+                        ],
                       })
-                    : Math.max(4, Math.round(h * 0.22)),
+                    : Math.max(4, Math.round(h * (compact ? 0.16 : 0.22))),
                 },
               ]}
             />
@@ -264,36 +308,18 @@ export default function TutorMascot({ state = 'idle', subjectId = 'arabic', them
         })}
       </View>
 
-      {/* Live Audio Equalizer Bars when Talking */}
-      {state === 'talking' ? (
-        <View style={styles.eqRow}>
-          {[0.55, 1, 0.45, 0.9, 0.65].map((mult, idx) => (
-            <Animated.View
-              key={idx}
-              style={[
-                styles.eqBar,
-                {
-                  height: talkAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [5, Math.round(18 * mult)],
-                  }),
-                },
-              ]}
-            />
-          ))}
-        </View>
-      ) : null}
-
       <View
         style={[
           styles.pill,
           {
-            backgroundColor: theme?.tealSoft || theme?.cardSoft || '#F3EEFF',
-            borderColor: theme?.tealBorder || '#A78BFA',
+            backgroundColor: theme?.cardSoft || '#1E1B4B',
+            borderColor: stateBadge.color || modeAccent.primary,
           },
         ]}
       >
-        <Text style={[styles.pillText, { color: theme?.teal || '#6D28D9' }]}>{stateBadge.text}</Text>
+        <Text style={[styles.pillText, { color: stateBadge.color || modeAccent.primary }]} numberOfLines={1}>
+          {stateBadge.text}
+        </Text>
       </View>
     </View>
   );

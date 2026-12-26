@@ -111,17 +111,19 @@ test('Phase 38: Prototype visual fidelity — BespokeSceneVisualCard + RichAnnot
   for (const token of [
     'BespokeSceneVisualCard',
     'parseRichAnnotationTokens',
+    'computeAnnotationDrawProgress',
     'RichAnnotatedLine',
     'BoardLegendRow',
-    'تظليل للمفتاح',
+    'scrollIntoView',
     'دائرة لموضع الامتحان',
     'توضيح فوق/أسفل الكلمة',
     '#0B1020',
     '#FFF7ED',
     'rgba(250, 204, 21, 0.28)',
     'M 10,20 C 12,4 108,3 114,19',
+    'strokeDashoffset',
   ]) {
-    assert.ok(boardSrc.includes(token), `ContinuousMasterBoard missing Phase 38 visual element: ${token}`);
+    assert.ok(boardSrc.includes(token), `ContinuousMasterBoard missing Phase 38/40 visual element: ${token}`);
   }
 
   for (const visualType of [
@@ -131,7 +133,43 @@ test('Phase 38: Prototype visual fidelity — BespokeSceneVisualCard + RichAnnot
     'grammar_tree',
     'exam_compare',
     'CurvedConnectorSvg',
+    'getSymmetricalGridStyle',
   ]) {
     assert.ok(visualSrc.includes(visualType), `BespokeSceneVisualCard missing: ${visualType}`);
   }
+});
+
+test('Phase 40: Diacritic-aware Arabic glossary, rich exam flashcards, and distinct spoken/visual persona modes', async () => {
+  const { tokenizeGlossaryText, lookupGlossaryTerm } = await import('../src/data/glossaryTerms.js');
+  const {
+    extractDeckCards,
+    adaptSpokenBeatToPersona,
+    getPersonaSpeechRateMultiplier,
+  } = await import('../src/utils/tutorPersonaAndDeck.js');
+  const { CURATED_ARABIC_UNIT1_LESSONS } = await import('../src/data/curatedArabicUnit1.js');
+
+  // 1. Vocalized (tashkeel) and prefixed Arabic curriculum words match rich glossary definitions
+  assert.ok(lookupGlossaryTerm('الإرادةُ')?.meaning.includes('العمل الفعلي'));
+  assert.ok(lookupGlossaryTerm('والزهوِ')?.meaning.includes('الفخر'));
+  const passageTokens = tokenizeGlossaryText('الإرادةُ تُزيلُ العقباتِ وتمنع كون الإنسان آلةً مسخّرةً.');
+  const matchedKeys = passageTokens.filter((t) => t.entry).map((t) => t.entry.key);
+  assert.ok(matchedKeys.includes('الإرادة'), 'Vocalized الإرادةُ must match الإرادة');
+  assert.ok(matchedKeys.includes('العقبات'), 'Vocalized العقباتِ must match العقبات');
+  assert.ok(matchedKeys.includes('آلة مسخرة'), 'Vocalized آلةً مسخّرةً must match آلة مسخرة');
+
+  // 2. Flashcards extract real vocabulary, rhetoric, and grammar parsing cards
+  const irada = CURATED_ARABIC_UNIT1_LESSONS['إرادة التغيير'];
+  const cards = extractDeckCards(irada.segments, irada.lessonTitle);
+  assert.ok(cards.length >= 10, 'Expected rich multi-angle flashcard deck');
+  assert.ok(cards.some((c) => c.tag.includes('مفردات') && c.front.includes('آلة مسخّرة')));
+  assert.ok(cards.some((c) => c.tag.includes('بلاغي')));
+  assert.ok(cards.some((c) => c.tag.includes('إعراب')));
+
+  // 3. Speaker persona mode changes actual spoken phrasing AND cadence multiplier
+  const calmLine = adaptSpokenBeatToPersona('الإرادة هي الفعل المحقق للهدف.', 'calm', 0);
+  const funLine = adaptSpokenBeatToPersona('الإرادة هي الفعل المحقق للهدف.', 'fun', 0);
+  const strictLine = adaptSpokenBeatToPersona('الإرادة هي الفعل المحقق للهدف.', 'strict', 0);
+  assert.notEqual(calmLine, funLine);
+  assert.notEqual(funLine, strictLine);
+  assert.ok(getPersonaSpeechRateMultiplier('calm') < getPersonaSpeechRateMultiplier('strict'));
 });

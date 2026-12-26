@@ -678,6 +678,174 @@ export const GLOSSARY_ENTRIES = [
     unit: 'مشتق — مفعول / مُـ...فتح ما قبل الآخر',
     meaning: 'اسم مشتق من الفعل المبني للمجهول للدلالة على من وقع عليه الفعل: من الثلاثي «مفعول» (مكتوب)، ومن غير الثلاثي بضم أوله وفتح ما قبل آخره (مُتقَن).',
   },
+  {
+    key: 'الإرادة',
+    aliases: ['إرادة التغيير', 'إرادة'],
+    title: 'الإرادة (عند زكي نجيب محمود)',
+    unit: 'المضاد: التخاذل والعجز',
+    meaning: 'العزم الأكيد المصحوب بالعمل الفعلي الذي يحقق الهدف ويزيل العقبات؛ فالإرادة والفعل متلازمان لا ينفصلان كالوالد والولد.',
+  },
+  {
+    key: 'العقبات',
+    aliases: ['عقبة', 'عقبات'],
+    title: 'العقبات',
+    unit: 'المفرد: عَقَبة • المضاد: التسهيلات',
+    meaning: 'الصعوبات والموانع التي تعترض طريق الإنسان نحو هدفه، ولا تزول بالتمني بل بالفعل والعمل المستمر.',
+  },
+  {
+    key: 'آلة مسخرة',
+    aliases: ['مسخرة'],
+    title: 'آلة مسخّرة',
+    unit: 'استعارة تصريحية • المضاد: حرّ مريد',
+    meaning: 'الإنسان المنقاد التابع الذي لا يملك هدفًا ولا إرادة حرة، فيُسخَّر لتحقيق أهداف غيره؛ صورة بيانية توحي بالسلبية وفقدان الحرية.',
+  },
+  {
+    key: 'تتراكم',
+    aliases: ['متراكمة', 'تراكم'],
+    title: 'تتراكم',
+    unit: 'المضاد: تتفرّق وتتبدّد',
+    meaning: 'تتجمّع وتزداد تدريجيًا خطوةً فوق خطوة وعادةً يومية بعد أخرى حتى تصنع تغييرًا حقيقيًا راسخًا.',
+  },
+  {
+    key: 'تنطفئ',
+    aliases: ['ينطفئ'],
+    title: 'تنطفئ',
+    unit: 'المضاد: تشتعل وتتأجّج',
+    meaning: 'تخمد وتزول سريعًا؛ وصف بها الكاتب الحماسة اللحظية المؤقتة التي لا تسندها عادة يومية مستمرة.',
+  },
+  {
+    key: 'الزهو',
+    aliases: ['زهو'],
+    title: 'الزهو',
+    unit: 'المضاد: التواضع والخجل',
+    meaning: 'الفخر والتباهي والاعتزاز؛ دعا الكاتب لنقل موضع الزهو من التفاخر بمخالفة القانون إلى الاعتزاز بالخضوع له.',
+  },
+  {
+    key: 'توحيد العام والخاص',
+    aliases: ['العام والخاص'],
+    title: 'توحيد العام والخاص',
+    unit: 'الشرط الذهبي للتغيير المجتمعي',
+    meaning: 'أن نرعى المال العام والمرافق العامة (كالمدرسة والمستشفى والشارع) بنفس الحرص والأمانة التي نرعى بها بيتنا ومالنا الخاص.',
+  },
+  {
+    key: 'نالت',
+    aliases: [],
+    title: 'نالت',
+    unit: 'المرادف: حقّقت وأدركت • المضاد: فقدت',
+    meaning: 'حقّقت وأصابت وأدركت ما سعت إليه بفضل الفعل والعمل.',
+  },
+  {
+    key: 'المداد',
+    aliases: ['مداد'],
+    title: 'المِداد',
+    unit: 'ما يُكتب به (الحِبر)',
+    meaning: 'الحبر الذي يُكتب به؛ ضربه الكاتب مثلًا ماديًا على التحوّل بالفعل من سائل في الزجاجة إلى كلمات مقروءة تحمل الفكر.',
+  },
+  {
+    key: 'تعليل',
+    aliases: ['تعليل لما قبلها'],
+    title: 'علاقة التعليل',
+    unit: 'علاقات الجمل — تجيب عن «لماذا؟»',
+    meaning: 'تكون الجملة الثانية سببًا وعلّة لحدوث الجملة الأولى، ومن أشهر علاماتها: لأنّ، كي، حتى، لام التعليل، مفعول لأجله.',
+  },
+  {
+    key: 'نتيجة',
+    aliases: ['نتيجة لما قبلها'],
+    title: 'علاقة النتيجة',
+    unit: 'علاقات الجمل — مترتبة على ما قبلها',
+    meaning: 'تكون الجملة الثانية أثرًا مترتبًا على الجملة الأولى (مثل جواب الشرط أو الجملة الواقعة بعد الفاء السببية أو «ومن ثَمَّ»).',
+  },
+  {
+    key: 'استعارة تصريحية',
+    aliases: ['الاستعارة التصريحية'],
+    title: 'الاستعارة التصريحية',
+    unit: 'بلاغة — حذف المشبه والتصريح بالمشبه به',
+    meaning: 'تشبيه بليغ حُذف منه المشبه وصُرِّح بالمشبه به (مثل وصف الإنسان المنقاد بأنه «آلة مسخّرة» أو الاستعمار بـ «الليل»).',
+  },
+  {
+    key: 'استعارة مكنية',
+    aliases: ['الاستعارة المكنية', 'استعارتان مكنيتان'],
+    title: 'الاستعارة المكنية',
+    unit: 'بلاغة — ذكر المشبه وحذف المشبه به مع قرينة',
+    meaning: 'تشبيه بليغ حُذف منه المشبه به وبقيت صفة من صفاته تدل عليه (مثل «حماسة تشتعل» شبّه الحماسة بنار وحذف النار).',
+  },
+  {
+    key: 'تشبيه تمثيلي',
+    aliases: ['التشبيه التمثيلي'],
+    title: 'التشبيه التمثيلي',
+    unit: 'بلاغة — صورة منتزعة من متعدد بصورة',
+    meaning: 'تشبيه حالة أو هيئة مركبة بحالة مركبة أخرى لتوضيح الفكرة وإقامة الدليل عليها (مثل تلازم الإرادة والفعل كتلازم الوالد والولد).',
+  },
+  {
+    key: 'تشبيه بليغ',
+    aliases: ['التشبيه البليغ'],
+    title: 'التشبيه البليغ',
+    unit: 'بلاغة — مشبه + مشبه به بلا أداة ولا وجه',
+    meaning: 'أقوى أنواع التشبيه المفرد، يُحذف فيه وجه الشبه وأداة التشبيه ليدّعي اتحاد الطرفين (مثل: العلم نورٌ).',
+  },
+  {
+    key: 'مجاز مرسل',
+    aliases: ['المجاز المرسل'],
+    title: 'المجاز المرسل',
+    unit: 'بلاغة — علاقة غير المشابهة • سر جماله الإيجاز والدقة',
+    meaning: 'كلمة استُعملت في غير معناها الأصلي لعلاقة غير المشابهة (كالجزئية، الكلية، السببية، المسببية، المحلية، الحالية) مع قرينة مانعة.',
+  },
+  {
+    key: 'مصدرية ظرفية',
+    aliases: ['ما المصدرية الظرفية'],
+    title: 'ما المصدرية الظرفية',
+    unit: 'نحو — تؤول بمصدر + ظرف زمان (مدة)',
+    meaning: 'تُقدَّر بـ «مدّة» مع المصدر الصريح للفعل بعدها؛ ففي «ما لم نوحّد» تعني «مدّة عدم توحيدنا»، ومثلها «وأوصاني بالصلاة والزكاة ما دمت حيًا».',
+  },
+  {
+    key: 'صلة الموصول',
+    aliases: ['صلة موصول'],
+    title: 'جملة صلة الموصول',
+    unit: 'نحو — لا محل لها من الإعراب دائمًا',
+    meaning: 'الجملة الواقعة مباشرة بعد الاسم الموصول (الذي، التي، الذين، ما/مَن الموصولتين) وتكون لا محل لها من الإعراب.',
+  },
+  {
+    key: 'التجريد',
+    aliases: ['تجريد'],
+    title: 'التجريد الشعري',
+    unit: 'بلاغة كلاسيكية — مخاطبة الصاحبين',
+    meaning: 'أن ينتزع الشاعر من نفسه صاحبًا أو صاحبين يخاطبهما ليسوق تداعياته وعواطفه (مثل قول شوقي: «اذكرا لي الصبا» و«صفا لي ملاوة»).',
+  },
+  {
+    key: 'ملاوة',
+    aliases: [],
+    title: 'مُلاوة',
+    unit: 'الجمع: مُلاوات • فترة من الدهر',
+    meaning: 'فترة وحقبة زمنية من العمر أو الشباب؛ استعملها أحمد شوقي في «وصِفا لي مُلاوةً من شبابٍ» لإبراز جمال أيام الصبا.',
+  },
+  {
+    key: 'الصبا',
+    aliases: [],
+    title: 'الصِّبا / الصَّبا (جناس تام)',
+    unit: 'الصِّبا (بكسر الصاد): الصغر • الصَّبا (بفتحها): ريح رقيقة',
+    meaning: 'في بيت شوقي جناس بديع: «الصِّبا» بكسر الصاد تعني عهد الحداثة والشباب، و«الصَّبا» بفتح الصاد تعني النسيم الرقيق الطيب.',
+  },
+  {
+    key: 'خلس',
+    aliases: ['لذة خلس'],
+    title: 'خَلْس',
+    unit: 'أخذ الشيء في خِفية وسرعة',
+    meaning: 'ما يُؤخذ سريعًا في غفلة وخِفية؛ و«لذّة خَلْس» توحي بمدى قِصر فترة الشباب وسرعة انقضائها كأنها لحظة خاطفة.',
+  },
+  {
+    key: 'الوحدة العضوية',
+    aliases: ['الوحدة الفنية'],
+    title: 'الوحدة العضوية (الفنية)',
+    unit: 'سمة جوهرية للمدارس الرومانتيكية والحديثة',
+    meaning: 'تتحقق بوحدة الموضوع ووحدة الجو النفسي وترابط الأبيات بحيث يؤدي كل بيت وظيفته في موضعه ولا يمكن تقديم بيت أو حذفه.',
+  },
+  {
+    key: 'التصريع',
+    aliases: ['تصريع'],
+    title: 'التصريع',
+    unit: 'محسّن بديعي لفظي في مطلع القصيدة يعطي جرسًا موسيقيًا',
+    meaning: 'اتفاق شطري البيت الأول في القصيدة في الحرف الأخير وحركته (مثل: يُنسي / أُنسي في مطلع غربة وحنين).',
+  },
 
   // ==================== 6. ENGLISH GRAMMAR ====================
   {
@@ -828,27 +996,44 @@ export const GLOSSARY_ENTRIES = [
 
 const ASCII_WORD_RE = /^[A-Za-z0-9\s/]+$/;
 const ARABIC_WORD_RE = /^[\u0600-\u06FF\s]+$/;
+const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
+
+function normalizeArabicLookupKey(s = '') {
+  return String(s || '')
+    .replace(TASHKEEL_RE, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 // Build lookup map & sorted match list (longest keys first so "ρe" matches before "e" or "R1" before "R")
 // Strictly exclude 1-3 char pure Arabic tokens (like جا، جتا، ظا، باي، ت، ق، م) so normal Arabic letters are NEVER misread as symbols!
 const LOOKUP = new Map();
+const NORM_ARABIC_LOOKUP = new Map();
 const ALL_TOKENS = [];
 
 const isSafeToken = (tok) => {
   const trimmed = String(tok || '').trim();
   if (!trimmed) return false;
-  if (ARABIC_WORD_RE.test(trimmed) && trimmed.length <= 3) return false;
+  if (ARABIC_WORD_RE.test(trimmed) && normalizeArabicLookupKey(trimmed).length <= 2) return false;
+  if (ARABIC_WORD_RE.test(trimmed) && ['جتا', 'باي'].includes(normalizeArabicLookupKey(trimmed))) return false;
   return true;
 };
 
 for (const entry of GLOSSARY_ENTRIES) {
   if (isSafeToken(entry.key)) {
     LOOKUP.set(entry.key, entry);
+    if (ARABIC_WORD_RE.test(entry.key)) {
+      NORM_ARABIC_LOOKUP.set(normalizeArabicLookupKey(entry.key), entry);
+    }
     ALL_TOKENS.push(entry.key);
   }
   for (const alias of entry.aliases || []) {
     if (isSafeToken(alias)) {
       LOOKUP.set(alias, entry);
+      if (ARABIC_WORD_RE.test(alias)) {
+        NORM_ARABIC_LOOKUP.set(normalizeArabicLookupKey(alias), entry);
+      }
       ALL_TOKENS.push(alias);
     }
   }
@@ -860,36 +1045,70 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Tokenize a string into plain text chunks and clickable glossary term chunks
+function buildArabicTashkeelTolerantPattern(tok) {
+  const clean = String(tok || '').replace(TASHKEEL_RE, '').trim();
+  const startsWithAl = clean.startsWith('ال');
+  let body = '';
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    if (/\s/.test(ch)) {
+      body += '\\s+';
+    } else if (/[أإآا]/.test(ch)) {
+      body += '[أإآا][\\u064B-\\u065F\\u0670\\u0640]*';
+    } else {
+      body += `${escapeRegex(ch)}[\\u064B-\\u065F\\u0670\\u0640]*`;
+    }
+  }
+  // Allow optional single-letter Arabic proclitic (و، ف، ب، ك) before "ال..." words
+  const prefix = startsWithAl ? '(?:[وفبك][\\u064B-\\u065F\\u0670]*)?' : '';
+  return `(?<![\\u0600-\\u06FF])${prefix}${body}(?![\\u0621-\\u064A])`;
+}
+
+export function lookupGlossaryTerm(raw = '') {
+  const exact = LOOKUP.get(raw);
+  if (exact) return exact;
+  const norm = normalizeArabicLookupKey(raw);
+  if (!norm) return null;
+  if (NORM_ARABIC_LOOKUP.has(norm)) return NORM_ARABIC_LOOKUP.get(norm);
+  // Strip single leading proclitic (و/ف/ب/ك) before "ال..."
+  if (norm.length > 4 && /^[وفبك]ال/.test(norm)) {
+    const stripped = norm.slice(1);
+    if (NORM_ARABIC_LOOKUP.has(stripped)) return NORM_ARABIC_LOOKUP.get(stripped);
+  }
+  return null;
+}
+
+const COMPILED_GLOSSARY_REGEX = (() => {
+  const parts = ALL_TOKENS.map((tok) => {
+    if (ASCII_WORD_RE.test(tok)) {
+      return `(?<![A-Za-z0-9_])${escapeRegex(tok)}(?![A-Za-z0-9_])`;
+    }
+    if (ARABIC_WORD_RE.test(tok)) {
+      return buildArabicTashkeelTolerantPattern(tok);
+    }
+    return escapeRegex(tok);
+  });
+  return new RegExp(`(${parts.join('|')})`, 'g');
+})();
+
+// Tokenize a string into plain text chunks and clickable glossary term chunks (diacritic-aware!)
 export function tokenizeGlossaryText(text = '') {
   const input = String(text || '');
   if (!input) return [{ text: '', entry: null }];
 
-  // Match longer tokens first; enforce strict word boundaries for Latin/ASCII AND Arabic terms
-  const parts = ALL_TOKENS.map((tok) => {
-    const esc = escapeRegex(tok);
-    if (ASCII_WORD_RE.test(tok)) {
-      return `(?<![A-Za-z0-9_])${esc}(?![A-Za-z0-9_])`;
-    }
-    if (ARABIC_WORD_RE.test(tok)) {
-      return `(?<![\\u0600-\\u06FF])${esc}(?![\\u0600-\\u06FF])`;
-    }
-    return esc;
-  });
-
-  const re = new RegExp(`(${parts.join('|')})`, 'g');
+  COMPILED_GLOSSARY_REGEX.lastIndex = 0;
   const out = [];
   let lastIndex = 0;
   let match;
 
-  while ((match = re.exec(input)) !== null) {
+  while ((match = COMPILED_GLOSSARY_REGEX.exec(input)) !== null) {
     if (match.index > lastIndex) {
       out.push({ text: input.slice(lastIndex, match.index), entry: null });
     }
     const matchedText = match[0];
-    const entry = LOOKUP.get(matchedText) || null;
+    const entry = lookupGlossaryTerm(matchedText);
     out.push({ text: matchedText, entry });
-    lastIndex = re.lastIndex;
+    lastIndex = COMPILED_GLOSSARY_REGEX.lastIndex;
   }
 
   if (lastIndex < input.length) {

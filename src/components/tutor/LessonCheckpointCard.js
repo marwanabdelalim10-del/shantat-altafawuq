@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { formatFormulaText } from '../../utils/formulaText';
 import { getPersonaReaction } from './TutorModePicker';
 
@@ -18,6 +18,7 @@ function LessonCheckpointCard({
 }) {
   const checkpoint = segment?.checkpoint || null;
   const answered = result !== null && typeof result === 'object';
+  const rowDir = Platform.OS === 'web' ? 'row' : 'row-reverse';
 
   const handlePickOption = (optIdx) => {
     if (answered || !checkpoint) return;
@@ -38,7 +39,8 @@ function LessonCheckpointCard({
 
   return (
     <View style={[styles.card, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
-      <View style={styles.headerRow}>
+      <View style={[styles.headerRow, { flexDirection: rowDir }]}>
+        <Text style={[styles.title, { color: theme.text }]}>وقفة تركيز وتفاعل</Text>
         <View
           style={[
             styles.focusBadge,
@@ -52,7 +54,6 @@ function LessonCheckpointCard({
             تركيزك: {focusStats.correct}/{Math.max(1, focusStats.answered)} ✓
           </Text>
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>وقفة تركيز وتفاعل</Text>
       </View>
 
       {checkpoint ? (

@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import AppIcon from '../AppIcon';
 import { TYPE_SCALE } from '../../design/tokens';
 import { formatFormulaText } from '../../utils/formulaText';
 
 function LessonArrowMapCard({ arrowMap, theme }) {
   if (!arrowMap || !Array.isArray(arrowMap.nodes) || arrowMap.nodes.length === 0) return null;
+  const rowDir = Platform.OS === 'web' ? 'row' : 'row-reverse';
 
   const centerTitle =
     typeof arrowMap.center === 'string'
@@ -22,7 +23,7 @@ function LessonArrowMapCard({ arrowMap, theme }) {
         },
       ]}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { flexDirection: rowDir }]}>
         <AppIcon name="compass" size={16} color={theme?.teal || '#6D28D9'} />
         <Text style={[styles.headerText, { color: theme?.teal || '#6D28D9' }]}>
           خريطة الأسهم الذكية للدرس
@@ -50,6 +51,7 @@ function LessonArrowMapCard({ arrowMap, theme }) {
               style={[
                 styles.nodeRow,
                 {
+                  flexDirection: rowDir,
                   backgroundColor: theme?.cardSoft || '#F2EFFA',
                   borderColor: theme?.border || '#E5E0F5',
                 },
@@ -84,7 +86,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   header: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
   },
@@ -108,7 +109,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   nodeRow: {
-    flexDirection: 'row-reverse',
     alignItems: 'flex-start',
     gap: 8,
     padding: 9,

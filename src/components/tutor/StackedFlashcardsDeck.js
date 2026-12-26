@@ -1,70 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { formatFormulaText } from '../../utils/formulaText';
+import { extractDeckCards } from '../../utils/tutorPersonaAndDeck';
 
-function extractDeckCards(segments = [], lessonTitle = '') {
-  const cards = [];
-  for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i];
-    if (!seg) continue;
+export { extractDeckCards };
 
-    if (seg.checkpoint?.prompt && Array.isArray(seg.checkpoint.options)) {
-      const answer = seg.checkpoint.options[seg.checkpoint.correctIndex] || '';
-      if (answer) {
-        cards.push({
-          id: `cp-${i}`,
-          tag: 'سؤال تثبيت سريع',
-          front: seg.checkpoint.prompt,
-          back: `${answer}${seg.checkpoint.feedbackRight ? `\n\n${seg.checkpoint.feedbackRight}` : ''}`,
-          accent: '#38BDF8',
-        });
-      }
-    }
-
-    if (Array.isArray(seg.examKeywords)) {
-      for (let k = 0; k < seg.examKeywords.length; k += 1) {
-        const kw = seg.examKeywords[k];
-        if (kw?.clue && kw?.action) {
-          cards.push({
-            id: `kw-${i}-${k}`,
-            tag: 'مفتاح الحل الذكي',
-            front: kw.clue,
-            back: kw.action,
-            accent: '#A78BFA',
-          });
-        }
-      }
-    }
-
-    if (Array.isArray(seg.boardPoints)) {
-      for (let p = 0; p < seg.boardPoints.length; p += 1) {
-        const line = String(seg.boardPoints[p] || '').trim();
-        const colonIdx = line.indexOf(':');
-        if (colonIdx > 4 && colonIdx < line.length - 8 && cards.length < 16) {
-          cards.push({
-            id: `bp-${i}-${p}`,
-            tag: seg.boardTitle || lessonTitle || 'قاعدة مهمة',
-            front: `${line.slice(0, colonIdx).trim()}؟`,
-            back: line.slice(colonIdx + 1).trim(),
-            accent: '#34D399',
-          });
-        }
-      }
-    }
-
-    if (seg.trapWrong && seg.trapRight && cards.length < 18) {
-      cards.push({
-        id: `trap-${i}`,
-        tag: 'تفرقة في 10 ثواني',
-        front: `انتبه من هذا الخطأ الشائع:\n${seg.trapWrong}`,
-        back: `الصواب المضمون:\n${seg.trapRight}`,
-        accent: '#F59E0B',
-      });
-    }
-  }
-  return cards.slice(0, 12);
-}
-
-export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' }) {
+export default function StackedFlashcardsDeck({
+  segments = [],
+  lessonTitle = '',
+  isLtr = false,
+}) {
   const cards = useMemo(() => extractDeckCards(segments, lessonTitle), [segments, lessonTitle]);
   const [expanded, setExpanded] = useState(false);
   const [cardIdx, setCardIdx] = useState(0);
@@ -73,6 +19,9 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
   if (cards.length === 0) return null;
 
   const current = cards[cardIdx % cards.length];
+  const rowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const textDir = isLtr ? 'left' : 'right';
+  const webDirStyle = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
 
   if (!expanded) {
     return (
@@ -83,26 +32,28 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
           setCardIdx(0);
           setFlipped(false);
         }}
-        style={styles.stackOuter}
+        style={[styles.stackOuter, webDirStyle]}
       >
-        {/* 3D layered fanned deck cards behind */}
         <View style={[styles.backCard, styles.backCardMagenta]} />
         <View style={[styles.backCard, styles.backCardBlue]} />
 
-        {/* Front tactile deck card */}
         <View style={styles.frontCard}>
-          <View style={styles.frontRow}>
-            <View style={styles.countPill}>
-              <Text style={styles.countTxt}>{cards.length} بطاقة مراجعة</Text>
+          <View style={[styles.frontRow, { flexDirection: rowDir }]}>
+            <View style={[styles.countPill, { flexDirection: rowDir }]}>
+              <Feather name="layers" size={13} color="#C4B5FD" />
+              <Text style={styles.countTxt}>{cards.length} بطاقة علمية مركّزة</Text>
             </View>
-            <Text style={styles.frontBadge}>مراجعة في دقيقتين</Text>
+            <Text style={styles.frontBadge}>تثبيت سريع للدرس</Text>
           </View>
-          <Text style={styles.frontTitle}>بطاقات الفلاش — {lessonTitle || 'الدرس الحالي'}</Text>
-          <Text style={styles.frontSub}>
-            اضغط لفتح البطاقات القابلة للقلب وتثبيت المفردات والقواعد ومفاتيح الامتحان (0 استهلاك AI)
+          <Text style={[styles.frontTitle, { textAlign: textDir }]}>
+            بطاقات المراجعة الذكية — {lessonTitle || 'الدرس الحالي'}
           </Text>
-          <View style={styles.pushBtn}>
-            <Text style={styles.pushBtnTxt}>افتح مجموعة البطاقات</Text>
+          <Text style={[styles.frontSub, { textAlign: textDir }]}>
+            تضم المفردات الدقيقة، الإعراب، الصور البيانية، وأهم تفرقات الامتحان مع التعليل الكامل.
+          </Text>
+          <View style={[styles.pushBtn, { alignSelf: Platform.OS === 'web' ? 'flex-start' : 'flex-end', flexDirection: rowDir }]}>
+            <Feather name="play" size={13} color="#1E1B4B" />
+            <Text style={styles.pushBtnTxt}>ابدأ مراجعة البطاقات</Text>
           </View>
         </View>
       </TouchableOpacity>
@@ -110,14 +61,15 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
   }
 
   return (
-    <View style={styles.viewerWrap}>
-      <View style={styles.viewerHeader}>
-        <TouchableOpacity onPress={() => setExpanded(false)} style={styles.closeBtn}>
-          <Text style={styles.closeBtnTxt}>طيّ المجموعة</Text>
-        </TouchableOpacity>
+    <View style={[styles.viewerWrap, webDirStyle]}>
+      <View style={[styles.viewerHeader, { flexDirection: rowDir }]}>
         <Text style={styles.viewerCounter}>
           بطاقة {cardIdx + 1} من {cards.length}
         </Text>
+        <TouchableOpacity onPress={() => setExpanded(false)} style={[styles.closeBtn, { flexDirection: rowDir }]}>
+          <Feather name="chevron-up" size={14} color="#CBD5E1" />
+          <Text style={styles.closeBtnTxt}>طيّ البطاقات</Text>
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity
@@ -125,23 +77,28 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
         onPress={() => setFlipped((f) => !f)}
         style={[
           styles.flipCard,
-          { borderColor: current.accent || '#8B5CF6' },
+          { flexDirection: rowDir, borderColor: current.accent || '#8B5CF6' },
           flipped && styles.flipCardRevealed,
         ]}
       >
         <View style={[styles.accentStripe, { backgroundColor: current.accent || '#8B5CF6' }]} />
         <View style={{ flex: 1, gap: 10 }}>
-          <View style={styles.cardMetaRow}>
-            <Text style={[styles.cardTag, { color: current.accent || '#A78BFA' }]}>
-              {flipped ? 'الإجابة النموذجية' : current.tag}
+          <View style={[styles.cardMetaRow, { flexDirection: rowDir }]}>
+            <Text style={[styles.cardTag, { color: flipped ? '#34D399' : current.accent || '#A78BFA' }]}>
+              {flipped ? '✓ الإجابة والتعليل النموذجي' : current.tag}
             </Text>
-            <Text style={styles.tapHint}>{flipped ? 'اضغط للعودة للسؤال' : 'اضغط لقلب البطاقة'}</Text>
+            <View style={[styles.flipBadge, { flexDirection: rowDir }]}>
+              <Feather name="refresh-cw" size={12} color="#94A3B8" />
+              <Text style={styles.tapHint}>{flipped ? 'عودة للسؤال' : 'اضغط لقلب البطاقة'}</Text>
+            </View>
           </View>
-          <Text style={styles.cardBody}>{flipped ? current.back : current.front}</Text>
+          <Text style={[styles.cardBody, { textAlign: textDir }]}>
+            {formatFormulaText(flipped ? current.back : current.front)}
+          </Text>
         </View>
       </TouchableOpacity>
 
-      <View style={styles.navRow}>
+      <View style={[styles.navRow, { flexDirection: rowDir }]}>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => {
@@ -160,7 +117,7 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
           }}
           style={[styles.navBtn, styles.navBtnPrimary]}
         >
-          <Text style={[styles.navBtnTxt, { color: '#FFFFFF' }]}>التالية ←</Text>
+          <Text style={[styles.navBtnTxt, { color: '#FFFFFF' }]}>البطاقة التالية</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -170,51 +127,53 @@ export default function StackedFlashcardsDeck({ segments = [], lessonTitle = '' 
 const styles = StyleSheet.create({
   stackOuter: {
     position: 'relative',
-    marginTop: 14,
-    marginBottom: 8,
+    width: '100%',
+    marginTop: 12,
+    marginBottom: 6,
     paddingTop: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
   },
   backCard: {
     position: 'absolute',
     top: 4,
-    left: 16,
-    right: 16,
+    left: 14,
+    right: 14,
     height: '86%',
     borderRadius: 20,
   },
   backCardMagenta: {
     backgroundColor: '#BE185D',
-    opacity: 0.42,
-    transform: [{ rotate: '-2.2deg' }],
+    opacity: 0.36,
+    transform: [{ rotate: '-1.8deg' }],
   },
   backCardBlue: {
     backgroundColor: '#0284C7',
-    opacity: 0.52,
-    transform: [{ rotate: '1.8deg' }],
+    opacity: 0.45,
+    transform: [{ rotate: '1.5deg' }],
     top: 6,
   },
   frontCard: {
-    backgroundColor: '#1E1638',
+    backgroundColor: '#131B33',
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: 'rgba(167, 139, 250, 0.5)',
-    borderBottomWidth: 5,
+    borderColor: 'rgba(167, 139, 250, 0.45)',
+    borderBottomWidth: 4,
     borderBottomColor: '#4C1D95',
     padding: 16,
     gap: 8,
   },
   frontRow: {
-    flexDirection: 'row-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
   },
   countPill: {
-    backgroundColor: 'rgba(139, 92, 246, 0.25)',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(139, 92, 246, 0.22)',
     borderWidth: 1,
-    borderColor: 'rgba(196, 181, 253, 0.45)',
+    borderColor: 'rgba(196, 181, 253, 0.42)',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -232,23 +191,22 @@ const styles = StyleSheet.create({
   frontTitle: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#FFFFFF',
-    textAlign: 'right',
+    color: '#F8FAFC',
   },
   frontSub: {
-    fontSize: 12.5,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 21,
     color: '#CBD5E1',
-    textAlign: 'right',
   },
   pushBtn: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 8,
-    borderBottomWidth: 4,
-    borderBottomColor: '#CFCED9',
+    borderBottomWidth: 3,
+    borderBottomColor: '#CBD5E1',
     marginTop: 4,
   },
   pushBtnTxt: {
@@ -257,16 +215,16 @@ const styles = StyleSheet.create({
     color: '#1E1B4B',
   },
   viewerWrap: {
-    marginTop: 14,
+    width: '100%',
+    marginTop: 12,
     gap: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0B1020',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    padding: 14,
+    borderColor: 'rgba(148, 163, 184, 0.24)',
+    padding: 15,
   },
   viewerHeader: {
-    flexDirection: 'row-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -276,6 +234,8 @@ const styles = StyleSheet.create({
     color: '#E2E8F0',
   },
   closeBtn: {
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -287,32 +247,35 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
   flipCard: {
-    flexDirection: 'row-reverse',
     gap: 12,
-    minHeight: 132,
-    backgroundColor: '#13182E',
+    minHeight: 144,
+    backgroundColor: '#131B33',
     borderRadius: 16,
     borderWidth: 1.5,
     padding: 16,
     alignItems: 'stretch',
   },
   flipCardRevealed: {
-    backgroundColor: '#0C2B27',
+    backgroundColor: '#0E2428',
+    borderColor: '#34D399',
   },
   accentStripe: {
-    width: 4,
-    borderRadius: 4,
+    width: 5,
+    borderRadius: 999,
   },
   cardMetaRow: {
-    flexDirection: 'row-reverse',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 6,
   },
   cardTag: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '900',
+  },
+  flipBadge: {
+    alignItems: 'center',
+    gap: 4,
   },
   tapHint: {
     fontSize: 12,
@@ -320,35 +283,31 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   cardBody: {
-    fontSize: 15,
-    lineHeight: 26,
-    fontWeight: '700',
+    fontSize: 16,
+    lineHeight: 27,
+    fontWeight: '800',
     color: '#F8FAFC',
-    textAlign: 'right',
   },
   navRow: {
-    flexDirection: 'row-reverse',
-    gap: 10,
+    gap: 8,
   },
   navBtn: {
     flex: 1,
-    alignItems: 'center',
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#131B33',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    borderBottomWidth: 3,
-    borderBottomColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   navBtnPrimary: {
     backgroundColor: '#7C3AED',
     borderColor: '#A78BFA',
-    borderBottomColor: '#4C1D95',
   },
   navBtnTxt: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '900',
     color: '#E2E8F0',
   },
 });
