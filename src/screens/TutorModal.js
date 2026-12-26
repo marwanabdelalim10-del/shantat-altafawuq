@@ -328,6 +328,7 @@ export default function TutorModal({
       setMascotState('idle');
       return;
     }
+    unlockTutorAudio();
     const talkState = resolveTalkingEmotion(text);
     speakTutorText(text, {
       voice: voicePersona,

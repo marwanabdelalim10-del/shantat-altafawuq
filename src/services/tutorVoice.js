@@ -44,13 +44,21 @@ function stopProgressLoop() {
   activeProgressRaf = null;
 }
 
+function clampTtsPayloadText(cleanText = '', maxLen = 480) {
+  const s = String(cleanText || '').trim();
+  if (s.length <= maxLen) return s;
+  const slice = s.slice(0, maxLen);
+  const lastBreak = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('،'), slice.lastIndexOf(' '));
+  return (lastBreak > 200 ? slice.slice(0, lastBreak) : slice).trim();
+}
+
 // Pre-fetch Cloud Human Egyptian Audio in the background while the previous beat is speaking
 export async function prefetchTutorAudio(
   rawText,
   { voice = 'shakir', rate = 1, timeoutMs = PREFETCH_TTS_TIMEOUT_MS } = {}
 ) {
   if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
-  const cleanText = normalizeArabicMathSpeech(rawText);
+  const cleanText = clampTtsPayloadText(normalizeArabicMathSpeech(rawText), 480);
   if (!cleanText) return null;
   const key = makeCacheKey(cleanText, voice, rate);
   if (CLOUD_AUDIO_CACHE.has(key)) {
@@ -226,8 +234,8 @@ export function stopTutorSpeech() {
 }
 
 // STRICT HUMAN-ONLY VOICE PICKER:
-// Only accepts Online Neural / Natural voices (e.g. Microsoft Shakir/Salma Online Natural in Edge, Google العربية).
-// STRICTLY REJECTS offline robotic desktop SAPI voices so a robotic voice NEVER plays again!
+// Prefers Online Neural / Natural voices (Microsoft Shakir/Salma Online Natural in Edge, Google العربية).
+// When cloud TTS is rate-limited/unavailable, falls back to Egyptian/Arabic system voice so the student is never left in silence.
 function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   if (!Array.isArray(voices) || voices.length === 0) return null;
   const wantFemale = voicePref === 'salma';
@@ -248,7 +256,11 @@ function pickBestEgyptianVoice(voices = [], voicePref = 'shakir') {
   const anyNatural = arVoices.find((v) => /natural|online|neural|google/i.test(v.name || ''));
   if (anyNatural) return anyNatural;
 
-  // 3. NEVER fall back to offline robotic desktop voices! Return null so silent visual mode runs cleanly instead.
+  // 3. Fallback to Egyptian Arabic (ar-EG) or any Arabic voice when cloud TTS returned 429/fallback
+  const egFallback = arVoices.find((v) => /ar-eg|egypt|hoda|shakir|salma/i.test(`${v.name || ''} ${v.lang || ''}`));
+  if (egFallback) return egFallback;
+  if (arVoices[0]) return arVoices[0];
+
   return null;
 }
 
@@ -451,15 +463,18 @@ export async function speakTutorText(
       if (mySession !== activeSessionId) return;
 
       const chosen = pickBestEgyptianVoice(voices, voice);
-      // STRICT HUMAN VOICE POLICY: if no Online Neural/Natural voice exists on this browser,
-      // skip speechSynthesis completely (NEVER play robotic desktop SAPI voice!) and run smooth visual mode.
-      if (chosen) {
+      // Speak with the best available Arabic voice (or browser default ar-EG when voice list hasn't populated yet)
+      if (chosen || voices.length === 0) {
         const speakNow = () => {
           if (mySession !== activeSessionId) return;
           const utter = new window.SpeechSynthesisUtterance(cleanText);
           setActiveUtterance(utter); // Prevent Chrome GC mid-speech!
-          utter.voice = chosen;
-          utter.lang = chosen.lang;
+          if (chosen) {
+            utter.voice = chosen;
+            utter.lang = chosen.lang;
+          } else {
+            utter.lang = 'ar-EG';
+          }
           if (onProvider) onProvider('browser-natural');
           utter.volume = 1;
           utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
