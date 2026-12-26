@@ -539,6 +539,7 @@ function SmartWhiteboard({
                   onPress={() => onSpeakLine && onSpeakLine(pt, idx)}
                   style={[
                     styles.organizedChalkRow,
+                    { borderRightWidth: 3, borderRightColor: isActive ? '#FDE047' : meta.color },
                     isActive && styles.organizedChalkRowActive,
                   ]}
                 >

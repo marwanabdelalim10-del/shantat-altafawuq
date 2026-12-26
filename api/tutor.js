@@ -21,6 +21,7 @@ const {
   getSubjectPlaybook,
   buildLessonKey,
   sanitizeSegments,
+  detectOutOfScopeSubject,
 } = require('./_lib/tutor/constants');
 const {
   fetchCachedLessonFromSupabase,
@@ -31,6 +32,7 @@ const {
   incrementQaAskCount,
   saveQaToSupabase,
   listForumQaFromSupabase,
+  fetchLessonRagContext,
   lessonCacheKey,
   qaCacheKey,
   setLessonCache,
@@ -181,9 +183,12 @@ async function handler(req, res) {
         });
       }
 
+      const lessonSlug = String(body.lessonSlug || '').trim().slice(0, 120);
+      const ragContext = await fetchLessonRagContext({ lessonSlug, lessonTitle, subjectId });
+
       const generated = isReview
         ? await generateUnitReviewWithGemini({ gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, tutorMode })
-        : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, styleVariant, tutorMode });
+        : await generateMasterLessonWithGemini({ gradeId, gradeName, subjectId, subjectName, unitTitle, lessonTitle, lessonFacts, ragContext, styleVariant, tutorMode });
 
       if (generated?.segments) {
         recordUsageMetric('ai_calls').catch(() => {});
@@ -260,6 +265,19 @@ async function handler(req, res) {
       });
     }
 
+    // Strict Lesson & Subject Scope Lock (0 token cost when student asks about a different subject)
+    const crossScope = detectOutOfScopeSubject({ subjectId, lessonTitle, message });
+    if (crossScope) {
+      return res.status(200).json({
+        ok: true,
+        engine: 'scope-lock',
+        outOfScope: true,
+        matchedSubject: crossScope.matchedSubject,
+        reply: `سؤالك عن «${crossScope.matchedKeyword}» خارج نطاق درسنا الحالي «${lessonTitle}» في مادة ${subjectName}. خلّينا نركّز ونقفّل الدرس ده الأول، ولو تحب تشرح درسًا آخر اختَر المادة/الدرس من القائمة بالأعلى بضغطة واحدة!`,
+        boardHighlight: lessonTitle,
+      });
+    }
+
     // Never trust client-supplied body.userId for quota enforcement.
     const actorKey = session?.id || ip;
     const quotaDay = new Date().toISOString().slice(0, 10);
@@ -319,6 +337,12 @@ async function handler(req, res) {
       });
     }
 
+    const ragContext = await fetchLessonRagContext({
+      lessonSlug: String(body.lessonSlug || '').trim().slice(0, 120),
+      lessonTitle,
+      subjectId,
+    });
+
     const aiRes = await callGeminiTutor({
       gradeId,
       gradeName,
@@ -328,6 +352,7 @@ async function handler(req, res) {
       message,
       history: body.history,
       lessonFacts,
+      ragContext,
       imageBase64: hasImage ? rawImage : '',
       imageMimeType,
       tutorMode,

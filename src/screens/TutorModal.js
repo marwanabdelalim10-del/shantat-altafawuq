@@ -19,6 +19,9 @@ import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/Tuto
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
 import CinemaWhiteboardModal from '../components/tutor/CinemaWhiteboardModal';
+import FocusTimerPill from '../components/tutor/FocusTimerPill';
+import StackedFlashcardsDeck from '../components/tutor/StackedFlashcardsDeck';
+import MathSymbolsBar from '../components/tutor/MathSymbolsBar';
 import {
   fetchArrowMapFromSupabase,
   fetchSubjectArrowMaps,
@@ -118,6 +121,7 @@ export default function TutorModal({
   const [dailyRemaining, setDailyRemaining] = useState(12);
   const [lessonQaBank, setLessonQaBank] = useState([]);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
+  const [showMathSymbols, setShowMathSymbols] = useState(false);
   const [inputNotice, setInputNotice] = useState('');
   const [pendingImage, setPendingImage] = useState(null); // { dataUrl, base64, mimeType }
   const recognitionRef = useRef(null);
@@ -412,6 +416,7 @@ export default function TutorModal({
         subjectName: subjObj.name,
         unitTitle,
         lessonTitle,
+        lessonSlug: activeLesson?.lessonSlug || activeLesson?.lesson_slug || '',
         lessonFacts,
       }),
     })
@@ -545,6 +550,7 @@ export default function TutorModal({
           subjectName: subjObj.name,
           unitTitle,
           lessonTitle,
+          lessonSlug: activeLesson?.lessonSlug || activeLesson?.lesson_slug || '',
           message: text,
           imageBase64: imgObj?.base64 || '',
           imageMimeType: imgObj?.mimeType || 'image/jpeg',
@@ -1364,6 +1370,7 @@ export default function TutorModal({
               >
                 <AppIcon name={voiceEnabled ? 'pulse' : 'xCircle'} size={15} color={voiceEnabled ? '#C4B5FD' : '#94A3B8'} />
               </TouchableOpacity>
+              <FocusTimerPill minutes={25} />
               <TouchableOpacity style={styles.speedPill} onPress={cycleRate}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#E9D5FF' }}>{speechRate}x</Text>
               </TouchableOpacity>
@@ -1845,6 +1852,8 @@ export default function TutorModal({
 
                   {arrowMap ? <LessonArrowMapCard arrowMap={arrowMap} theme={theme} /> : null}
 
+                  <StackedFlashcardsDeck segments={segments} lessonTitle={lessonTitle} />
+
                   <LessonCheckpointCard
                     theme={theme}
                     segment={currentSegment}
@@ -2090,8 +2099,67 @@ export default function TutorModal({
                 </View>
               )}
 
-              {/* Multimodal Action Strip: Voice Question + Photo Question */}
+              {/* In-Lesson Quick Clarification Chips (Strictly scoped to the currently open lesson!) */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ flexDirection: 'row-reverse', gap: 6, marginBottom: 8 }}
+              >
+                {[
+                  { label: 'الفكرة ببساطة', prompt: `اشرحلي فكرة «${lessonTitle}» ببساطة ومن الصفر` },
+                  { label: 'مثال إضافي', prompt: `أعطني مثالًا تطبيقيًا إضافيًا محلولًا خطوة بخطوة من درس «${lessonTitle}»` },
+                  { label: 'القاعدة / البلاغة', prompt: `لخّصلي أهم القواعد أو الجماليات البلاغية في درس «${lessonTitle}»` },
+                  { label: 'الإعراب / خطوات الحل', prompt: `وضّحلي الإعراب الدقيق أو خطوات الحل النموذجية في درس «${lessonTitle}»` },
+                  { label: 'سؤال امتحان محلول', prompt: `حلّ معايا سؤال امتحان متوقع 2027 على درس «${lessonTitle}» مع سبب اختيار الإجابة` },
+                ].map((chip) => (
+                  <TouchableOpacity
+                    key={chip.label}
+                    activeOpacity={0.82}
+                    disabled={sendingChat}
+                    onPress={() => handleSendChat(chip.prompt)}
+                    style={[
+                      styles.canonicalBadge,
+                      {
+                        backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                        borderColor: 'rgba(167, 139, 250, 0.4)',
+                      },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#EDE9FE' }}>{chip.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {/* Floating Math Symbols Keyboard (Toggleable) */}
+              <MathSymbolsBar
+                visible={showMathSymbols}
+                onInsert={(sym) => setChatInput((prev) => `${prev}${sym}`)}
+              />
+
+              {/* Multimodal Action Strip: Voice Question + Photo Question + Math Keyboard + Full Whiteboard */}
               <View style={styles.mediaActionsRow}>
+                <TouchableOpacity
+                  onPress={() => setShowMathSymbols((v) => !v)}
+                  activeOpacity={0.82}
+                  style={[
+                    styles.mediaBtn,
+                    {
+                      backgroundColor: showMathSymbols ? '#4C1D95' : theme.cardSoft,
+                      borderColor: showMathSymbols ? '#A78BFA' : theme.border,
+                    },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: showMathSymbols ? '#FFFFFF' : theme.text }}>
+                    √ رموز الرياضيات
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setShowCinemaBoard(true)}
+                  activeOpacity={0.82}
+                  style={[styles.mediaBtn, { backgroundColor: '#1E1B4B', borderColor: '#8B5CF6' }]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#E9D5FF' }}>⛶ السبورة</Text>
+                </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handlePickImage}
                   disabled={sendingChat}

@@ -53,6 +53,48 @@ function checkDailyChatQuota(actorKey) {
 
 const OFF_TOPIC_RE = /(?:كلمة مرور|باسورد|رقم تليفون|موبايل|واتساب|فيسبوك|اختراق|هكر|سياسة|عنف|انتحار|أغنية|فيلم)/i;
 
+// Strict Subject & Lesson Scope Guard: keeps live tutoring locked to the currently open lesson/subject
+const SUBJECT_KEYWORDS = {
+  arabic: ['النحو', 'البلاغة', 'الصرف', 'الاستعارة', 'التشبيه', 'الكناية', 'المبتدأ', 'الخبر', 'الممنوع من الصرف', 'إعراب', 'الأدب', 'المسرحية', 'الرواية', 'إرادة التغيير', 'البيروني'],
+  physics: ['فيزياء', 'أوم', 'كيرشوف', 'مقاومة', 'تيار كهربي', 'مغناطيسية', 'حث كهرومغناطيسي', 'فوتون', 'بلانك', 'ليزر', 'ترانزستور', 'دايود'],
+  chemistry: ['كيمياء', 'ألكانات', 'ألكينات', 'ألكاينات', 'بنزين', 'كحولات', 'إسترات', 'كهربية', 'نيرنست', 'فراداي', 'اتزان كيميائي', 'تأين', 'معايرة'],
+  biology: ['أحياء', 'حمض نووي', 'DNA', 'RNA', 'مناعة', 'هرمونات', 'دعامة', 'تكاثر', 'تخليق البروتين'],
+  math: ['رياضيات', 'تفاضل', 'تكامل', 'نهايات', 'مصفوفات', 'محددات', 'تفاضلي', 'هندسة فراغية', 'استاتيكا', 'ديناميكا', 'احتمالات', 'ذات الحدين'],
+  english: ['إنجليزي', 'english', 'grammar', 'present perfect', 'passive', 'reported speech', 'translation'],
+  history: ['تاريخ', 'محمد علي', 'الحملة الفرنسية', 'ثورة 1919', 'ثورة 23 يوليو', 'سعد زغلول', 'حرب أكتوبر'],
+  geography: ['جغرافيا', 'جغرافيا سياسية', 'تكتلات اقتصادية', 'أحلاف عسكرية', 'حدود سياسية'],
+};
+
+function detectOutOfScopeSubject({ subjectId = '', lessonTitle = '', message = '' }) {
+  const activeSubj = String(subjectId || '').trim().toLowerCase();
+  const msg = String(message || '').trim().toLowerCase();
+  const lessonLow = String(lessonTitle || '').trim().toLowerCase();
+  if (!activeSubj || msg.length < 4) return null;
+
+  // Never block questions that explicitly reference the open lesson title
+  if (lessonLow && msg.includes(lessonLow)) return null;
+
+  // Special case: Arabic grammar uses "المشتقات" while Math uses "الاشتقاق/مشتقة" — never confuse them!
+  for (const [subj, keywords] of Object.entries(SUBJECT_KEYWORDS)) {
+    if (subj === activeSubj) continue;
+    for (const kw of keywords) {
+      const kwLow = kw.toLowerCase();
+      if (msg.includes(kwLow)) {
+        return { matchedSubject: subj, matchedKeyword: kw };
+      }
+    }
+  }
+  return null;
+}
+
+const VALID_SCENE_VISUAL_TYPES = new Set([
+  'concept_bridge',
+  'evidence_chain',
+  'rhetoric_map',
+  'grammar_tree',
+  'exam_compare',
+]);
+
 // Purely pedagogical, subject-specific teaching playbooks (100% original curriculum methodology)
 const SUBJECT_PLAYBOOKS = {
   arabic:
@@ -148,33 +190,34 @@ function sanitizeSegments(raw) {
   if (!Array.isArray(raw)) return null;
   const defaultTypes = ['hook', 'concept', 'formula', 'example', 'trap'];
   const defaultTiers = ['basic', 'basic', 'medium', 'advanced', 'advanced'];
+  // Open-ended scholarly depth: allow up to 16 rich scenes and 12 points per scene (zero artificial truncation!)
   const cleaned = raw
-    .slice(0, 6)
+    .slice(0, 16)
     .map((seg, i) => {
-      const title = String(seg?.title || `فقرة ${i + 1}`).trim().slice(0, 120);
-      const boardTitle = String(seg?.boardTitle || title).trim().slice(0, 120);
+      const title = String(seg?.title || `فقرة ${i + 1}`).trim().slice(0, 180);
+      const boardTitle = String(seg?.boardTitle || title).trim().slice(0, 180);
       const rawType = String(seg?.blockType || defaultTypes[i] || 'concept').trim().toLowerCase();
-      const blockType = VALID_BLOCK_TYPES.has(rawType) ? rawType : defaultTypes[i] || 'concept';
+      const blockType = VALID_BLOCK_TYPES.has(rawType) ? rawType : defaultTypes[i % defaultTypes.length] || 'concept';
       const rawTier = String(seg?.difficultyTier || defaultTiers[i] || 'medium').trim().toLowerCase();
-      const difficultyTier = VALID_TIERS.has(rawTier) ? rawTier : defaultTiers[i] || 'medium';
+      const difficultyTier = VALID_TIERS.has(rawTier) ? rawTier : defaultTiers[i % defaultTiers.length] || 'medium';
       const boardPoints = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
         .map((p) => String(p || '').trim())
         .filter(Boolean)
-        .slice(0, 6);
+        .slice(0, 12);
       const beatExplanations = (Array.isArray(seg?.beatExplanations) ? seg.beatExplanations : [])
         .map((b) => cleanSpeechText(b || ''))
         .filter(Boolean)
-        .slice(0, 6);
+        .slice(0, 12);
       const speechText = cleanSpeechText(seg?.speechText || '');
-      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 200) : '';
-      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 200) : '';
+      const trapWrong = seg?.trapWrong ? String(seg.trapWrong).trim().slice(0, 420) : '';
+      const trapRight = seg?.trapRight ? String(seg.trapRight).trim().slice(0, 420) : '';
       const examKeywords = (Array.isArray(seg?.examKeywords) ? seg.examKeywords : [])
         .map((kw) => ({
-          clue: String(kw?.clue || '').trim().slice(0, 100),
-          action: String(kw?.action || '').trim().slice(0, 140),
+          clue: String(kw?.clue || '').trim().slice(0, 180),
+          action: String(kw?.action || '').trim().slice(0, 260),
         }))
         .filter((kw) => kw.clue && kw.action)
-        .slice(0, 3);
+        .slice(0, 8);
       const checkpoint = sanitizeCheckpoint(seg?.checkpoint);
       if (!speechText || boardPoints.length === 0) return null;
       const out = { title, blockType, difficultyTier, boardTitle, boardPoints, speechText };
@@ -192,10 +235,15 @@ function sanitizeSegments(raw) {
         out.checkpoint = checkpoint;
       }
       if (seg?.sceneVisual && typeof seg.sceneVisual === 'object' && seg.sceneVisual.type) {
-        out.sceneVisual = seg.sceneVisual;
+        const svType = String(seg.sceneVisual.type).trim().toLowerCase();
+        if (VALID_SCENE_VISUAL_TYPES.has(svType)) {
+          out.sceneVisual = seg.sceneVisual;
+        }
       }
       if (seg?.smartInsight && typeof seg.smartInsight === 'object') {
         out.smartInsight = seg.smartInsight;
+      } else if (typeof seg?.smartInsight === 'string' && seg.smartInsight.trim()) {
+        out.smartInsight = seg.smartInsight.trim().slice(0, 500);
       }
       if (seg?.boardInteraction && typeof seg.boardInteraction === 'object') {
         out.boardInteraction = seg.boardInteraction;
@@ -218,6 +266,8 @@ module.exports = {
   DAILY_CHAT_LIMIT,
   OFF_TOPIC_RE,
   SUBJECT_PLAYBOOKS,
+  SUBJECT_KEYWORDS,
+  VALID_SCENE_VISUAL_TYPES,
   normalizeArabicQuestion,
   buildQaKey,
   checkDailyChatQuota,
@@ -226,4 +276,5 @@ module.exports = {
   cleanSpeechText,
   sanitizeCheckpoint,
   sanitizeSegments,
+  detectOutOfScopeSubject,
 };

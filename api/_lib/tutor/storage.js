@@ -262,6 +262,66 @@ async function setLessonCache(lessonKey, payload) {
   });
 }
 
+async function fetchLessonRagContext({ lessonSlug = '', lessonTitle = '', subjectId = '' }) {
+  const baseUrl = String(process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!baseUrl || !key || (!lessonSlug && !lessonTitle)) return { arrowMap: null, questions: [] };
+
+  const headers = getSupabaseHeaders();
+  const out = { arrowMap: null, questions: [] };
+
+  const slug = String(lessonSlug || '').trim();
+  const title = String(lessonTitle || '').trim();
+
+  try {
+    const mapFilter = slug
+      ? `lesson_slug=eq.${encodeURIComponent(slug)}`
+      : `lesson_title=eq.${encodeURIComponent(title)}`;
+    const c1 = new AbortController();
+    const t1 = setTimeout(() => c1.abort(), 3500);
+    const mapRes = await fetch(
+      `${baseUrl}/rest/v1/lesson_arrow_maps?${mapFilter}&select=lesson_title,center,nodes,flow,try_question&limit=1`,
+      { method: 'GET', headers, signal: c1.signal }
+    );
+    clearTimeout(t1);
+    if (mapRes.ok) {
+      const rows = await mapRes.json();
+      if (Array.isArray(rows) && rows[0]) out.arrowMap = rows[0];
+    }
+  } catch {
+    // Non-blocking RAG lookup
+  }
+
+  try {
+    if (slug) {
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 3500);
+      const qRes = await fetch(
+        `${baseUrl}/rest/v1/question_bank?lesson_slug=eq.${encodeURIComponent(slug)}&select=question_text,options,correct_index,hint_egyptian,difficulty,explanation&limit=8`,
+        { method: 'GET', headers, signal: c2.signal }
+      );
+      clearTimeout(t2);
+      if (qRes.ok) {
+        const qRows = await qRes.json();
+        if (Array.isArray(qRows)) {
+          out.questions = qRows.map((q) => ({
+            question: String(q.question_text || '').slice(0, 260),
+            answer: Array.isArray(q.options) ? String(q.options[q.correct_index] || '').slice(0, 140) : '',
+            hint: String(q.hint_egyptian || q.explanation || '').slice(0, 260),
+            difficulty: q.difficulty || 'medium',
+          })).filter((q) => q.question);
+        }
+      }
+    }
+  } catch {
+    // Non-blocking RAG lookup
+  }
+
+  // Keep subject context clean
+  if (subjectId) out.subjectId = String(subjectId).slice(0, 40);
+  return out;
+}
+
 module.exports = {
   getSupabaseHeaders,
   fetchCachedLessonFromSupabase,
@@ -272,6 +332,7 @@ module.exports = {
   incrementQaAskCount,
   saveQaToSupabase,
   listForumQaFromSupabase,
+  fetchLessonRagContext,
   lessonCacheKey,
   qaCacheKey,
   setLessonCache,
