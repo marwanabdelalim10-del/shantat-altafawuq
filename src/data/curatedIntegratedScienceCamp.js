@@ -2800,12 +2800,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
  * Lookup helper: returns the curated 4-Part Mastery Review Camp for (gradeId, subjectId) if available.
  */
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
-  const g = String(gradeId || '').toLowerCase().trim();
   const s = String(subjectId || '').toLowerCase().trim();
-  if (
-    ['1sec', '1bac', 'g10'].includes(g) &&
-    ['integrated_science', 'science', 'scie'].includes(s)
-  ) {
+  if (['integrated_science', 'science', 'scie'].includes(s)) {
     return INTEGRATED_SCIENCE_TERM1_CAMP;
   }
   return null;

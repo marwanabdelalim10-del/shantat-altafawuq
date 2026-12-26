@@ -658,7 +658,9 @@ export default function App() {
           }}
           onOpenTutor={(lessonArg, questionArg) => {
             if (!requireAuth()) return;
-            setTutorInitialLesson(lessonArg && lessonArg.lessonTitle ? lessonArg : null);
+            setTutorInitialLesson(
+              lessonArg && (lessonArg.lessonTitle || lessonArg.openReviewCamp) ? lessonArg : null
+            );
             setTutorInitialQuestion(typeof questionArg === 'string' ? questionArg : '');
             setShowTutor(true);
           }}
@@ -797,7 +799,7 @@ export default function App() {
 
       {user && showTutor && (
         <TutorModal
-          key={`${selectedSubject}::${tutorInitialLesson?.lessonTitle || tutorInitialLesson?.title || 'default'}`}
+          key={`${selectedSubject}::${tutorInitialLesson?.openReviewCamp ? 'review-camp' : tutorInitialLesson?.lessonTitle || tutorInitialLesson?.title || 'default'}`}
           theme={theme}
           visible={showTutor}
           user={user}

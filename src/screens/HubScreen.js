@@ -794,7 +794,7 @@ export default function HubScreen({
                             borderColor: '#A78BFA',
                           },
                         ]}
-                        onPress={() => onOpenTutor({ openReviewCamp: true, title: `معسكر مراجعة ${currentSubjName}` })}
+                        onPress={() => onOpenTutor({ openReviewCamp: true, lessonTitle: `معسكر مراجعة ${currentSubjName}`, title: `معسكر مراجعة ${currentSubjName}` })}
                       >
                         <AppIcon name="trophy" size={16} color="#34D399" />
                         <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '800' }}>
@@ -1324,7 +1324,7 @@ export default function HubScreen({
                     gap: 10,
                   },
                 ]}
-                onPress={() => onOpenTutor({ openReviewCamp: true, title: `معسكر مراجعة ${currentSubjName}` })}
+                onPress={() => onOpenTutor({ openReviewCamp: true, lessonTitle: `معسكر مراجعة ${currentSubjName}`, title: `معسكر مراجعة ${currentSubjName}` })}
               >
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 15, fontWeight: '900', color: '#F5F3FF' }}>
