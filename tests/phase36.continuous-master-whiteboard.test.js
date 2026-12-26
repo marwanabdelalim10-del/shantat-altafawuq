@@ -33,19 +33,23 @@ test('Phase 36: ContinuousMasterBoard implements Dark/White board switcher, Slee
   );
 
   for (const token of [
-    'سينمائية',
-    'بيضاء',
+    'التبديل للسبورة السينمائية',
+    'التبديل للسبورة البيضاء',
     'SleekStylusPen',
     'CalloutCurvedArrow',
     'openingText',
     'توضيح سَند ببساطة',
-    'textDecorationStyle: \'wavy\'',
+    "textDecorationStyle: 'wavy'",
     'تحميل السبورة PDF',
     'isStatic={isStaticDiagram}',
+    'isLtrSubject',
+    'isLessonCompleted',
   ]) {
     assert.ok(boardSrc.includes(token), `ContinuousMasterBoard missing: ${token}`);
   }
   assert.ok(!boardSrc.includes("textDecorationStyle: 'dotted'"), 'No dotted underlines allowed');
+  assert.ok(!boardSrc.includes('تخطيط المدرس: مخفي'), 'Annotations must stay always enabled with no toggle clutter');
+  assert.ok(!tutorSrc.includes('شرح موحّد معتمد'), 'Internal canonical badge must stay hidden from students');
   assert.ok(diagramSrc.includes('isStatic = false') && diagramSrc.includes("boardTheme = 'dark'"));
   assert.ok(tutorSrc.includes('<ContinuousMasterBoard') && tutorSrc.includes('@shantat_board_theme_v1'));
 });

@@ -1,31 +1,36 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 
-function CurvedConnectorSvg({ color = '#A78BFA', label = '' }) {
+function CurvedConnectorSvg({ color = '#A78BFA', label = '', isLtr = false }) {
   if (Platform.OS !== 'web') {
+    const arrowChar = isLtr ? '→' : '←';
     return (
       <View style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-        <Text style={{ fontSize: 13, fontWeight: '800', color }}>{label ? `${label} ←` : '←'}</Text>
+        <Text style={{ fontSize: 13, fontWeight: '800', color }}>
+          {label ? `${label} ${arrowChar}` : arrowChar}
+        </Text>
       </View>
     );
   }
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center' }}>
       <svg width="86" height="46" viewBox="0 0 92 48" fill="none" style={{ flexShrink: 0 }}>
-        <path
-          d="M84 26 C64 8, 34 8, 12 25"
-          stroke={color}
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeDasharray="5 4"
-        />
-        <path
-          d="M20 17 L10 26 L22 29"
-          stroke={color}
-          strokeWidth="2.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <g transform={isLtr ? 'translate(92,0) scale(-1,1)' : undefined}>
+          <path
+            d="M84 26 C64 8, 34 8, 12 25"
+            stroke={color}
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeDasharray="5 4"
+          />
+          <path
+            d="M20 17 L10 26 L22 29"
+            stroke={color}
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
         {label ? (
           <text x="48" y="42" textAnchor="middle" fill={color} fontSize="13" fontWeight="800">
             {label}
@@ -75,22 +80,29 @@ function getVisualColors(boardTheme = 'dark') {
 
 /**
  * Crisp Vector/DOM Renderer for all 5 bespoke `sceneVisual` diagrams.
- * Matches the exact razor-sharp typography, curved dashed SVG arrows, and Dark/White
- * color harmony of the approved interactive Continuous Master Whiteboard prototype.
+ * Respects subject direction (RTL for Arabic/Arabic-medium, LTR for foreign languages)
+ * without double-reversing flexDirection on `<html dir="rtl">` web documents.
  */
-export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark' }) {
+export default function BespokeSceneVisualCard({
+  sceneVisual,
+  boardTheme = 'dark',
+  isLtr = false,
+}) {
   if (!sceneVisual || !sceneVisual.type) return null;
   const c = getVisualColors(boardTheme);
+  const rowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const textDir = isLtr ? 'left' : 'right';
+  const webDirStyle = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
 
   // 1. CONCEPT BRIDGE (Two balanced cards connected by a curved artistic SVG arrow)
   if (sceneVisual.type === 'concept_bridge') {
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.purple }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={styles.bridgeRow}>
+        <View style={[styles.bridgeRow, { flexDirection: rowDir }]}>
           <View style={[styles.bridgeBox, { backgroundColor: c.bg, borderColor: c.orange }]}>
             <Text style={[styles.boxTitle, { color: c.orange }]}>{sceneVisual.leftTitle || ''}</Text>
             {(sceneVisual.leftItems || []).map((it, i) => (
@@ -100,7 +112,7 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
             ))}
           </View>
 
-          <CurvedConnectorSvg color={c.purple} label="يؤدي إلى" />
+          <CurvedConnectorSvg color={c.purple} label={isLtr ? 'leads to' : 'يؤدي إلى'} isLtr={isLtr} />
 
           <View style={[styles.bridgeBox, { backgroundColor: c.bg, borderColor: c.green }]}>
             <Text style={[styles.boxTitle, { color: c.green }]}>{sceneVisual.rightTitle || ''}</Text>
@@ -124,12 +136,12 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
     const steps = Array.isArray(sceneVisual.steps) ? sceneVisual.steps : [];
     const stepColors = [c.blue, c.purple, c.green];
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.blue }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={styles.chainWrap}>
+        <View style={[styles.chainWrap, { flexDirection: rowDir }]}>
           {steps.map((st, idx) => {
             const col = stepColors[idx % stepColors.length];
             return (
@@ -142,7 +154,11 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
                   ) : null}
                 </View>
                 {idx < steps.length - 1 ? (
-                  <CurvedConnectorSvg color={col} label={idx === 0 ? 'وكذلك' : 'ثم'} />
+                  <CurvedConnectorSvg
+                    color={col}
+                    label={isLtr ? (idx === 0 ? 'also' : 'then') : idx === 0 ? 'وكذلك' : 'ثم'}
+                    isLtr={isLtr}
+                  />
                 ) : null}
               </React.Fragment>
             );
@@ -162,17 +178,17 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
   if (sceneVisual.type === 'rhetoric_map') {
     const rows = Array.isArray(sceneVisual.rows) ? sceneVisual.rows : [];
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.purple }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={styles.gridWrap}>
+        <View style={[styles.gridWrap, { flexDirection: rowDir }]}>
           {rows.map((row, idx) => (
             <View key={idx} style={[styles.rhetoricCard, { backgroundColor: c.bg, borderColor: c.border }]}>
-              <Text style={[styles.rhetoricQuote, { color: c.purple }]}>{row.quote}</Text>
-              <Text style={[styles.rhetoricKind, { color: c.ink }]}>{row.kind}</Text>
-              <Text style={[styles.rhetoricEffect, { color: c.muted }]}>{row.effect}</Text>
+              <Text style={[styles.rhetoricQuote, { color: c.purple, textAlign: textDir }]}>{row.quote}</Text>
+              <Text style={[styles.rhetoricKind, { color: c.ink, textAlign: textDir }]}>{row.kind}</Text>
+              <Text style={[styles.rhetoricEffect, { color: c.muted, textAlign: textDir }]}>{row.effect}</Text>
             </View>
           ))}
         </View>
@@ -185,12 +201,12 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
     const nodes = Array.isArray(sceneVisual.nodes) ? sceneVisual.nodes : [];
     const nodeColors = [c.green, c.purple, c.amber, c.blue];
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.green }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={styles.gridWrap}>
+        <View style={[styles.gridWrap, { flexDirection: rowDir }]}>
           {nodes.map((nd, idx) => {
             const col = nodeColors[idx % nodeColors.length];
             return (
@@ -211,16 +227,16 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
   // 5. EXAM COMPARE (Two clear side-by-side cards: Guaranteed Rules vs Distractors)
   if (sceneVisual.type === 'exam_compare') {
     return (
-      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={[styles.outerCard, { backgroundColor: c.surface, borderColor: c.border }, webDirStyle]}>
         {sceneVisual.header ? (
           <Text style={[styles.headerTxt, { color: c.amber }]}>{sceneVisual.header}</Text>
         ) : null}
 
-        <View style={styles.bridgeRow}>
+        <View style={[styles.bridgeRow, { flexDirection: rowDir }]}>
           <View style={[styles.bridgeBox, { backgroundColor: c.greenSoft, borderColor: c.green }]}>
             <Text style={[styles.boxTitle, { color: c.green }]}>{sceneVisual.rightTitle || '✔ ثوابت الدرس المضمونة'}</Text>
             {(sceneVisual.rightPoints || []).map((pt, i) => (
-              <Text key={i} style={[styles.compareItem, { color: c.ink }]}>
+              <Text key={i} style={[styles.compareItem, { color: c.ink, textAlign: textDir }]}>
                 • {pt}
               </Text>
             ))}
@@ -229,7 +245,7 @@ export default function BespokeSceneVisualCard({ sceneVisual, boardTheme = 'dark
           <View style={[styles.bridgeBox, { backgroundColor: c.redSoft, borderColor: c.red }]}>
             <Text style={[styles.boxTitle, { color: c.red }]}>{sceneVisual.wrongTitle || '✖ عبارات مخالفة تُستبعد'}</Text>
             {(sceneVisual.wrongPoints || []).map((pt, i) => (
-              <Text key={i} style={[styles.compareItem, { color: c.ink }]}>
+              <Text key={i} style={[styles.compareItem, { color: c.ink, textAlign: textDir }]}>
                 • {pt}
               </Text>
             ))}
@@ -257,7 +273,6 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   bridgeRow: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
@@ -286,7 +301,6 @@ const styles = StyleSheet.create({
   compareItem: {
     fontSize: 14.5,
     fontWeight: '700',
-    textAlign: 'right',
     alignSelf: 'stretch',
     lineHeight: 24,
   },
@@ -296,7 +310,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   chainWrap: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
@@ -329,7 +342,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   gridWrap: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     gap: 12,
   },
@@ -344,17 +356,14 @@ const styles = StyleSheet.create({
   rhetoricQuote: {
     fontSize: 15.5,
     fontWeight: '900',
-    textAlign: 'right',
   },
   rhetoricKind: {
     fontSize: 14.5,
     fontWeight: '800',
-    textAlign: 'right',
   },
   rhetoricEffect: {
     fontSize: 13.5,
     fontWeight: '600',
-    textAlign: 'right',
     lineHeight: 21,
   },
   grammarCard: {

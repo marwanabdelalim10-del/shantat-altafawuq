@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { formatFormulaText } from '../../utils/formulaText';
 import { getSmartInsightVariant, formatSmartInsightBody } from '../../utils/tutorBoardInteractions';
 
@@ -14,11 +14,15 @@ export function BoardLiveCheckCard({
   liveInteraction = null,
   tutorMode = 'calm',
   boardTheme = 'dark',
+  isLtr = false,
   onSelectOption,
   onConfirmFocused,
 }) {
   if (!liveInteraction) return null;
   const isWhite = boardTheme === 'white';
+  const rowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const textDir = isLtr ? 'left' : 'right';
+  const webDirStyle = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
 
   const {
     status, // 'waiting' | 'answered' | 'timeout_alert'
@@ -56,11 +60,12 @@ export function BoardLiveCheckCard({
           borderColor: isWhite ? '#C4B5FD' : borderColor,
           backgroundColor: isWhite ? '#F8F7FC' : 'rgba(21, 26, 48, 0.92)',
         },
+        webDirStyle,
       ]}
     >
       {/* Header Row: Title + 5-Second Countdown */}
-      <View style={styles.headerRow}>
-        <Text style={[styles.headerTag, isWhite && { color: '#5B21B6' }]}>
+      <View style={[styles.headerRow, { flexDirection: rowDir }]}>
+        <Text style={[styles.headerTag, { textAlign: textDir }, isWhite && { color: '#5B21B6' }]}>
           {status === 'waiting'
             ? 'كمّل الكلمة معايا على السبورة (+10 XP)'
             : bannerTitle || 'تفاعل السبورة الحيّ'}
@@ -75,7 +80,7 @@ export function BoardLiveCheckCard({
 
       {/* Chalk Sentence with Live Fill-in-the-Blank */}
       <View style={[styles.sentenceBox, isWhite && { backgroundColor: '#FFFFFF', borderColor: '#DDD6FE' }]}>
-        <Text style={[styles.sentenceTxt, isWhite && { color: '#1E1B4B' }]}>
+        <Text style={[styles.sentenceTxt, { textAlign: textDir }, isWhite && { color: '#1E1B4B' }]}>
           {formatFormulaText(sentencePrefix)}{' '}
           <Text
             style={[
@@ -92,7 +97,7 @@ export function BoardLiveCheckCard({
 
       {/* Interactive Choice Pills while Waiting */}
       {status === 'waiting' && (
-        <View style={styles.optionsRow}>
+        <View style={[styles.optionsRow, { flexDirection: rowDir }]}>
           {options.map((opt, idx) => (
             <TouchableOpacity
               key={idx}
@@ -114,12 +119,13 @@ export function BoardLiveCheckCard({
         <View
           style={[
             styles.feedbackBanner,
+            { flexDirection: rowDir },
             isWhite && { backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' },
             status === 'timeout_alert' && isStrictAlert && { backgroundColor: isWhite ? '#FFF1F2' : 'rgba(244, 63, 94, 0.18)' },
             status === 'timeout_alert' && isFunAlert && { backgroundColor: isWhite ? '#F5F3FF' : 'rgba(124, 58, 237, 0.22)' },
           ]}
         >
-          <Text style={[styles.feedbackTxt, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(bannerText)}</Text>
+          <Text style={[styles.feedbackTxt, { textAlign: textDir }, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(bannerText)}</Text>
 
           {status === 'timeout_alert' && !confirmedFocus && onConfirmFocused ? (
             <TouchableOpacity onPress={onConfirmFocused} style={styles.focusConfirmBtn}>
@@ -139,12 +145,14 @@ export function BoardLiveCheckCard({
  *  2) 🔑 مفتاح الحل الذكي في الامتحان
  *  3) 🎯 تفرقة في 10 ثواني (خلي عينك لماحة)
  */
-export function BoardSmartInsightCard({ segment, segIdx = 0, lessonTitle = '', active = false, boardTheme = 'dark' }) {
+export function BoardSmartInsightCard({ segment, segIdx = 0, lessonTitle = '', active = false, boardTheme = 'dark', isLtr = false }) {
   const body = formatSmartInsightBody(segment);
   if (!body) return null;
 
   const variant = getSmartInsightVariant(segIdx, lessonTitle);
   const isWhite = boardTheme === 'white';
+  const textDir = isLtr ? 'left' : 'right';
+  const webDirStyle = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
 
   return (
     <View
@@ -155,10 +163,11 @@ export function BoardSmartInsightCard({ segment, segIdx = 0, lessonTitle = '', a
           borderColor: active ? (isWhite ? '#6D28D9' : '#A78BFA') : (isWhite ? '#C4B5FD' : variant.border),
           borderWidth: active ? 2 : 1.5,
         },
+        webDirStyle,
       ]}
     >
-      <Text style={[styles.insightTitle, { color: isWhite ? '#5B21B6' : variant.accent }]}>{variant.title}</Text>
-      <Text style={[styles.insightBody, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(body)}</Text>
+      <Text style={[styles.insightTitle, { color: isWhite ? '#5B21B6' : variant.accent, textAlign: textDir }]}>{variant.title}</Text>
+      <Text style={[styles.insightBody, { textAlign: textDir }, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(body)}</Text>
     </View>
   );
 }

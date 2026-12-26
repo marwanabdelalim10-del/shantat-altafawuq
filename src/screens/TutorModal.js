@@ -113,7 +113,6 @@ export default function TutorModal({
   const [segmentCompleted, setSegmentCompleted] = useState(false);
   const [activeTerm, setActiveTerm] = useState(null);
   const [loadingIntro] = useState(false);
-  const lessonCanonical = true;
   const [arrowMap, setArrowMap] = useState(null);
 
   const [chatInput, setChatInput] = useState('');
@@ -1684,91 +1683,6 @@ export default function TutorModal({
                 </View>
               ) : (
                 <>
-                  {/* Compact 1-Row Connected 5-Step Bar (Zero Clutter Above Chalkboard!) */}
-                  <View style={styles.compactTopBar}>
-                    {segments.length > 1 && (
-                      <View style={styles.connectedStepper}>
-                        {segments.map((s, idx) => {
-                          const isCurr = idx === segIdx;
-                          const isDone = idx < segIdx;
-                          return (
-                            <React.Fragment key={idx}>
-                              <TouchableOpacity
-                                onPress={() => handleSelectSegment(idx)}
-                                style={[
-                                  styles.stepCircleNode,
-                                  {
-                                    backgroundColor: isCurr
-                                      ? theme.brand
-                                      : isDone
-                                        ? '#10B981'
-                                        : theme.cardSoft,
-                                    borderColor: isCurr
-                                      ? '#A78BFA'
-                                      : isDone
-                                        ? '#10B981'
-                                        : theme.border,
-                                  },
-                                ]}
-                              >
-                                <Text style={{ fontSize: 12, fontWeight: '800', color: isCurr || isDone ? '#FFFFFF' : theme.muted }}>
-                                  {idx + 1}
-                                </Text>
-                              </TouchableOpacity>
-                              {idx < segments.length - 1 && (
-                                <View
-                                  style={[
-                                    styles.stepConnector,
-                                    { backgroundColor: idx < segIdx ? '#10B981' : theme.border },
-                                  ]}
-                                />
-                              )}
-                            </React.Fragment>
-                          );
-                        })}
-                      </View>
-                    )}
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => setShowCinemaBoard(true)}
-                        style={[styles.canonicalBadge, { backgroundColor: '#1E1B4B', borderColor: '#A78BFA' }]}
-                      >
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#E9D5FF' }}>
-                          ⛶ السبورة بملء الشاشة
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        onPress={() => {
-                          const html = buildLessonPdfHtml({
-                            gradeName: gradeObj.name,
-                            subjectName: subjObj.name,
-                            unitTitle,
-                            lessonTitle,
-                            tutorMode,
-                            openingText: instantMaster?.openingText || null,
-                            segments,
-                          });
-                          exportBrandedPdf({ html, title: lessonTitle });
-                        }}
-                        style={[styles.canonicalBadge, { backgroundColor: theme.brand || '#7C3AED', borderColor: '#A78BFA' }]}
-                      >
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
-                          تحميل PDF
-                        </Text>
-                      </TouchableOpacity>
-
-                      <View style={[styles.canonicalBadge, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.border }]}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
-                          {lessonCanonical ? 'شرح موحّد معتمد ✓' : `فقرة ${segIdx + 1} من ${segments.length}`}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
                   {/* Inline Quick Question & Instant Resume Strip right on the Chalkboard */}
                   {showInlineBoardInput && (
                     <View
@@ -1847,10 +1761,15 @@ export default function TutorModal({
                     beatWriteRatio={beatWriteRatio}
                     activeSpokenText={activeSpokenText}
                     isTalking={isLessonPlaying || mascotState === 'talking'}
+                    isLessonPlaying={isLessonPlaying}
+                    isPaused={!isLessonPlaying && pausedBeatIdx > 0 && !segmentCompleted}
+                    isLessonCompleted={segments.length > 0 && segIdx >= segments.length - 1 && segmentCompleted}
                     boardTheme={boardTheme}
                     onChangeBoardTheme={handleChangeBoardTheme}
                     revealAll={revealAllBoard}
                     onToggleRevealAll={() => setRevealAllBoard((v) => !v)}
+                    onPlayOrResume={handleToggleStartPauseLesson}
+                    onPauseLesson={stopSyncedLesson}
                     onSelectSegment={(idx) => {
                       setRevealAllBoard(false);
                       handleSelectSegment(idx);

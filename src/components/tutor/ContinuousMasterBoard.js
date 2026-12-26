@@ -22,6 +22,22 @@ const STRIPE_COLORS_WHITE = ['#EA580C', '#0284C7', '#6D28D9', '#059669'];
 const GLOSS_ACCENTS_DARK = ['#34D399', '#A78BFA', '#38BDF8', '#FB923C'];
 const GLOSS_ACCENTS_WHITE = ['#059669', '#6D28D9', '#0284C7', '#EA580C'];
 
+/**
+ * Determines writing & layout direction per subject:
+ * - Foreign languages (English, French, German, Italian, Spanish) -> LTR (left-aligned)
+ * - Arabic and all Arabic-medium curriculum subjects -> RTL (right-aligned)
+ */
+export function isLtrSubject(subjectId = '', subjectName = '') {
+  const id = String(subjectId || '').toLowerCase().trim();
+  const name = String(subjectName || '').toLowerCase().trim();
+  if (
+    ['english', 'french', 'german', 'italian', 'spanish', 'eng', 'fr', 'de', 'second_language'].includes(id)
+  ) {
+    return true;
+  }
+  return /(english|french|german|italian|spanish|إنجليز|انجليز|فرنس|ألمان|المان|إيطال|ايطال|إسبان|اسبان)/.test(name);
+}
+
 // High-value exam verdict keywords that receive a hand-drawn red oval circle
 const RED_CIRCLE_TERMS = [
   'استعارة تصريحية',
@@ -219,53 +235,27 @@ export function parseRichAnnotationTokens(rawText) {
   return { runs, hasFloatingGloss };
 }
 
-function MoonIcon({ color = '#E2E8F0', size = 14 }) {
-  return <Feather name="moon" size={size} color={color} />;
-}
-
-function SunIcon({ color = '#E2E8F0', size = 14 }) {
-  return <Feather name="sun" size={size} color={color} />;
-}
-
-function HighlighterIcon({ color = '#A78BFA', size = 14 }) {
-  return <MaterialCommunityIcons name="marker" size={size} color={color} />;
-}
-
-function EyeIcon({ color = '#E2E8F0', size = 14 }) {
-  return <Feather name="eye" size={size} color={color} />;
-}
-
-function BookIcon({ color = '#A78BFA', size = 17 }) {
-  return <Feather name="book-open" size={size} color={color} />;
-}
-
-function DownloadPdfIcon({ color = '#FFFFFF', size = 14 }) {
-  return <Feather name="download" size={size} color={color} />;
-}
-
-function SparkBadgeIcon({ color = '#FB923C', size = 15 }) {
-  return <MaterialCommunityIcons name="creation" size={size} color={color} />;
-}
-
-function CalloutCurvedArrow({ color = '#FB923C' }) {
+function CalloutCurvedArrow({ color = '#FB923C', isLtr = false }) {
   if (Platform.OS !== 'web') {
-    return <Feather name="corner-down-left" size={20} color={color} />;
+    return <Feather name={isLtr ? 'corner-down-right' : 'corner-down-left'} size={20} color={color} />;
   }
   return (
     <svg width="32" height="30" viewBox="0 0 36 34" fill="none" style={{ flexShrink: 0 }}>
-      <path
-        d="M30 3 C31 18, 22 24, 7 23"
-        stroke={color}
-        strokeWidth="2.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M13 17.5 L5.5 23 L13 28.5"
-        stroke={color}
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <g transform={isLtr ? 'translate(36,0) scale(-1,1)' : undefined}>
+        <path
+          d="M30 3 C31 18, 22 24, 7 23"
+          stroke={color}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M13 17.5 L5.5 23 L13 28.5"
+          stroke={color}
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
     </svg>
   );
 }
@@ -312,7 +302,7 @@ function ShantatMascotMiniEmblem({ size = 34 }) {
   );
 }
 
-function BoardLegendRow({ palette }) {
+function BoardLegendRow({ palette, rowDir }) {
   if (Platform.OS !== 'web') return null;
   const items = [
     {
@@ -351,9 +341,9 @@ function BoardLegendRow({ palette }) {
     },
   ];
   return (
-    <View style={styles.legendRow}>
+    <View style={[styles.legendRow, { flexDirection: rowDir }]}>
       {items.map((item, idx) => (
-        <View key={idx} style={styles.legendChip}>
+        <View key={idx} style={[styles.legendChip, { flexDirection: rowDir }]}>
           {item.icon}
           <Text style={[styles.legendTxt, { color: palette.muted }]}>{item.label}</Text>
         </View>
@@ -363,21 +353,22 @@ function BoardLegendRow({ palette }) {
 }
 
 /**
- * Renders a single board sentence with exact prototype visual fidelity:
- * - Bold colored lead title before ":"
- * - Warm yellow highlighter sweep on key quoted phrases
- * - Hand-drawn red SVG oval circle around exam verdict keywords
- * - Above/Below floating clarifying glosses (base word stays 100% locked on baseline!)
- * - Snug wavy underline on clickable glossary words (ZERO dotted lines)
+ * Renders a single board sentence with exact prototype visual fidelity & subject direction:
+ * - Arabic / Arabic-medium subjects -> right-aligned RTL
+ * - Foreign languages (English / French / German) -> left-aligned LTR
+ * - Teacher annotations ALWAYS enabled (bold lead, yellow highlight, hand-drawn red oval,
+ *   above/below zero-shift floating glosses, snug wavy underline on clickable terms)
  */
 function RichAnnotatedLine({
   text,
   palette,
   leadColor,
-  showAnnotations,
+  isLtr = false,
   onSelectTerm,
 }) {
   const { runs, hasFloatingGloss } = parseRichAnnotationTokens(text);
+  const textDir = isLtr ? 'left' : 'right';
+  const dirAttr = isLtr ? 'ltr' : 'rtl';
   const webWavyStyle = {
     textDecorationLine: 'underline',
     textDecorationStyle: 'wavy',
@@ -388,15 +379,17 @@ function RichAnnotatedLine({
   if (Platform.OS === 'web') {
     return (
       <div
-        dir="rtl"
+        dir={dirAttr}
         style={{
+          width: '100%',
+          direction: dirAttr,
           color: palette.ink,
           fontSize: 18,
           fontWeight: 700,
-          lineHeight: showAnnotations && hasFloatingGloss ? '3.55' : '2.05',
-          paddingTop: showAnnotations && hasFloatingGloss ? 14 : 2,
-          paddingBottom: showAnnotations && hasFloatingGloss ? 14 : 2,
-          textAlign: 'right',
+          lineHeight: hasFloatingGloss ? '3.55' : '2.05',
+          paddingTop: hasFloatingGloss ? 14 : 2,
+          paddingBottom: hasFloatingGloss ? 14 : 2,
+          textAlign: textDir,
         }}
       >
         {runs.map((run, idx) => {
@@ -406,7 +399,7 @@ function RichAnnotatedLine({
                 key={idx}
                 style={{
                   fontWeight: 900,
-                  color: showAnnotations ? leadColor || palette.accent : palette.ink,
+                  color: leadColor || palette.accent,
                 }}
               >
                 {run.text}
@@ -414,7 +407,7 @@ function RichAnnotatedLine({
             );
           }
 
-          if (run.type === 'highlight' && showAnnotations) {
+          if (run.type === 'highlight') {
             return (
               <span
                 key={idx}
@@ -440,7 +433,7 @@ function RichAnnotatedLine({
             );
           }
 
-          if (run.type === 'circle' && showAnnotations) {
+          if (run.type === 'circle') {
             return (
               <span
                 key={idx}
@@ -487,7 +480,7 @@ function RichAnnotatedLine({
             );
           }
 
-          if (run.type === 'gloss' && showAnnotations) {
+          if (run.type === 'gloss') {
             const gColor = palette.glossAccents[run.colorIdx % palette.glossAccents.length];
             const isTop = run.pos === 'top';
             return (
@@ -580,7 +573,7 @@ function RichAnnotatedLine({
             );
           }
 
-          if (run.type === 'glossary' && showAnnotations) {
+          if (run.type === 'glossary') {
             return (
               <span
                 key={idx}
@@ -601,14 +594,6 @@ function RichAnnotatedLine({
             );
           }
 
-          if (run.type === 'gloss' && !showAnnotations) {
-            return (
-              <span key={idx}>
-                «{run.text}» ({run.glossText})
-              </span>
-            );
-          }
-
           return <span key={idx}>{run.text}</span>;
         })}
       </div>
@@ -617,16 +602,16 @@ function RichAnnotatedLine({
 
   // Cross-platform Native (iOS / Android) styled rich text
   return (
-    <Text style={[styles.chalkLineTxt, { color: palette.ink }]}>
+    <Text style={[styles.chalkLineTxt, { color: palette.ink, textAlign: textDir }]}>
       {runs.map((run, idx) => {
         if (run.type === 'lead') {
           return (
-            <Text key={idx} style={{ fontWeight: '900', color: showAnnotations ? leadColor || palette.accent : palette.ink }}>
+            <Text key={idx} style={{ fontWeight: '900', color: leadColor || palette.accent }}>
               {run.text}
             </Text>
           );
         }
-        if (run.type === 'highlight' && showAnnotations) {
+        if (run.type === 'highlight') {
           return (
             <Text
               key={idx}
@@ -637,7 +622,7 @@ function RichAnnotatedLine({
             </Text>
           );
         }
-        if (run.type === 'circle' && showAnnotations) {
+        if (run.type === 'circle') {
           return (
             <Text
               key={idx}
@@ -654,13 +639,13 @@ function RichAnnotatedLine({
             <Text
               key={idx}
               onPress={run.entry && onSelectTerm ? () => onSelectTerm(run.entry) : undefined}
-              style={showAnnotations ? { color: gColor, fontWeight: '900' } : undefined}
+              style={{ color: gColor, fontWeight: '900' }}
             >
               «{run.text}» ({run.glossText})
             </Text>
           );
         }
-        if (run.type === 'glossary' && showAnnotations) {
+        if (run.type === 'glossary') {
           return (
             <Text
               key={idx}
@@ -684,23 +669,25 @@ function LiveStylusSentence({
   writeRatio = 0.22,
   palette,
   leadColor,
-  showAnnotations,
+  isLtr = false,
   onSelectTerm,
 }) {
   const full = formatFormulaText(String(text || '').trim());
   const effectiveRatio = Math.min(0.26, Math.max(0.14, Number(writeRatio) || 0.22));
   const writeP = active ? subProgress(progress, 0, effectiveRatio) : 1;
+  const rowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const textDir = isLtr ? 'left' : 'right';
 
   if (active && writeP < 0.98) {
     const rawCut = Math.max(2, Math.min(full.length, Math.round(full.length * Math.max(0.08, writeP))));
     const nextSpace = full.indexOf(' ', rawCut);
     const cut = nextSpace > 0 && nextSpace - rawCut <= 4 ? nextSpace : rawCut;
     return (
-      <View style={styles.writingRow}>
-        <Text style={[styles.chalkLineTxt, { color: palette.ink, flexShrink: 1 }]}>
+      <View style={[styles.writingRow, { flexDirection: rowDir }]}>
+        <Text style={[styles.chalkLineTxt, { color: palette.ink, textAlign: textDir, flexShrink: 1 }]}>
           {full.slice(0, cut)}
         </Text>
-        <View style={{ marginRight: 4, marginTop: 2 }}>
+        <View style={{ marginHorizontal: 4, marginTop: 2 }}>
           <SleekStylusPen size={26} />
         </View>
       </View>
@@ -712,7 +699,7 @@ function LiveStylusSentence({
       text={full}
       palette={palette}
       leadColor={leadColor}
-      showAnnotations={showAnnotations}
+      isLtr={isLtr}
       onSelectTerm={onSelectTerm}
     />
   );
@@ -720,13 +707,15 @@ function LiveStylusSentence({
 
 /**
  * Continuous Full-Lesson Master Whiteboard (السبورة الشاملة المتصلة):
- * - Matches the exact visual richness, color harmony, yellow highlights, hand-drawn red ovals,
- *   above/below zero-shift clarifying glosses, and crisp vector diagrams of the approved prototype
- * - Displays Opening Source Text (Reading Passage or Classical Two-Hemistich Poetry) at top
- * - Appends lesson sections progressively WITHOUT erasing earlier sections
- * - Supports 1-tap Dark Cinema vs Crisp White Whiteboard switching
- * - Supports 1-tap Teacher Annotations toggle + Reveal All + Quick Jump + Branded PDF export
- * - Built-in Egyptian Arabic clarification (توضيح سَند ببساطة) with graceful curved SVG arrow
+ * - Subject-aware direction: RTL (right-aligned) for Arabic & Arabic-medium subjects;
+ *   LTR (left-aligned) for foreign language subjects (English / French / German)
+ * - Ultra-clean minimal icon-first toolbar:
+ *   1) Transport icons (Play / Resume / Pause-Hold / Restart)
+ *   2) Single Sun/Moon icon to toggle White <-> Dark Cinema board
+ *   3) Single "اعرض السبورة كاملة" view button (zero redundant buttons)
+ *   4) Branded PDF export button shown ONLY after lesson completion
+ * - Teacher annotations (highlights, red ovals, floating glosses, wavy underlines, Sanad notes)
+ *   are ALWAYS enabled seamlessly
  */
 export default function ContinuousMasterBoard({
   segments = [],
@@ -745,10 +734,15 @@ export default function ContinuousMasterBoard({
   beatWriteRatio = 0.28,
   activeSpokenText = '',
   isTalking = false,
+  isLessonPlaying = false,
+  isPaused = false,
+  isLessonCompleted = false,
   boardTheme = 'dark',
   onChangeBoardTheme,
   revealAll = false,
   onToggleRevealAll,
+  onPlayOrResume,
+  onPauseLesson,
   onSelectSegment,
   onRestartFromBeginning,
   onExportPdf,
@@ -763,11 +757,19 @@ export default function ContinuousMasterBoard({
 }) {
   const scrollRef = useRef(null);
   const sectionYRef = useRef({});
-  const [showAnnotations, setShowAnnotations] = useState(true);
   const [showReturnPill, setShowReturnPill] = useState(false);
 
   const palette = getBoardPalette(boardTheme);
   const isWhite = palette.isWhite;
+  const isLtr = isLtrSubject(subjectId, subjectName);
+
+  // Direction-safe flexbox helpers (prevents double-reversal on `<html dir="rtl">` web!)
+  const uiRowDir = Platform.OS === 'web' ? 'row' : 'row-reverse';
+  const contentRowDir = Platform.OS === 'web' ? 'row' : isLtr ? 'row' : 'row-reverse';
+  const contentStartAlign = Platform.OS === 'web' ? 'flex-start' : isLtr ? 'flex-start' : 'flex-end';
+  const contentTextAlign = isLtr ? 'left' : 'right';
+  const contentWebDir = Platform.OS === 'web' ? { direction: isLtr ? 'ltr' : 'rtl' } : null;
+  const uiWebDir = Platform.OS === 'web' ? { direction: 'rtl' } : null;
 
   const isFreshBlank =
     !revealAll &&
@@ -801,6 +803,7 @@ export default function ContinuousMasterBoard({
       backgroundColor: palette.bg,
       borderColor: palette.border,
     },
+    contentWebDir,
     Platform.OS === 'web'
       ? {
           backgroundImage: isWhite
@@ -811,86 +814,127 @@ export default function ContinuousMasterBoard({
       : null,
   ];
 
+  const lineAccentStyle = isLtr
+    ? {
+        borderLeftWidth: 4,
+        borderRightWidth: 0,
+        paddingLeft: 16,
+        paddingRight: 10,
+        borderTopRightRadius: 14,
+        borderBottomRightRadius: 14,
+      }
+    : {
+        borderRightWidth: 4,
+        borderLeftWidth: 0,
+        paddingRight: 16,
+        paddingLeft: 10,
+        borderTopLeftRadius: 14,
+        borderBottomLeftRadius: 14,
+      };
+
   return (
     <View style={styles.rootWrap}>
-      {/* Compact Cohesive Top Toolbar (Dark/White Switcher + Annotations Toggle + Reveal All + PDF) */}
-      <View style={[styles.toolbar, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <View style={styles.toolbarRow}>
-          {/* Dark Cinema vs White Board Toggle */}
-          <View style={[styles.segmentedGroup, { backgroundColor: palette.bg, borderColor: palette.border }]}>
-            <TouchableOpacity
-              activeOpacity={0.82}
-              onPress={() => onChangeBoardTheme && onChangeBoardTheme('dark')}
-              style={[styles.segBtn, !isWhite && styles.segBtnActive]}
-            >
-              <MoonIcon color={!isWhite ? '#FFFFFF' : palette.muted} size={13} />
-              <Text style={[styles.segBtnTxt, { color: !isWhite ? '#FFFFFF' : palette.muted }]}>سينمائية</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.82}
-              onPress={() => onChangeBoardTheme && onChangeBoardTheme('white')}
-              style={[styles.segBtn, isWhite && styles.segBtnActive]}
-            >
-              <SunIcon color={isWhite ? '#FFFFFF' : palette.muted} size={13} />
-              <Text style={[styles.segBtnTxt, { color: isWhite ? '#FFFFFF' : palette.muted }]}>بيضاء</Text>
-            </TouchableOpacity>
+      {/* ULTRA-CLEAN MINIMAL ICON TOOLBAR (Transport Icons + Single Theme Icon + Single View Toggle + Post-Lesson PDF) */}
+      <View style={[styles.toolbar, { backgroundColor: palette.surface, borderColor: palette.border }, uiWebDir]}>
+        <View style={[styles.toolbarRow, { flexDirection: uiRowDir }]}>
+          {/* Transport Icons Group: Play/Resume + Pause (Hold) + Restart */}
+          <View style={[styles.iconGroup, { backgroundColor: palette.bg, borderColor: palette.border, flexDirection: uiRowDir }]}>
+            {onPlayOrResume ? (
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={onPlayOrResume}
+                disabled={isLessonPlaying}
+                accessibilityLabel={isPaused ? 'استكمال الشرح' : 'بدء الشرح'}
+                style={[
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: !isLessonPlaying ? '#7C3AED' : 'transparent',
+                    opacity: isLessonPlaying ? 0.45 : 1,
+                  },
+                ]}
+              >
+                <Feather name="play" size={15} color={!isLessonPlaying ? '#FFFFFF' : palette.muted} />
+              </TouchableOpacity>
+            ) : null}
+
+            {onPauseLesson ? (
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={onPauseLesson}
+                disabled={!isLessonPlaying}
+                accessibilityLabel="إيقاف مؤقت"
+                style={[
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: isLessonPlaying ? '#E11D48' : 'transparent',
+                    opacity: isLessonPlaying ? 1 : 0.4,
+                  },
+                ]}
+              >
+                <Feather name="pause" size={15} color={isLessonPlaying ? '#FFFFFF' : palette.muted} />
+              </TouchableOpacity>
+            ) : null}
+
+            {!isFreshBlank && onRestartFromBeginning ? (
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={onRestartFromBeginning}
+                accessibilityLabel="إعادة من البداية"
+                style={styles.iconCircleBtn}
+              >
+                <Feather name="rotate-ccw" size={14} color={palette.muted} />
+              </TouchableOpacity>
+            ) : null}
           </View>
 
-          {/* Teacher Annotations Toggle */}
+          {/* Single Board Theme Icon Toggle (White <-> Dark Cinema) */}
           <TouchableOpacity
             activeOpacity={0.82}
-            onPress={() => setShowAnnotations((v) => !v)}
+            onPress={() => onChangeBoardTheme && onChangeBoardTheme(isWhite ? 'dark' : 'white')}
+            accessibilityLabel={isWhite ? 'التبديل للسبورة السينمائية' : 'التبديل للسبورة البيضاء'}
             style={[
-              styles.toolChip,
+              styles.singleThemeIconBtn,
               {
-                backgroundColor: showAnnotations ? palette.accentSoft : palette.bg,
-                borderColor: showAnnotations ? palette.accent : palette.border,
+                backgroundColor: palette.bg,
+                borderColor: palette.border,
               },
             ]}
           >
-            <HighlighterIcon color={showAnnotations ? palette.accent : palette.muted} size={13} />
-            <Text style={[styles.toolChipTxt, { color: showAnnotations ? palette.accent : palette.muted }]}>
-              {showAnnotations ? 'تخطيط المدرس: مُفعّل' : 'تخطيط المدرس: مخفي'}
-            </Text>
+            <Feather
+              name={isWhite ? 'moon' : 'sun'}
+              size={16}
+              color={isWhite ? '#6D28D9' : '#FBBF24'}
+            />
           </TouchableOpacity>
 
-          {/* Reveal Full Continuous Board Immediately */}
+          {/* Single Clean Full-Board View Button */}
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={() => onToggleRevealAll && onToggleRevealAll()}
             style={[
               styles.toolChip,
               {
+                flexDirection: uiRowDir,
                 backgroundColor: revealAll ? palette.accent : palette.bg,
                 borderColor: revealAll ? palette.accent : palette.border,
               },
             ]}
           >
-            <EyeIcon color={revealAll ? '#FFFFFF' : palette.ink} size={13} />
+            <Feather name={revealAll ? 'minimize-2' : 'maximize-2'} size={13} color={revealAll ? '#FFFFFF' : palette.ink} />
             <Text style={[styles.toolChipTxt, { color: revealAll ? '#FFFFFF' : palette.ink }]}>
-              {revealAll ? 'كل السبورة مفتوحة ✓' : 'اعرض السبورة كاملة'}
+              {revealAll ? 'عرض تدريجي' : 'اعرض السبورة كاملة'}
             </Text>
           </TouchableOpacity>
 
-          {/* Branded Luxury Lavender PDF Download */}
-          {onExportPdf ? (
+          {/* Branded PDF Download — Appears ONLY after lesson finishes */}
+          {isLessonCompleted && onExportPdf ? (
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={onExportPdf}
-              style={styles.pdfBtn}
+              style={[styles.pdfBtn, { flexDirection: uiRowDir }]}
             >
-              <DownloadPdfIcon color="#FFFFFF" size={13} />
+              <Feather name="download" size={13} color="#FFFFFF" />
               <Text style={styles.pdfBtnTxt}>تحميل السبورة PDF</Text>
-            </TouchableOpacity>
-          ) : null}
-
-          {!isFreshBlank && onRestartFromBeginning ? (
-            <TouchableOpacity
-              activeOpacity={0.82}
-              onPress={onRestartFromBeginning}
-              style={[styles.toolChip, { backgroundColor: palette.bg, borderColor: palette.border }]}
-            >
-              <Text style={[styles.toolChipTxt, { color: palette.muted }]}>مسح وإعادة</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -900,7 +944,7 @@ export default function ContinuousMasterBoard({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.jumpRow}
+            contentContainerStyle={[styles.jumpRow, { flexDirection: uiRowDir }]}
           >
             {segments.map((seg, idx) => {
               const isCurr = idx === activeSegIdx;
@@ -942,9 +986,11 @@ export default function ContinuousMasterBoard({
           style={[
             styles.narrationBar,
             {
+              flexDirection: uiRowDir,
               backgroundColor: palette.surface,
               borderColor: palette.accent,
             },
+            uiWebDir,
           ]}
         >
           <View style={styles.narrationAvatar}>
@@ -975,7 +1021,7 @@ export default function ContinuousMasterBoard({
         onScroll={handleBoardScroll}
         scrollEventThrottle={120}
         style={[boardContainerStyle, maxHeight ? { maxHeight } : null]}
-        contentContainerStyle={styles.boardContent}
+        contentContainerStyle={[styles.boardContent, contentWebDir]}
       >
         {/* Fresh Blank Intro State (ZERO text before Start or during Spoken Welcome!) */}
         {isFreshBlank ? (
@@ -989,7 +1035,7 @@ export default function ContinuousMasterBoard({
                 : `سبورة «${lessonTitle}» الشاملة جاهزة تمامًا`}
             </Text>
             <Text style={[styles.emptySub, { color: palette.muted }]}>
-              السبورة تظل نظيفة أثناء المقدمة، ثم تتجمع عليها كل أقسام الدرس ورسوماته والتظليل والدوائر والتوضيحات في لوحة واحدة متصلة — أو اضغط «اعرض السبورة كاملة» للمراجعة السريعة!
+              السبورة تظل نظيفة أثناء المقدمة، ثم تتجمع عليها كل أقسام الدرس ورسوماته والتظليل والدوائر والتوضيحات في لوحة واحدة متصلة.
             </Text>
           </View>
         ) : (
@@ -1001,7 +1047,7 @@ export default function ContinuousMasterBoard({
                 {unitTitle ? ` • ${unitTitle}` : ''}
               </Text>
               <Text style={[styles.lessonBigTitle, { color: palette.ink }]}>{lessonTitle}</Text>
-              <BoardLegendRow palette={palette} />
+              <BoardLegendRow palette={palette} rowDir={uiRowDir} />
             </View>
 
             {/* Opening Source Text Banner (Reading Passage OR Classical Two-Hemistich Poetry!) */}
@@ -1014,19 +1060,20 @@ export default function ContinuousMasterBoard({
                     borderColor: activeBeatKind === 'opening' ? palette.noteAccent : palette.accent,
                     borderWidth: activeBeatKind === 'opening' ? 2 : 1.5,
                   },
+                  contentWebDir,
                 ]}
               >
-                <View style={[styles.openingHeader, { borderBottomColor: palette.border }]}>
+                <View style={[styles.openingHeader, { flexDirection: contentRowDir, borderBottomColor: palette.border }]}>
                   <View style={[styles.openingIconWrap, { backgroundColor: palette.accentSoft }]}>
-                    <BookIcon color={palette.accent} size={18} />
+                    <Feather name="book-open" size={18} color={palette.accent} />
                   </View>
-                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                    <Text style={[styles.openingEyebrow, { color: palette.accent }]}>
+                  <View style={{ flex: 1, alignItems: contentStartAlign }}>
+                    <Text style={[styles.openingEyebrow, { color: palette.accent, textAlign: contentTextAlign }]}>
                       {openingText.kind === 'poetry'
                         ? 'أبيات النص الشعري — اقرأ الأبيات أولاً قبل الشرح'
                         : 'بداية السبورة • النص الأصلي قبل الشرح'}
                     </Text>
-                    <Text style={[styles.openingTitle, { color: palette.ink }]}>
+                    <Text style={[styles.openingTitle, { color: palette.ink, textAlign: contentTextAlign }]}>
                       {openingText.title || lessonTitle}
                     </Text>
                   </View>
@@ -1039,6 +1086,7 @@ export default function ContinuousMasterBoard({
                         key={vi}
                         style={[
                           styles.verseRow,
+                          { flexDirection: contentRowDir },
                           vi > 0 && { borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 12 },
                         ]}
                       >
@@ -1054,7 +1102,7 @@ export default function ContinuousMasterBoard({
                     progress={1}
                     palette={palette}
                     leadColor={palette.accent}
-                    showAnnotations={showAnnotations}
+                    isLtr={isLtr}
                     onSelectTerm={onSelectTerm}
                   />
                 )}
@@ -1084,6 +1132,7 @@ export default function ContinuousMasterBoard({
                   }}
                   style={[
                     styles.sectionBlock,
+                    contentWebDir,
                     sIdx < visibleSegments.length - 1 && {
                       borderBottomWidth: 1,
                       borderBottomColor: palette.border,
@@ -1091,12 +1140,12 @@ export default function ContinuousMasterBoard({
                     },
                   ]}
                 >
-                  {/* Section Title Row */}
-                  <View style={styles.sectionHeaderRow}>
+                  {/* Section Title Row (Aligned to Right for Arabic, Left for Foreign Languages!) */}
+                  <View style={[styles.sectionHeaderRow, { flexDirection: contentRowDir }]}>
                     <View style={[styles.sectionBadgeNum, { backgroundColor: stripeColor }]}>
                       <Text style={styles.sectionBadgeNumTxt}>{sIdx + 1}</Text>
                     </View>
-                    <Text style={[styles.sectionTitleTxt, { color: palette.ink }]}>
+                    <Text style={[styles.sectionTitleTxt, { color: palette.ink, textAlign: contentTextAlign }]}>
                       {seg.boardTitle || seg.title}
                     </Text>
                   </View>
@@ -1107,6 +1156,7 @@ export default function ContinuousMasterBoard({
                       <BespokeSceneVisualCard
                         sceneVisual={seg.sceneVisual}
                         boardTheme={boardTheme}
+                        isLtr={isLtr}
                       />
                     ) : (
                       <LiveChalkDiagram
@@ -1123,14 +1173,15 @@ export default function ContinuousMasterBoard({
                     )}
                   </View>
 
-                  {/* Airy Chalkboard Lines with Prototype Highlights, Red Ovals, Floating Glosses & Curved Arrow Notes */}
+                  {/* Airy Chalkboard Lines (Always Annotated + Properly Aligned per Subject!) */}
                   <View style={styles.linesHost}>
                     {shownPts.map((pt, pIdx) => {
                       const isLineActive =
                         isCurrentSection && activeBeatKind === 'step' && pIdx === activeStepIndex;
                       const sanadNote = beats[pIdx] || '';
                       const isWritingLineNow = isLineActive && isTalking && beatProgress < beatWriteRatio;
-                      const showNoteNow = showAnnotations && Boolean(sanadNote) && !isWritingLineNow;
+                      const showNoteNow = Boolean(sanadNote) && !isWritingLineNow;
+                      const activeBorderColor = isLineActive ? palette.accent : stripeColor;
                       return (
                         <TouchableOpacity
                           key={`pt-${sIdx}-${pIdx}`}
@@ -1138,7 +1189,10 @@ export default function ContinuousMasterBoard({
                           onPress={() => onSpeakLine && onSpeakLine(pt, pIdx, sIdx, sanadNote)}
                           style={[
                             styles.lineRow,
-                            { borderRightColor: isLineActive ? palette.accent : stripeColor },
+                            lineAccentStyle,
+                            isLtr
+                              ? { borderLeftColor: activeBorderColor }
+                              : { borderRightColor: activeBorderColor },
                             isLineActive && {
                               backgroundColor: isWhite
                                 ? 'rgba(109, 40, 217, 0.05)'
@@ -1153,7 +1207,7 @@ export default function ContinuousMasterBoard({
                             writeRatio={beatWriteRatio}
                             palette={palette}
                             leadColor={stripeColor}
-                            showAnnotations={showAnnotations}
+                            isLtr={isLtr}
                             onSelectTerm={onSelectTerm}
                           />
 
@@ -1163,20 +1217,21 @@ export default function ContinuousMasterBoard({
                               style={[
                                 styles.sanadNoteCard,
                                 {
+                                  flexDirection: contentRowDir,
                                   backgroundColor: palette.noteBg,
                                   borderColor: palette.noteBorder,
                                 },
                               ]}
                             >
-                              <CalloutCurvedArrow color={palette.noteAccent} />
+                              <CalloutCurvedArrow color={palette.noteAccent} isLtr={isLtr} />
                               <View style={{ flex: 1, gap: 4 }}>
-                                <View style={styles.sanadNoteHeader}>
-                                  <SparkBadgeIcon color={palette.noteAccent} size={15} />
-                                  <Text style={[styles.sanadNoteLabel, { color: palette.noteAccent }]}>
+                                <View style={[styles.sanadNoteHeader, { flexDirection: contentRowDir }]}>
+                                  <MaterialCommunityIcons name="creation" size={15} color={palette.noteAccent} />
+                                  <Text style={[styles.sanadNoteLabel, { color: palette.noteAccent, textAlign: contentTextAlign }]}>
                                     توضيح سَند ببساطة:
                                   </Text>
                                 </View>
-                                <Text style={[styles.sanadNoteBody, { color: palette.ink }]}>
+                                <Text style={[styles.sanadNoteBody, { color: palette.ink, textAlign: contentTextAlign }]}>
                                   {formatFormulaText(sanadNote)}
                                 </Text>
                               </View>
@@ -1193,6 +1248,7 @@ export default function ContinuousMasterBoard({
                       liveInteraction={liveInteraction}
                       tutorMode={tutorMode}
                       boardTheme={boardTheme}
+                      isLtr={isLtr}
                       onSelectOption={onSelectInteractionOption}
                       onConfirmFocused={onConfirmFocused}
                     />
@@ -1205,11 +1261,44 @@ export default function ContinuousMasterBoard({
                       segIdx={sIdx}
                       lessonTitle={lessonTitle}
                       boardTheme={boardTheme}
+                      isLtr={isLtr}
                     />
                   ) : null}
                 </View>
               );
             })}
+
+            {/* Post-Lesson Branded PDF Export Card (ONLY visible after lesson finishes!) */}
+            {isLessonCompleted && onExportPdf ? (
+              <View
+                style={[
+                  styles.completionPdfCard,
+                  {
+                    flexDirection: uiRowDir,
+                    backgroundColor: palette.surface,
+                    borderColor: palette.accent,
+                  },
+                  uiWebDir,
+                ]}
+              >
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={[styles.completionPdfTitle, { color: palette.ink }]}>
+                    🎉 انتهت الحصة بنجاح!
+                  </Text>
+                  <Text style={[styles.completionPdfSub, { color: palette.muted }]}>
+                    يمكنك الآن تحميل سبورة الدرس كاملة بملف PDF للمراجعة في أي وقت.
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={onExportPdf}
+                  style={[styles.pdfBtn, { flexDirection: uiRowDir, paddingHorizontal: 14, paddingVertical: 8 }]}
+                >
+                  <Feather name="download" size={14} color="#FFFFFF" />
+                  <Text style={styles.pdfBtnTxt}>تحميل السبورة PDF</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             {/* Official Curriculum Arrow Map (Supabase) at the bottom of the board */}
             {arrowMap ? <LessonArrowMapCard arrowMap={arrowMap} theme={theme} /> : null}
@@ -1244,39 +1333,37 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   toolbarRow: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
-  segmentedGroup: {
-    flexDirection: 'row-reverse',
+  iconGroup: {
+    alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1,
     padding: 3,
-    gap: 3,
+    gap: 4,
   },
-  segBtn: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+  iconCircleBtn: {
+    width: 32,
+    height: 32,
     borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  segBtnActive: {
-    backgroundColor: '#7C3AED',
-  },
-  segBtnTxt: {
-    fontSize: 12.5,
-    fontWeight: '800',
+  singleThemeIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   toolChip: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
   },
@@ -1285,11 +1372,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pdfBtn: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 12,
     backgroundColor: '#7C3AED',
     borderBottomWidth: 3,
@@ -1301,7 +1387,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   jumpRow: {
-    flexDirection: 'row-reverse',
     gap: 6,
     paddingTop: 2,
   },
@@ -1317,7 +1402,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   narrationBar: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 10,
     borderRadius: 16,
@@ -1345,6 +1429,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   boardShell: {
+    width: '100%',
     borderRadius: 24,
     borderWidth: 1.5,
     minHeight: 420,
@@ -1395,14 +1480,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   legendRow: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 16,
     paddingTop: 4,
   },
   legendChip: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 5,
   },
@@ -1411,13 +1494,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   openingCard: {
+    width: '100%',
     borderRadius: 22,
     borderWidth: 1.5,
     padding: 18,
     gap: 14,
   },
   openingHeader: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 10,
     paddingBottom: 10,
@@ -1445,7 +1528,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   verseRow: {
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     justifyContent: 'space-around',
     gap: 12,
@@ -1457,10 +1539,11 @@ const styles = StyleSheet.create({
     minWidth: 220,
   },
   sectionBlock: {
+    width: '100%',
     gap: 20,
   },
   sectionHeaderRow: {
-    flexDirection: 'row-reverse',
+    width: '100%',
     alignItems: 'center',
     gap: 10,
   },
@@ -1480,25 +1563,21 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 20,
     fontWeight: '900',
-    textAlign: 'right',
   },
   diagramWrap: {
     width: '100%',
   },
   linesHost: {
+    width: '100%',
     gap: 24,
   },
   lineRow: {
-    borderRightWidth: 4,
-    paddingRight: 16,
-    paddingLeft: 10,
+    width: '100%',
     paddingVertical: 8,
-    borderTopLeftRadius: 14,
-    borderBottomLeftRadius: 14,
     gap: 14,
   },
   writingRow: {
-    flexDirection: 'row-reverse',
+    width: '100%',
     alignItems: 'center',
     flexWrap: 'wrap',
   },
@@ -1506,10 +1585,9 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 34,
     fontWeight: '800',
-    textAlign: 'right',
   },
   sanadNoteCard: {
-    flexDirection: 'row-reverse',
+    width: '100%',
     alignItems: 'flex-start',
     gap: 10,
     borderRadius: 16,
@@ -1518,7 +1596,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   sanadNoteHeader: {
-    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 5,
   },
@@ -1529,6 +1606,25 @@ const styles = StyleSheet.create({
   sanadNoteBody: {
     fontSize: 15.5,
     lineHeight: 27,
+    fontWeight: '700',
+  },
+  completionPdfCard: {
+    width: '100%',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 16,
+  },
+  completionPdfTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    textAlign: 'right',
+  },
+  completionPdfSub: {
+    fontSize: 13.5,
     fontWeight: '700',
     textAlign: 'right',
   },
