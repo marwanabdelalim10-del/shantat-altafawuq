@@ -464,6 +464,7 @@ function CinemaWhiteboardModal({
                         <BoardLiveCheckCard
                           liveInteraction={liveInteraction}
                           tutorMode={tutorMode}
+                          boardTheme={boardTheme}
                           onSelectOption={onSelectInteractionOption}
                           onConfirmFocused={onConfirmFocused}
                         />
@@ -488,6 +489,7 @@ function CinemaWhiteboardModal({
                           segIdx={segIdx}
                           lessonTitle={lessonTitle}
                           active={activeBeatKind === 'trap'}
+                          boardTheme={boardTheme}
                         />
                       ) : null}
                     </View>

@@ -13,10 +13,12 @@ import { getSmartInsightVariant, formatSmartInsightBody } from '../../utils/tuto
 export function BoardLiveCheckCard({
   liveInteraction = null,
   tutorMode = 'calm',
+  boardTheme = 'dark',
   onSelectOption,
   onConfirmFocused,
 }) {
   if (!liveInteraction) return null;
+  const isWhite = boardTheme === 'white';
 
   const {
     status, // 'waiting' | 'answered' | 'timeout_alert'
@@ -47,30 +49,40 @@ export function BoardLiveCheckCard({
         : '#FDE047';
 
   return (
-    <View style={[styles.card, { borderColor }]}>
+    <View
+      style={[
+        styles.card,
+        {
+          borderColor: isWhite ? '#C4B5FD' : borderColor,
+          backgroundColor: isWhite ? '#F8F7FC' : 'rgba(21, 26, 48, 0.92)',
+        },
+      ]}
+    >
       {/* Header Row: Title + 5-Second Countdown */}
       <View style={styles.headerRow}>
-        <Text style={styles.headerTag}>
+        <Text style={[styles.headerTag, isWhite && { color: '#5B21B6' }]}>
           {status === 'waiting'
-            ? '✍️ كمّل الكلمة معايا على السبورة (+10 XP)'
-            : bannerTitle || '✨ تفاعل السبورة الحيّ'}
+            ? 'كمّل الكلمة معايا على السبورة (+10 XP)'
+            : bannerTitle || 'تفاعل السبورة الحيّ'}
         </Text>
 
         {status === 'waiting' && (
-          <View style={styles.timerPill}>
-            <Text style={styles.timerTxt}>⏱ باقي {countdownSec} ث</Text>
+          <View style={[styles.timerPill, isWhite && { backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' }]}>
+            <Text style={[styles.timerTxt, isWhite && { color: '#4C1D95' }]}>باقي {countdownSec} ث</Text>
           </View>
         )}
       </View>
 
       {/* Chalk Sentence with Live Fill-in-the-Blank */}
-      <View style={styles.sentenceBox}>
-        <Text style={styles.sentenceTxt}>
+      <View style={[styles.sentenceBox, isWhite && { backgroundColor: '#FFFFFF', borderColor: '#DDD6FE' }]}>
+        <Text style={[styles.sentenceTxt, isWhite && { color: '#1E1B4B' }]}>
           {formatFormulaText(sentencePrefix)}{' '}
           <Text
             style={[
               styles.blankSlot,
-              filledWord ? styles.blankFilled : styles.blankWaiting,
+              filledWord
+                ? [styles.blankFilled, isWhite && { color: '#047857' }]
+                : [styles.blankWaiting, isWhite && { color: '#6D28D9' }],
             ]}
           >
             {filledWord ? ` « ${formatFormulaText(filledWord)} » ` : ' [ ...... اضغط لتكملتها ...... ] '}
@@ -86,9 +98,12 @@ export function BoardLiveCheckCard({
               key={idx}
               activeOpacity={0.85}
               onPress={() => onSelectOption && onSelectOption(idx)}
-              style={styles.optionBtn}
+              style={[
+                styles.optionBtn,
+                isWhite && { backgroundColor: '#FFFFFF', borderColor: '#A78BFA' },
+              ]}
             >
-              <Text style={styles.optionTxt}>{formatFormulaText(opt)}</Text>
+              <Text style={[styles.optionTxt, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(opt)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -99,15 +114,16 @@ export function BoardLiveCheckCard({
         <View
           style={[
             styles.feedbackBanner,
-            status === 'timeout_alert' && isStrictAlert && { backgroundColor: 'rgba(244, 63, 94, 0.18)' },
-            status === 'timeout_alert' && isFunAlert && { backgroundColor: 'rgba(124, 58, 237, 0.22)' },
+            isWhite && { backgroundColor: '#EDE9FE', borderColor: '#C4B5FD' },
+            status === 'timeout_alert' && isStrictAlert && { backgroundColor: isWhite ? '#FFF1F2' : 'rgba(244, 63, 94, 0.18)' },
+            status === 'timeout_alert' && isFunAlert && { backgroundColor: isWhite ? '#F5F3FF' : 'rgba(124, 58, 237, 0.22)' },
           ]}
         >
-          <Text style={styles.feedbackTxt}>{formatFormulaText(bannerText)}</Text>
+          <Text style={[styles.feedbackTxt, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(bannerText)}</Text>
 
           {status === 'timeout_alert' && !confirmedFocus && onConfirmFocused ? (
             <TouchableOpacity onPress={onConfirmFocused} style={styles.focusConfirmBtn}>
-              <Text style={styles.focusConfirmTxt}>👋 أنا مركز معاك يا سَند!</Text>
+              <Text style={styles.focusConfirmTxt}>أنا مركز معاك يا سَند!</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -123,25 +139,26 @@ export function BoardLiveCheckCard({
  *  2) 🔑 مفتاح الحل الذكي في الامتحان
  *  3) 🎯 تفرقة في 10 ثواني (خلي عينك لماحة)
  */
-export function BoardSmartInsightCard({ segment, segIdx = 0, lessonTitle = '', active = false }) {
+export function BoardSmartInsightCard({ segment, segIdx = 0, lessonTitle = '', active = false, boardTheme = 'dark' }) {
   const body = formatSmartInsightBody(segment);
   if (!body) return null;
 
   const variant = getSmartInsightVariant(segIdx, lessonTitle);
+  const isWhite = boardTheme === 'white';
 
   return (
     <View
       style={[
         styles.insightCard,
         {
-          backgroundColor: variant.bg,
-          borderColor: active ? '#FDE047' : variant.border,
+          backgroundColor: isWhite ? '#F5F3FF' : variant.bg,
+          borderColor: active ? (isWhite ? '#6D28D9' : '#A78BFA') : (isWhite ? '#C4B5FD' : variant.border),
           borderWidth: active ? 2 : 1.5,
         },
       ]}
     >
-      <Text style={[styles.insightTitle, { color: variant.accent }]}>{variant.title}</Text>
-      <Text style={styles.insightBody}>{formatFormulaText(body)}</Text>
+      <Text style={[styles.insightTitle, { color: isWhite ? '#5B21B6' : variant.accent }]}>{variant.title}</Text>
+      <Text style={[styles.insightBody, isWhite && { color: '#1E1B4B' }]}>{formatFormulaText(body)}</Text>
     </View>
   );
 }

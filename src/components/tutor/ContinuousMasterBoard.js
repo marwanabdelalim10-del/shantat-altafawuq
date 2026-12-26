@@ -14,8 +14,9 @@ import { BoardLiveCheckCard, BoardSmartInsightCard } from './BoardLiveCheckCard'
 import { formatFormulaText } from '../../utils/formulaText';
 import { tokenizeGlossaryText } from '../../data/glossaryTerms';
 
-const STRIPE_COLORS_DARK = ['#FB923C', '#38BDF8', '#A78BFA', '#34D399', '#FBBF24'];
-const STRIPE_COLORS_WHITE = ['#EA580C', '#0284C7', '#6D28D9', '#059669', '#D97706'];
+// Unified 2-Color Luxury Lavender Academic Harmony (ZERO clashing rainbow chaos!)
+const STRIPE_COLORS_DARK = ['#A78BFA', '#38BDF8'];
+const STRIPE_COLORS_WHITE = ['#6D28D9', '#0E7490'];
 
 function subProgress(p, start, end) {
   if (p <= start) return 0;
@@ -200,7 +201,8 @@ export default function ContinuousMasterBoard({
   activeBeatKind = 'idle',
   activeStepIndex = -1,
   beatProgress = 1,
-  beatWriteRatio = 0.22,
+  beatWriteRatio = 0.28,
+  activeSpokenText = '',
   isTalking = false,
   boardTheme = 'dark',
   onChangeBoardTheme,
@@ -227,28 +229,28 @@ export default function ContinuousMasterBoard({
   const palette = isWhite
     ? {
         bg: '#FFFFFF',
-        surface: '#F8FAFC',
-        border: '#CBD5E1',
-        ink: '#0F172A',
+        surface: '#F8F7FC',
+        border: '#DDD6FE',
+        ink: '#1E1B4B',
         muted: '#475569',
         accent: '#6D28D9',
-        accentSoft: '#F5F3FF',
-        noteBg: '#FFF7ED',
-        noteBorder: '#FB923C',
-        noteAccent: '#EA580C',
+        accentSoft: '#EDE9FE',
+        noteBg: '#F0F9FF',
+        noteBorder: '#BAE6FD',
+        noteAccent: '#0E7490',
         stripes: STRIPE_COLORS_WHITE,
       }
     : {
-        bg: '#0B1020',
-        surface: '#131B33',
-        border: 'rgba(148, 163, 184, 0.22)',
-        ink: '#F8FAFC',
-        muted: '#94A3B8',
+        bg: '#0E1120',
+        surface: '#151A30',
+        border: 'rgba(167, 139, 250, 0.22)',
+        ink: '#F1F5F9',
+        muted: '#A8B3CF',
         accent: '#A78BFA',
-        accentSoft: 'rgba(139, 92, 246, 0.14)',
-        noteBg: 'rgba(251, 146, 60, 0.10)',
-        noteBorder: 'rgba(251, 146, 60, 0.45)',
-        noteAccent: '#FB923C',
+        accentSoft: 'rgba(124, 58, 237, 0.16)',
+        noteBg: 'rgba(56, 189, 248, 0.08)',
+        noteBorder: 'rgba(56, 189, 248, 0.30)',
+        noteAccent: '#38BDF8',
         stripes: STRIPE_COLORS_DARK,
       };
 
@@ -340,8 +342,8 @@ export default function ContinuousMasterBoard({
             style={[
               styles.toolChip,
               {
-                backgroundColor: revealAll ? '#059669' : palette.bg,
-                borderColor: revealAll ? '#34D399' : palette.border,
+                backgroundColor: revealAll ? palette.accent : palette.bg,
+                borderColor: revealAll ? palette.accent : palette.border,
               },
             ]}
           >
@@ -415,6 +417,39 @@ export default function ContinuousMasterBoard({
         )}
       </View>
 
+      {/* Live Synced Narration Strip (100% Harmony between Teacher Voice & Whiteboard!) */}
+      {activeSpokenText ? (
+        <View
+          style={[
+            styles.narrationBar,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.accent,
+            },
+          ]}
+        >
+          <View style={styles.narrationAvatar}>
+            <ShantatMascotMiniEmblem size={28} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.narrationStatus, { color: palette.accent }]}>
+              {activeBeatKind === 'welcome'
+                ? 'سَند يرحّب بك ويمهّد للدرس'
+                : activeBeatKind === 'opening'
+                  ? 'سَند يقرأ النص الأصلي للدرس الآن'
+                  : activeBeatKind === 'diagram'
+                    ? 'سَند يرسم ويشرح اللوحة التوضيحية الآن'
+                    : activeBeatKind === 'step'
+                      ? `سَند يشرح النقطة ${(activeStepIndex || 0) + 1} على السبورة الآن`
+                      : 'سَند يوضّح لك الآن'}
+            </Text>
+            <Text style={[styles.narrationTxt, { color: palette.ink }]} numberOfLines={3}>
+              {formatFormulaText(activeSpokenText)}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       {/* Main Continuous Scrollable Master Whiteboard */}
       <ScrollView
         ref={scrollRef}
@@ -450,7 +485,16 @@ export default function ContinuousMasterBoard({
 
             {/* Opening Source Text Banner (Reading Passage OR Classical Two-Hemistich Poetry!) */}
             {openingText && (
-              <View style={[styles.openingCard, { backgroundColor: palette.surface, borderColor: palette.accent }]}>
+              <View
+                style={[
+                  styles.openingCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: activeBeatKind === 'opening' ? palette.noteAccent : palette.accent,
+                    borderWidth: activeBeatKind === 'opening' ? 2 : 1.5,
+                  },
+                ]}
+              >
                 <View style={[styles.openingHeader, { borderBottomColor: palette.border }]}>
                   <View style={[styles.openingIconWrap, { backgroundColor: palette.accentSoft }]}>
                     <BookIcon color={palette.accent} size={18} />
@@ -551,23 +595,25 @@ export default function ContinuousMasterBoard({
                     />
                   </View>
 
-                  {/* Airy Chalkboard Lines (No nested triple boxes — clean 4px stripe + curved arrow note!) */}
+                  {/* Airy Chalkboard Lines (Synced 1-to-1 with Teacher Voice: Pen writes headline -> Clarification opens right as Sanad explains it!) */}
                   <View style={styles.linesHost}>
                     {shownPts.map((pt, pIdx) => {
                       const isLineActive = isCurrentSection && activeBeatKind === 'step' && pIdx === activeStepIndex;
                       const sanadNote = beats[pIdx] || '';
+                      const isWritingLineNow = isLineActive && isTalking && beatProgress < beatWriteRatio;
+                      const showNoteNow = showAnnotations && Boolean(sanadNote) && !isWritingLineNow;
                       return (
                         <TouchableOpacity
                           key={`pt-${sIdx}-${pIdx}`}
                           activeOpacity={0.86}
-                          onPress={() => onSpeakLine && onSpeakLine(pt, pIdx, sIdx)}
+                          onPress={() => onSpeakLine && onSpeakLine(pt, pIdx, sIdx, sanadNote)}
                           style={[
                             styles.lineRow,
-                            { borderRightColor: isLineActive ? '#FBBF24' : stripeColor },
+                            { borderRightColor: isLineActive ? palette.noteAccent : stripeColor },
                             isLineActive && {
                               backgroundColor: isWhite
-                                ? 'rgba(124, 58, 237, 0.06)'
-                                : 'rgba(139, 92, 246, 0.12)',
+                                ? 'rgba(109, 40, 217, 0.06)'
+                                : 'rgba(167, 139, 250, 0.11)',
                             },
                           ]}
                         >
@@ -581,8 +627,8 @@ export default function ContinuousMasterBoard({
                             onSelectTerm={onSelectTerm}
                           />
 
-                          {/* Built-in Egyptian Arabic Teacher Clarification (Always part of the board!) */}
-                          {showAnnotations && sanadNote ? (
+                          {/* Built-in Egyptian Arabic Teacher Clarification (Synced right after pen finishes writing!) */}
+                          {showNoteNow ? (
                             <View
                               style={[
                                 styles.sanadNoteCard,
@@ -616,6 +662,7 @@ export default function ContinuousMasterBoard({
                     <BoardLiveCheckCard
                       liveInteraction={liveInteraction}
                       tutorMode={tutorMode}
+                      boardTheme={boardTheme}
                       onSelectOption={onSelectInteractionOption}
                       onConfirmFocused={onConfirmFocused}
                     />
@@ -627,6 +674,7 @@ export default function ContinuousMasterBoard({
                       segment={seg}
                       segIdx={sIdx}
                       lessonTitle={lessonTitle}
+                      boardTheme={boardTheme}
                     />
                   ) : null}
                 </View>
@@ -737,6 +785,34 @@ const styles = StyleSheet.create({
   jumpPillTxt: {
     fontSize: 12.5,
     fontWeight: '800',
+  },
+  narrationBar: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  narrationAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#5B21B6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  narrationStatus: {
+    fontSize: 12.5,
+    fontWeight: '900',
+    textAlign: 'right',
+  },
+  narrationTxt: {
+    fontSize: 14,
+    lineHeight: 22,
+    fontWeight: '700',
+    textAlign: 'right',
   },
   boardShell: {
     borderRadius: 24,

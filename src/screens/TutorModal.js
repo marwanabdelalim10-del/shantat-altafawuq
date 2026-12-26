@@ -737,7 +737,7 @@ export default function TutorModal({
     setMascotState('idle');
   };
 
-  const buildSegmentBeats = (seg, isFirstSeg) => {
+  const buildSegmentBeats = (seg, isFirstSeg, targetSegIdx = segIdx) => {
     if (!seg) return [];
     const beats = [];
     const studentFirst = (user?.name || '').trim().split(' ')[0] || 'صديقي';
@@ -746,20 +746,35 @@ export default function TutorModal({
         kind: 'welcome',
         text: getPersonaWelcomeText(tutorMode, studentFirst, lessonTitle, subjObj.name),
       });
+      const openTxt = instantMaster?.openingText;
+      if (openTxt && (openTxt.body || (Array.isArray(openTxt.verses) && openTxt.verses.length > 0))) {
+        const excerpt =
+          openTxt.kind === 'poetry' && Array.isArray(openTxt.verses)
+            ? openTxt.verses.map((v) => `${v.first}، ${v.second}`).join('. ')
+            : String(openTxt.body || '');
+        beats.push({
+          kind: 'opening',
+          text: `أول حاجة هنقرأ مع بعض النص الأصلي للدرس قدامنا على السبورة: ${excerpt}`,
+        });
+      }
     }
 
     const pts = Array.isArray(seg.boardPoints) ? seg.boardPoints : [];
     const customExpl = Array.isArray(seg.beatExplanations) ? seg.beatExplanations : [];
-    // Split full speechText into sentences and distribute across steps so EVERY written step gets a detailed teacher explanation!
     const rawSpeech = String(seg.speechText || '').trim();
     const sentences = rawSpeech
       ? rawSpeech.split(/(?<=[.؟!،\n])\s+/).map((s) => s.trim()).filter((s) => s.length > 6)
       : [];
 
-    const introSentence = sentences[0] || `بص معايا دلوقتي على التخطيط والرسمة قدامك في «${seg.boardTitle || seg.title}».`;
+    const isScienceOrMath = ['math', 'physics', 'chemistry', 'science', 'integrated_science', 'statistics'].includes(
+      String(subjObj.id || '').toLowerCase()
+    );
+    const visualTitle = seg.sceneVisual?.header || seg.boardTitle || seg.title || lessonTitle;
     beats.push({
       kind: 'diagram',
-      text: `${introSentence} ركّز كويس في التخطيط والقانون اللي قدامك على السبورة عشان هنبني عليه كل الخطوات الجاية.`,
+      text: isScienceOrMath
+        ? `بص معايا دلوقتي على المخطط والقانون قدامك في «${visualTitle}» عشان هنبني عليه كل الخطوات الجاية.`
+        : `بص معايا دلوقتي على اللوحة التوضيحية قدامك على السبورة: «${visualTitle}»، وتعال نشرحها مع بعض خطوة خطوة ببساطة.`,
     });
 
     const remainingSentences = sentences.slice(1);
@@ -772,15 +787,19 @@ export default function TutorModal({
         elaboration = String(customExpl[idx]).trim();
       } else {
         const chunk = remainingSentences.slice(idx * perStep, (idx + 1) * perStep).join(' ').trim();
-        elaboration = chunk || 'ركّز في العلاقة دي كويس لأنها مفتاح أساسي في أسئلة الامتحان.';
+        elaboration = chunk || 'ركّز في النقطة دي كويس لأنها مفتاح أساسي في أسئلة الامتحان.';
       }
-      // Real-Teacher Cadence: Write the concise line quickly in first ~18-22% of the beat and STOP pen while voice explains!
-      const hasRichCustomExpl = Boolean(customExpl[idx] && String(customExpl[idx]).trim().length > 18);
-      const avoidDuplicate = hasRichCustomExpl || elaboration.startsWith(written.slice(0, Math.min(18, written.length)));
-      const fullSpoken = avoidDuplicate ? elaboration : `${written}. ${elaboration}`;
-      const spokenWrittenLen = Math.max(6, normalizeArabicMathSpeech(written).length);
-      const spokenTotalLen = Math.max(spokenWrittenLen + 20, normalizeArabicMathSpeech(fullSpoken).length);
-      const writeRatio = Math.max(0.15, Math.min(0.22, spokenWrittenLen / spokenTotalLen));
+      // Exact 1-to-1 Voice-to-Board Sync:
+      // Phase 1 (first writeRatio of beat): Teacher reads the EXACT line the stylus is writing!
+      // Phase 2 (rest of beat): Stylus stops, Sanad's Egyptian clarification opens right as teacher speaks it!
+      const writtenHead = written.split(':')[0]?.trim() || written;
+      const alreadyEchoed =
+        elaboration.startsWith(written.slice(0, Math.min(20, written.length))) ||
+        (writtenHead.length >= 6 && elaboration.slice(0, 36).includes(writtenHead));
+      const fullSpoken = alreadyEchoed ? elaboration : `${written}. ${elaboration}`;
+      const spokenWrittenLen = Math.max(8, normalizeArabicMathSpeech(written).length);
+      const spokenTotalLen = Math.max(spokenWrittenLen + 16, normalizeArabicMathSpeech(fullSpoken).length);
+      const writeRatio = Math.max(0.18, Math.min(0.32, spokenWrittenLen / spokenTotalLen));
 
       beats.push({
         kind: 'step',
@@ -789,10 +808,9 @@ export default function TutorModal({
         text: fullSpoken,
       });
 
-      // Insert live mid-explanation fill-in-the-blank interaction right after the core concept point!
       const checkAnchorIdx = Math.min(1, Math.max(0, pts.length - 1));
       if (idx === checkAnchorIdx) {
-        const interaction = deriveSegmentBoardInteraction(seg, segIdx);
+        const interaction = deriveSegmentBoardInteraction(seg, targetSegIdx);
         beats.push({
           kind: 'interactive_check',
           interaction,
@@ -805,7 +823,7 @@ export default function TutorModal({
 
     const insightBody = formatSmartInsightBody(seg);
     if (insightBody) {
-      const insightMeta = getSmartInsightVariant(segIdx, lessonTitle);
+      const insightMeta = getSmartInsightVariant(targetSegIdx, lessonTitle);
       beats.push({
         kind: 'trap',
         text: `${insightMeta.spokenLead} ${insightBody}`,
@@ -1827,6 +1845,7 @@ export default function TutorModal({
                     activeStepIndex={activeStepIndex}
                     beatProgress={beatProgress}
                     beatWriteRatio={beatWriteRatio}
+                    activeSpokenText={activeSpokenText}
                     isTalking={isLessonPlaying || mascotState === 'talking'}
                     boardTheme={boardTheme}
                     onChangeBoardTheme={handleChangeBoardTheme}
@@ -1852,17 +1871,22 @@ export default function TutorModal({
                       });
                       exportBrandedPdf({ html, title: lessonTitle });
                     }}
-                    onSpeakLine={(line, idx) => {
+                    onSpeakLine={(line, idx, sIdx, sanadNote) => {
                       unlockTutorAudio();
                       stopSyncedLesson();
                       const stepIdx = typeof idx === 'number' ? idx : -1;
+                      const spokenFull = sanadNote ? `${line}. ${sanadNote}` : line;
+                      if (typeof sIdx === 'number' && sIdx !== segIdx) {
+                        setSegIdx(sIdx);
+                      }
+                      setActiveSpokenText(spokenFull);
                       if (!voiceEnabled) {
                         setActiveBeatKind('step');
                         setActiveStepIndex(stepIdx);
                         setBeatProgress(1);
                         return;
                       }
-                      speakTutorText(line, {
+                      speakTutorText(spokenFull, {
                         voice: voicePersona,
                         rate: speechRate,
                         onProvider: () => {},
@@ -1870,7 +1894,7 @@ export default function TutorModal({
                           setMascotState('talking');
                           setActiveBeatKind('step');
                           setActiveStepIndex(stepIdx);
-                          setBeatWriteRatio(0.92);
+                          setBeatWriteRatio(0.32);
                           setBeatProgress(0.02);
                         },
                         onProgress: (p) => setBeatProgress(p),
@@ -1915,17 +1939,22 @@ export default function TutorModal({
                     onSelectTerm={setActiveTerm}
                     onStartLesson={handleToggleStartPauseLesson}
                     onRevealAll={() => setRevealedCount((currentSegment.boardPoints || []).length)}
-                    onSpeakLine={(line, idx) => {
+                    onSpeakLine={(line, idx, sIdx, sanadNote) => {
                       unlockTutorAudio();
                       stopSyncedLesson();
                       const stepIdx = typeof idx === 'number' ? idx : -1;
+                      const spokenFull = sanadNote ? `${line}. ${sanadNote}` : line;
+                      if (typeof sIdx === 'number' && sIdx !== segIdx) {
+                        setSegIdx(sIdx);
+                      }
+                      setActiveSpokenText(spokenFull);
                       if (!voiceEnabled) {
                         setActiveBeatKind('step');
                         setActiveStepIndex(stepIdx);
                         setBeatProgress(1);
                         return;
                       }
-                      speakTutorText(line, {
+                      speakTutorText(spokenFull, {
                         voice: voicePersona,
                         rate: speechRate,
                         onProvider: () => {},
@@ -1933,7 +1962,7 @@ export default function TutorModal({
                           setMascotState('talking');
                           setActiveBeatKind('step');
                           setActiveStepIndex(stepIdx);
-                          setBeatWriteRatio(0.92);
+                          setBeatWriteRatio(0.32);
                           setBeatProgress(0.02);
                         },
                         onProgress: (p) => setBeatProgress(p),

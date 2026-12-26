@@ -97,7 +97,7 @@ function drawArrow(ctx, x1, y1, x2, y2, color, frac) {
   ctx.restore();
 }
 
-function drawCallout(ctx, text, x, y, color, alpha, fontSize = 14.5) {
+function drawCallout(ctx, text, x, y, color, alpha, fontSize = 14.5, noGlow = false) {
   const a = Math.max(0, Math.min(1, alpha));
   if (a <= 0.02 || !text) return;
   ctx.save();
@@ -105,8 +105,10 @@ function drawCallout(ctx, text, x, y, color, alpha, fontSize = 14.5) {
   ctx.font = `800 ${fontSize}px Cairo, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 8;
+  if (!noGlow) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 4;
+  }
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
   ctx.restore();
@@ -601,7 +603,50 @@ function drawConceptDual(ctx, W, H, p, modeIdx) {
   drawCleanBox(210, 'مفتاح الحل في الامتحان', 'استبعد البدائل المخالفة للشرط', '#34D399', modeIdx === 2);
 }
 
-// ==================== BESPOKE PER-SCENE CHALKBOARD VISUALS (ZERO REPETITION!) ====================
+// ==================== BESPOKE PER-SCENE CHALKBOARD VISUALS (UNIFIED DARK & WHITE PALETTES) ====================
+
+function getScenePalette(boardTheme = 'dark') {
+  if (boardTheme === 'white') {
+    return {
+      isWhite: true,
+      grid: 'rgba(109, 40, 217, 0.06)',
+      header: '#4C1D95',
+      ink: '#1E1B4B',
+      muted: '#475569',
+      cardFill: '#FFFFFF',
+      cardAltFill: '#F5F3FF',
+      cardBorder: '#C4B5FD',
+      brand: '#6D28D9',
+      brandSoft: '#EDE9FE',
+      teal: '#0E7490',
+      tealSoft: '#ECFEFF',
+      emerald: '#047857',
+      emeraldSoft: '#ECFDF5',
+      rose: '#BE123C',
+      roseSoft: '#FFF1F2',
+      amber: '#B45309',
+    };
+  }
+  return {
+    isWhite: false,
+    grid: 'rgba(196, 181, 253, 0.045)',
+    header: '#EDE9FE',
+    ink: '#F1F5F9',
+    muted: '#CBD5E1',
+    cardFill: 'rgba(21, 26, 48, 0.92)',
+    cardAltFill: 'rgba(30, 27, 75, 0.52)',
+    cardBorder: 'rgba(167, 139, 250, 0.35)',
+    brand: '#A78BFA',
+    brandSoft: 'rgba(124, 58, 237, 0.22)',
+    teal: '#38BDF8',
+    tealSoft: 'rgba(56, 189, 248, 0.12)',
+    emerald: '#34D399',
+    emeraldSoft: 'rgba(16, 185, 129, 0.14)',
+    rose: '#FB7185',
+    roseSoft: 'rgba(244, 63, 94, 0.12)',
+    amber: '#FBBF24',
+  };
+}
 
 function drawRoundedBox(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
   ctx.save();
@@ -615,8 +660,8 @@ function drawRoundedBox(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
   ctx.restore();
 }
 
-function drawSceneConceptBridge(ctx, W, H, p, sv) {
-  drawCallout(ctx, sv.header || '', W / 2, 24, '#FEF08A', p * 3.5, 15.5);
+function drawSceneConceptBridge(ctx, W, H, p, sv, pal) {
+  drawCallout(ctx, sv.header || '', W / 2, 24, pal.header, p * 3.5, 15.5, pal.isWhite);
 
   const rightP = Math.max(0, Math.min(1, p * 2.4));
   const leftP = Math.max(0, Math.min(1, (p - 0.34) * 2.4));
@@ -625,40 +670,40 @@ function drawSceneConceptBridge(ctx, W, H, p, sv) {
   if (rightP > 0.02) {
     ctx.save();
     ctx.globalAlpha = rightP;
-    drawRoundedBox(ctx, W * 0.54, 48, W * 0.42, 206, 16, 'rgba(250, 204, 21, 0.07)', '#FDE047', 2);
-    drawCallout(ctx, sv.rightTitle || '', W * 0.75, 70, '#FEF08A', 1, 14.5);
+    drawRoundedBox(ctx, W * 0.54, 48, W * 0.42, 206, 16, pal.brandSoft, pal.brand, 2);
+    drawCallout(ctx, sv.rightTitle || '', W * 0.75, 70, pal.brand, 1, 14.5, pal.isWhite);
     (sv.rightItems || []).slice(0, 3).forEach((item, i) => {
       const ip = Math.max(0, Math.min(1, (rightP - i * 0.18) * 2.4));
-      drawCallout(ctx, item, W * 0.75, 112 + i * 44, '#F8FAFC', ip, 14);
+      drawCallout(ctx, item, W * 0.75, 112 + i * 44, pal.ink, ip, 14, pal.isWhite);
     });
     ctx.restore();
   }
 
-  // Center glowing bridge arrow
-  drawArrow(ctx, W * 0.53, 150, W * 0.47, 150, '#C4B5FD', (p - 0.28) * 3);
+  // Center bridge arrow
+  drawArrow(ctx, W * 0.53, 150, W * 0.47, 150, pal.brand, (p - 0.28) * 3);
 
   // Left column
   if (leftP > 0.02) {
     ctx.save();
     ctx.globalAlpha = leftP;
-    drawRoundedBox(ctx, W * 0.04, 48, W * 0.42, 206, 16, 'rgba(56, 189, 248, 0.08)', '#38BDF8', 2);
-    drawCallout(ctx, sv.leftTitle || '', W * 0.25, 70, '#67E8F9', 1, 14.5);
+    drawRoundedBox(ctx, W * 0.04, 48, W * 0.42, 206, 16, pal.tealSoft, pal.teal, 2);
+    drawCallout(ctx, sv.leftTitle || '', W * 0.25, 70, pal.teal, 1, 14.5, pal.isWhite);
     (sv.leftItems || []).slice(0, 3).forEach((item, i) => {
       const ip = Math.max(0, Math.min(1, (leftP - i * 0.18) * 2.4));
-      drawCallout(ctx, item, W * 0.25, 112 + i * 44, '#E0F2FE', ip, 14);
+      drawCallout(ctx, item, W * 0.25, 112 + i * 44, pal.ink, ip, 14, pal.isWhite);
     });
     ctx.restore();
   }
 
   if (sv.bottomNote && p > 0.65) {
-    drawCallout(ctx, sv.bottomNote, W / 2, H - 22, '#C4B5FD', (p - 0.65) * 3, 13.5);
+    drawCallout(ctx, sv.bottomNote, W / 2, H - 22, pal.muted, (p - 0.65) * 3, 13.5, pal.isWhite);
   }
 }
 
-function drawSceneEvidenceChain(ctx, W, H, p, sv) {
-  drawCallout(ctx, sv.header || '', W / 2, 22, '#67E8F9', p * 3.5, 15.5);
+function drawSceneEvidenceChain(ctx, W, H, p, sv, pal) {
+  drawCallout(ctx, sv.header || '', W / 2, 22, pal.header, p * 3.5, 15.5, pal.isWhite);
   const steps = (sv.steps || []).slice(0, 3);
-  const colors = ['#FDE047', '#38BDF8', '#34D399'];
+  const colors = [pal.brand, pal.teal, pal.emerald];
 
   steps.forEach((st, idx) => {
     const sp = Math.max(0, Math.min(1, (p - idx * 0.22) * 2.8));
@@ -668,21 +713,17 @@ function drawSceneEvidenceChain(ctx, W, H, p, sv) {
 
     ctx.save();
     ctx.globalAlpha = sp;
-    // Right box (From)
-    drawRoundedBox(ctx, W - 268, y - 22, 232, 44, 12, 'rgba(15, 23, 42, 0.9)', col, 2);
-    drawCallout(ctx, st.from, W - 152, y, '#FFFFFF', 1, 13.5);
+    drawRoundedBox(ctx, W - 268, y - 22, 232, 44, 12, pal.cardFill, col, 2);
+    drawCallout(ctx, st.from, W - 152, y, pal.ink, 1, 13.5, pal.isWhite);
 
-    // Arrow from Right -> Center/Left
     drawArrow(ctx, W - 274, y, W - 344, y, col, sp);
 
-    // Middle/Left box (To)
-    drawRoundedBox(ctx, 240, y - 22, W - 592, 44, 12, 'rgba(30, 27, 75, 0.78)', 'rgba(196, 181, 253, 0.55)', 1.8);
-    drawCallout(ctx, st.to, 240 + (W - 592) / 2, y, '#FEF08A', 1, 13.5);
+    drawRoundedBox(ctx, 240, y - 22, W - 592, 44, 12, pal.cardAltFill, pal.cardBorder, 1.8);
+    drawCallout(ctx, st.to, 240 + (W - 592) / 2, y, pal.ink, 1, 13.5, pal.isWhite);
 
-    // Tag pill on far left
     if (st.tag) {
-      drawRoundedBox(ctx, 26, y - 18, 200, 36, 18, 'rgba(52, 211, 153, 0.14)', '#34D399', 1.4);
-      drawCallout(ctx, st.tag, 126, y, '#6EE7B7', 1, 12.5);
+      drawRoundedBox(ctx, 26, y - 18, 200, 36, 18, pal.emeraldSoft, pal.emerald, 1.4);
+      drawCallout(ctx, st.tag, 126, y, pal.emerald, 1, 12.5, pal.isWhite);
     }
     ctx.restore();
   });
@@ -690,20 +731,19 @@ function drawSceneEvidenceChain(ctx, W, H, p, sv) {
   if (sv.conclusion && p > 0.7) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, (p - 0.7) * 3.5);
-    drawRoundedBox(ctx, 40, H - 46, W - 80, 36, 12, 'rgba(124, 58, 237, 0.24)', '#A78BFA', 1.8);
-    drawCallout(ctx, sv.conclusion, W / 2, H - 28, '#FFFFFF', 1, 13.5);
+    drawRoundedBox(ctx, 40, H - 46, W - 80, 36, 12, pal.brandSoft, pal.brand, 1.8);
+    drawCallout(ctx, sv.conclusion, W / 2, H - 28, pal.ink, 1, 13.5, pal.isWhite);
     ctx.restore();
   }
 }
 
-function drawSceneRhetoricMap(ctx, W, H, p, sv) {
-  drawCallout(ctx, sv.header || '', W / 2, 20, '#FDE047', p * 3.5, 15.5);
+function drawSceneRhetoricMap(ctx, W, H, p, sv, pal) {
+  drawCallout(ctx, sv.header || '', W / 2, 20, pal.header, p * 3.5, 15.5, pal.isWhite);
 
-  // Table header strip
-  drawRoundedBox(ctx, 24, 38, W - 48, 30, 8, 'rgba(124, 58, 237, 0.26)', '#8B5CF6', 1.4);
-  drawCallout(ctx, 'التعبير من النص', W - 150, 53, '#FEF08A', 1, 13);
-  drawCallout(ctx, 'نوع الصورة / العلاقة', W / 2 - 10, 53, '#67E8F9', 1, 13);
-  drawCallout(ctx, 'سرّ الجمال والإيحاء', 175, 53, '#6EE7B7', 1, 13);
+  drawRoundedBox(ctx, 24, 38, W - 48, 30, 8, pal.brandSoft, pal.brand, 1.4);
+  drawCallout(ctx, 'التعبير من النص', W - 150, 53, pal.brand, 1, 13, pal.isWhite);
+  drawCallout(ctx, 'نوع الصورة / العلاقة', W / 2 - 10, 53, pal.teal, 1, 13, pal.isWhite);
+  drawCallout(ctx, 'سرّ الجمال والإيحاء', 175, 53, pal.emerald, 1, 13, pal.isWhite);
 
   const rows = (sv.rows || []).slice(0, 4);
   rows.forEach((row, idx) => {
@@ -719,30 +759,30 @@ function drawSceneRhetoricMap(ctx, W, H, p, sv) {
       W - 48,
       42,
       10,
-      idx % 2 === 0 ? 'rgba(15, 23, 42, 0.85)' : 'rgba(30, 27, 75, 0.55)',
-      'rgba(148, 163, 184, 0.25)',
+      idx % 2 === 0 ? pal.cardFill : pal.cardAltFill,
+      pal.cardBorder,
       1.2
     );
-    drawCallout(ctx, row.quote, W - 150, y, '#FFFFFF', 1, 13.5);
-    drawCallout(ctx, row.kind, W / 2 - 10, y, '#38BDF8', 1, 13.5);
-    drawCallout(ctx, row.effect, 175, y, '#A7F3D0', 1, 12.8);
+    drawCallout(ctx, row.quote, W - 150, y, pal.ink, 1, 13.5, pal.isWhite);
+    drawCallout(ctx, row.kind, W / 2 - 10, y, pal.teal, 1, 13.5, pal.isWhite);
+    drawCallout(ctx, row.effect, 175, y, pal.emerald, 1, 12.8, pal.isWhite);
     ctx.restore();
   });
 }
 
-function drawSceneGrammarTree(ctx, W, H, p, sv) {
-  drawCallout(ctx, sv.header || '', W / 2, 22, '#34D399', p * 3.5, 15.5);
+function drawSceneGrammarTree(ctx, W, H, p, sv, pal) {
+  drawCallout(ctx, sv.header || '', W / 2, 22, pal.header, p * 3.5, 15.5, pal.isWhite);
 
   const nodes = (sv.nodes || []).slice(0, 4);
   const cols = 2;
   const cardW = (W - 76) / cols;
   const cardH = 104;
-  const accents = ['#FDE047', '#38BDF8', '#A78BFA', '#34D399'];
+  const accents = [pal.brand, pal.teal, pal.emerald, pal.amber];
 
   nodes.forEach((nd, idx) => {
     const np = Math.max(0, Math.min(1, (p - idx * 0.18) * 3));
     if (np <= 0.02) return;
-    const colIdx = idx % 2; // 0 right, 1 left in RTL
+    const colIdx = idx % 2;
     const rowIdx = Math.floor(idx / 2);
     const x = colIdx === 0 ? W - 26 - cardW : 26;
     const y = 50 + rowIdx * (cardH + 18);
@@ -750,66 +790,65 @@ function drawSceneGrammarTree(ctx, W, H, p, sv) {
 
     ctx.save();
     ctx.globalAlpha = np;
-    drawRoundedBox(ctx, x, y, cardW, cardH, 14, 'rgba(15, 23, 42, 0.9)', acc, 2);
-    drawCallout(ctx, nd.word, x + cardW / 2, y + 26, '#FFFFFF', 1, 15);
-    drawRoundedBox(ctx, x + 26, y + 44, cardW - 52, 26, 13, 'rgba(255, 255, 255, 0.08)', acc, 1.2);
-    drawCallout(ctx, nd.parse, x + cardW / 2, y + 57, acc, 1, 13.5);
-    drawCallout(ctx, nd.note || '', x + cardW / 2, y + 86, '#CBD5E1', 1, 12.2);
+    drawRoundedBox(ctx, x, y, cardW, cardH, 14, pal.cardFill, acc, 2);
+    drawCallout(ctx, nd.word, x + cardW / 2, y + 26, pal.ink, 1, 15, pal.isWhite);
+    drawRoundedBox(ctx, x + 26, y + 44, cardW - 52, 26, 13, pal.cardAltFill, acc, 1.2);
+    drawCallout(ctx, nd.parse, x + cardW / 2, y + 57, acc, 1, 13.5, pal.isWhite);
+    drawCallout(ctx, nd.note || '', x + cardW / 2, y + 86, pal.muted, 1, 12.2, pal.isWhite);
     ctx.restore();
   });
 }
 
-function drawSceneExamCompare(ctx, W, H, p, sv) {
-  drawCallout(ctx, sv.header || '', W / 2, 24, '#FEF08A', p * 3.5, 15);
+function drawSceneExamCompare(ctx, W, H, p, sv, pal) {
+  drawCallout(ctx, sv.header || '', W / 2, 24, pal.header, p * 3.5, 15, pal.isWhite);
 
   const rP = Math.max(0, Math.min(1, p * 2.4));
   const wP = Math.max(0, Math.min(1, (p - 0.35) * 2.4));
 
-  // Right card: Correct patterns
   if (rP > 0.02) {
     ctx.save();
     ctx.globalAlpha = rP;
-    drawRoundedBox(ctx, W * 0.52, 48, W * 0.44, 236, 16, 'rgba(16, 185, 129, 0.11)', '#34D399', 2);
-    drawCallout(ctx, sv.rightTitle || '✔ الإجابة الدقيقة', W * 0.74, 72, '#6EE7B7', 1, 14.5);
+    drawRoundedBox(ctx, W * 0.52, 48, W * 0.44, 236, 16, pal.emeraldSoft, pal.emerald, 2);
+    drawCallout(ctx, sv.rightTitle || '✔ الإجابة الدقيقة', W * 0.74, 72, pal.emerald, 1, 14.5, pal.isWhite);
     (sv.rightPoints || []).slice(0, 3).forEach((pt, i) => {
-      drawCallout(ctx, `• ${pt}`, W * 0.74, 120 + i * 50, '#FFFFFF', 1, 13.5);
+      drawCallout(ctx, `• ${pt}`, W * 0.74, 120 + i * 50, pal.ink, 1, 13.5, pal.isWhite);
     });
     ctx.restore();
   }
 
-  // Left card: Distractors to eliminate
   if (wP > 0.02) {
     ctx.save();
     ctx.globalAlpha = wP;
-    drawRoundedBox(ctx, W * 0.04, 48, W * 0.44, 236, 16, 'rgba(244, 63, 94, 0.10)', '#FB7185', 2);
-    drawCallout(ctx, sv.wrongTitle || '✖ عبارات مستبعدة', W * 0.26, 72, '#FDA4AF', 1, 14.5);
+    drawRoundedBox(ctx, W * 0.04, 48, W * 0.44, 236, 16, pal.roseSoft, pal.rose, 2);
+    drawCallout(ctx, sv.wrongTitle || '✖ عبارات مستبعدة', W * 0.26, 72, pal.rose, 1, 14.5, pal.isWhite);
     (sv.wrongPoints || []).slice(0, 3).forEach((pt, i) => {
-      drawCallout(ctx, `• ${pt}`, W * 0.26, 120 + i * 50, '#FDE2E7', 1, 13.5);
+      drawCallout(ctx, `• ${pt}`, W * 0.26, 120 + i * 50, pal.ink, 1, 13.5, pal.isWhite);
     });
     ctx.restore();
   }
 }
 
-function drawCustomSceneVisual(ctx, W, H, p, sv) {
+function drawCustomSceneVisual(ctx, W, H, p, sv, boardTheme = 'dark') {
   if (!sv || !sv.type) return false;
+  const pal = getScenePalette(boardTheme);
   if (sv.type === 'concept_bridge') {
-    drawSceneConceptBridge(ctx, W, H, p, sv);
+    drawSceneConceptBridge(ctx, W, H, p, sv, pal);
     return true;
   }
   if (sv.type === 'evidence_chain') {
-    drawSceneEvidenceChain(ctx, W, H, p, sv);
+    drawSceneEvidenceChain(ctx, W, H, p, sv, pal);
     return true;
   }
   if (sv.type === 'rhetoric_map') {
-    drawSceneRhetoricMap(ctx, W, H, p, sv);
+    drawSceneRhetoricMap(ctx, W, H, p, sv, pal);
     return true;
   }
   if (sv.type === 'grammar_tree') {
-    drawSceneGrammarTree(ctx, W, H, p, sv);
+    drawSceneGrammarTree(ctx, W, H, p, sv, pal);
     return true;
   }
   if (sv.type === 'exam_compare') {
-    drawSceneExamCompare(ctx, W, H, p, sv);
+    drawSceneExamCompare(ctx, W, H, p, sv, pal);
     return true;
   }
   return false;
@@ -845,6 +884,7 @@ function LiveChalkDiagram({
     progress,
     isTalking,
     interactiveIdx,
+    boardTheme,
     isStatic,
   });
 
@@ -857,9 +897,10 @@ function LiveChalkDiagram({
       progress,
       isTalking,
       interactiveIdx,
+      boardTheme,
       isStatic,
     };
-  }, [subjectId, lessonTitle, boardPoints, sceneVisual, progress, isTalking, interactiveIdx, isStatic]);
+  }, [subjectId, lessonTitle, boardPoints, sceneVisual, progress, isTalking, interactiveIdx, boardTheme, isStatic]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -885,8 +926,9 @@ function LiveChalkDiagram({
 
       ctx.clearRect(0, 0, W, H);
 
-      // Subtle chalkboard grid texture
-      ctx.strokeStyle = 'rgba(196, 181, 253, 0.045)';
+      // Subtle cohesive grid texture matching Dark Cinema OR Crisp White Board
+      const isWhiteCanvas = cur.boardTheme === 'white' && Boolean(cur.sceneVisual && cur.sceneVisual.type);
+      ctx.strokeStyle = isWhiteCanvas ? 'rgba(109, 40, 217, 0.06)' : 'rgba(196, 181, 253, 0.045)';
       ctx.lineWidth = 1;
       for (let x = 38; x < W; x += 38) {
         ctx.beginPath();
@@ -902,8 +944,8 @@ function LiveChalkDiagram({
       }
 
       if (p > 0.01) {
-        if (cur.sceneVisual && drawCustomSceneVisual(ctx, W, H, p, cur.sceneVisual)) {
-          // Bespoke scene-specific diagram rendered cleanly!
+        if (cur.sceneVisual && drawCustomSceneVisual(ctx, W, H, p, cur.sceneVisual, cur.boardTheme)) {
+          // Bespoke scene-specific diagram rendered cleanly in matching Dark or White palette!
         } else {
           // Subtle chalk vertical divider between Real-Life half & Science half
           ctx.save();
@@ -939,14 +981,15 @@ function LiveChalkDiagram({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isStatic, progress, sceneVisual, subjectId, lessonTitle, interactiveIdx]);
+  }, [isStatic, progress, sceneVisual, subjectId, lessonTitle, interactiveIdx, boardTheme]);
 
   if (Platform.OS !== 'web') return null;
 
   const isWhiteBoard = boardTheme === 'white';
+  const useLightFrame = isWhiteBoard && hasBespokeSceneVisual;
 
   return (
-    <View style={[styles.wrap, isWhiteBoard && styles.wrapWhitePlate]}>
+    <View style={[styles.wrap, useLightFrame ? styles.wrapWhiteLight : isWhiteBoard ? styles.wrapWhitePlate : null]}>
       <canvas
         ref={canvasRef}
         style={{ width: '100%', maxWidth: 940, height, display: 'block', borderRadius: isWhiteBoard ? 16 : 0 }}
@@ -991,6 +1034,13 @@ const styles = StyleSheet.create({
     padding: 8,
     borderWidth: 1.5,
     borderColor: '#C4B5FD',
+  },
+  wrapWhiteLight: {
+    backgroundColor: '#F8F7FC',
+    borderRadius: 18,
+    padding: 8,
+    borderWidth: 1.5,
+    borderColor: '#DDD6FE',
   },
   experimentRow: {
     width: '100%',
