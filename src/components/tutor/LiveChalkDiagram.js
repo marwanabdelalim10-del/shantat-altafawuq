@@ -823,6 +823,8 @@ function LiveChalkDiagram({
   progress = 1,
   isTalking = false,
   height = 310,
+  boardTheme = 'dark',
+  isStatic = false,
 }) {
   const canvasRef = useRef(null);
   const [modeByLesson, setModeByLesson] = useState({});
@@ -843,6 +845,7 @@ function LiveChalkDiagram({
     progress,
     isTalking,
     interactiveIdx,
+    isStatic,
   });
 
   useEffect(() => {
@@ -854,8 +857,9 @@ function LiveChalkDiagram({
       progress,
       isTalking,
       interactiveIdx,
+      isStatic,
     };
-  }, [subjectId, lessonTitle, boardPoints, sceneVisual, progress, isTalking, interactiveIdx]);
+  }, [subjectId, lessonTitle, boardPoints, sceneVisual, progress, isTalking, interactiveIdx, isStatic]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
@@ -926,22 +930,26 @@ function LiveChalkDiagram({
         }
       }
 
-      rafId = window.requestAnimationFrame(render);
+      if (!cur.isStatic) {
+        rafId = window.requestAnimationFrame(render);
+      }
     };
 
     rafId = window.requestAnimationFrame(render);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [isStatic, progress, sceneVisual, subjectId, lessonTitle, interactiveIdx]);
 
   if (Platform.OS !== 'web') return null;
 
+  const isWhiteBoard = boardTheme === 'white';
+
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, isWhiteBoard && styles.wrapWhitePlate]}>
       <canvas
         ref={canvasRef}
-        style={{ width: '100%', maxWidth: 940, height, display: 'block' }}
+        style={{ width: '100%', maxWidth: 940, height, display: 'block', borderRadius: isWhiteBoard ? 16 : 0 }}
       />
 
       {/* 5-Second Hands-On Interactive Chalk Experiment Strip (ONLY for interactive science/math dual scenes, never generic boilerplate!) */}
@@ -976,6 +984,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+  },
+  wrapWhitePlate: {
+    backgroundColor: '#0F172A',
+    borderRadius: 18,
+    padding: 8,
+    borderWidth: 1.5,
+    borderColor: '#C4B5FD',
   },
   experimentRow: {
     width: '100%',

@@ -64,6 +64,7 @@ export function buildInstantMasterLesson({
         analogyTag: '📚 حصة معتمدة تغطي 40 فكرة امتحانية',
         scienceTag: '🎯 منهج الوزارة + توقعات 2027',
         keyFormula: '',
+        openingText: curated.openingText || null,
         intuitionQuestion: curated.intuitionQuestion || null,
         segments: curated.segments,
       };

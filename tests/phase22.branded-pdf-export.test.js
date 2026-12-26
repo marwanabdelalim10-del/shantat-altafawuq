@@ -100,7 +100,7 @@ test('Style 2 Luxury Lavender PDF builders generate branded RTL A4 HTML and esca
     assert.ok(!html.includes('<img src=x onerror=1>'), `${label} must escape injected img tags`);
   }
 
-  assert.match(lessonHtml, /فخ الامتحان والزيتونة/);
+  assert.match(lessonHtml, /لمحة المتفوقين/);
   assert.match(hwBeforeHtml, /قبل الحل/);
   assert.match(examHtml, /70%/);
   assert.match(afterHtml, /100%/);

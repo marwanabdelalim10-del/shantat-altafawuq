@@ -252,13 +252,40 @@ export function buildLessonPdfHtml({
   unitTitle = '',
   lessonTitle = 'الدرس',
   tutorMode = 'calm',
+  openingText = null,
   segments = [],
   mascotSrc = DEFAULT_MASCOT_SRC,
 }) {
+  const openingHtml = openingText
+    ? openingText.kind === 'poetry' && Array.isArray(openingText.verses)
+      ? `<section class="card card-soft" style="margin-bottom:14px;">
+           <div style="font-size:13px;font-weight:900;color:#4C1D95;margin-bottom:8px;">📖 ${escapeHtml(openingText.title || lessonTitle)}</div>
+           ${openingText.verses
+             .map(
+               (v) =>
+                 `<div style="display:flex;justify-content:space-around;gap:14px;padding:5px 0;border-bottom:1px solid #DDD6FE;font-size:13px;font-weight:800;color:#1E1145;">
+                    <span>${escapeHtml(v.first || '')}</span>
+                    <span>${escapeHtml(v.second || '')}</span>
+                  </div>`
+             )
+             .join('')}
+         </section>`
+      : `<section class="card card-soft" style="margin-bottom:14px;">
+           <div style="font-size:13px;font-weight:900;color:#4C1D95;margin-bottom:6px;">📖 ${escapeHtml(openingText.title || lessonTitle)}</div>
+           <p style="margin:0;font-size:12.5px;line-height:1.9;font-weight:700;color:#1E1145;">${escapeHtml(openingText.body || '')}</p>
+         </section>`
+    : '';
+
   const segsHtml = (Array.isArray(segments) ? segments : [])
     .map((seg, idx) => {
+      const beats = Array.isArray(seg?.beatExplanations) ? seg.beatExplanations : [];
       const points = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
-        .map((p) => `<li>${escapeHtml(p)}</li>`)
+        .map((p, pi) => {
+          const note = beats[pi]
+            ? `<div style="margin-top:4px;padding:5px 9px;border-radius:8px;background:rgba(251,146,60,0.14);border-right:3px solid #FB923C;font-size:11.5px;color:#FEF3C7;line-height:1.65;"><strong>توضيح سَند:</strong> ${escapeHtml(beats[pi])}</div>`
+            : '';
+          return `<li style="margin-bottom:8px;">${escapeHtml(p)}${note}</li>`;
+        })
         .join('');
       const kws = (Array.isArray(seg?.examKeywords) ? seg.examKeywords : [])
         .map((k) => `<div class="kw-item"><strong>${escapeHtml(k.clue)}:</strong> ${escapeHtml(k.action)}</div>`)
@@ -266,9 +293,9 @@ export function buildLessonPdfHtml({
       const trap =
         seg?.trapWrong && seg?.trapRight
           ? `<div class="card card-trap">
-               <div style="font-size:12px;font-weight:900;color:#B45309;margin-bottom:4px;">⚠️ فخ الامتحان والزيتونة</div>
-               <div style="font-size:11.5px;color:#9F1239;font-weight:700;">✕ خطأ شائع: ${escapeHtml(seg.trapWrong)}</div>
-               <div style="font-size:11.5px;color:#047857;font-weight:800;margin-top:3px;">✓ الصح 100%: ${escapeHtml(seg.trapRight)}</div>
+               <div style="font-size:12px;font-weight:900;color:#B45309;margin-bottom:4px;">💎 لمحة المتفوقين وتفرقة الـ 10 ثواني</div>
+               <div style="font-size:11.5px;color:#9F1239;font-weight:700;">✕ تشتت شائع لتجنبه: ${escapeHtml(seg.trapWrong)}</div>
+               <div style="font-size:11.5px;color:#047857;font-weight:800;margin-top:3px;">✓ مفتاح الدرجة النهائية: ${escapeHtml(seg.trapRight)}</div>
              </div>`
           : '';
       return `
@@ -283,14 +310,14 @@ export function buildLessonPdfHtml({
     .join('');
 
   return wrapDocument({
-    title: `ملخص درس ${lessonTitle} — شنطة التفوق`,
-    badgeA: 'ملخص الدرس الذكي PDF',
+    title: `السبورة الشاملة لدرس ${lessonTitle} — شنطة التفوق`,
+    badgeA: 'السبورة الشاملة PDF',
     badgeB: `${subjectName} • ${gradeName}`,
     heroTitle: lessonTitle,
     heroSub: `${unitTitle ? `${unitTitle} • ` : ''}أسلوب الشرح: ${modeLabelAr(tutorMode)}`,
-    mascotCaption: 'ركّز في الخلاصة!',
+    mascotCaption: 'السبورة الكاملة معك!',
     mascotSrc,
-    bodyHtml: segsHtml || `<div class="card card-soft">لم يتم تحميل فقرات الدرس بعد.</div>`,
+    bodyHtml: (openingHtml + segsHtml) || `<div class="card card-soft">لم يتم تحميل فقرات الدرس بعد.</div>`,
     footerRight: 'نسخة الطالب المعتمدة • سَند AI',
   });
 }

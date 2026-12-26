@@ -19,6 +19,7 @@ import TutorModePicker, { getPersonaWelcomeText } from '../components/tutor/Tuto
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
 import CinemaWhiteboardModal from '../components/tutor/CinemaWhiteboardModal';
+import ContinuousMasterBoard from '../components/tutor/ContinuousMasterBoard';
 import FocusTimerPill from '../components/tutor/FocusTimerPill';
 import StackedFlashcardsDeck from '../components/tutor/StackedFlashcardsDeck';
 import MathSymbolsBar from '../components/tutor/MathSymbolsBar';
@@ -122,7 +123,15 @@ export default function TutorModal({
   const [lessonQaBank, setLessonQaBank] = useState([]);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
   const [showMathSymbols, setShowMathSymbols] = useState(false);
+  const [boardTheme, setBoardTheme] = useState('dark');
+  const [revealAllBoard, setRevealAllBoard] = useState(false);
   const [inputNotice, setInputNotice] = useState('');
+
+  const handleChangeBoardTheme = (nextTheme) => {
+    const val = nextTheme === 'white' ? 'white' : 'dark';
+    setBoardTheme(val);
+    AsyncStorage.setItem('@shantat_board_theme_v1', val).catch(() => {});
+  };
   const [pendingImage, setPendingImage] = useState(null); // { dataUrl, base64, mimeType }
   const recognitionRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -323,6 +332,14 @@ export default function TutorModal({
 
   useEffect(() => {
     let mounted = true;
+    AsyncStorage.getItem('@shantat_board_theme_v1')
+      .then((savedBoard) => {
+        if (!mounted) return;
+        if (savedBoard === 'white' || savedBoard === 'dark') {
+          setBoardTheme(savedBoard);
+        }
+      })
+      .catch(() => {});
     AsyncStorage.getItem('@shantat_tutor_mode_v1')
       .then((saved) => {
         if (!mounted) return;
@@ -1714,6 +1731,7 @@ export default function TutorModal({
                             unitTitle,
                             lessonTitle,
                             tutorMode,
+                            openingText: instantMaster?.openingText || null,
                             segments,
                           });
                           exportBrandedPdf({ html, title: lessonTitle });
@@ -1793,7 +1811,85 @@ export default function TutorModal({
                     </View>
                   )}
 
-                  {/* LIVE SYNCED KNOWUNITY-STYLE SMART WHITEBOARD */}
+                  {/* CONTINUOUS FULL-LESSON MASTER WHITEBOARD (Dark Cinema <-> Crisp White + Stylus + Opening Text + Curved-Arrow Notes!) */}
+                  <ContinuousMasterBoard
+                    segments={segments}
+                    activeSegIdx={segIdx}
+                    subjectId={subjObj.id}
+                    subjectName={subjObj.name}
+                    gradeName={gradeObj.name}
+                    unitTitle={unitTitle}
+                    lessonTitle={lessonTitle}
+                    openingText={instantMaster?.openingText || null}
+                    tutorMode={tutorMode}
+                    revealedCount={revealedCount}
+                    activeBeatKind={activeBeatKind}
+                    activeStepIndex={activeStepIndex}
+                    beatProgress={beatProgress}
+                    beatWriteRatio={beatWriteRatio}
+                    isTalking={isLessonPlaying || mascotState === 'talking'}
+                    boardTheme={boardTheme}
+                    onChangeBoardTheme={handleChangeBoardTheme}
+                    revealAll={revealAllBoard}
+                    onToggleRevealAll={() => setRevealAllBoard((v) => !v)}
+                    onSelectSegment={(idx) => {
+                      setRevealAllBoard(false);
+                      handleSelectSegment(idx);
+                    }}
+                    onRestartFromBeginning={() => {
+                      setRevealAllBoard(false);
+                      handleRestartFromBeginning();
+                    }}
+                    onExportPdf={() => {
+                      const html = buildLessonPdfHtml({
+                        gradeName: gradeObj.name,
+                        subjectName: subjObj.name,
+                        unitTitle,
+                        lessonTitle,
+                        tutorMode,
+                        openingText: instantMaster?.openingText || null,
+                        segments,
+                      });
+                      exportBrandedPdf({ html, title: lessonTitle });
+                    }}
+                    onSpeakLine={(line, idx) => {
+                      unlockTutorAudio();
+                      stopSyncedLesson();
+                      const stepIdx = typeof idx === 'number' ? idx : -1;
+                      if (!voiceEnabled) {
+                        setActiveBeatKind('step');
+                        setActiveStepIndex(stepIdx);
+                        setBeatProgress(1);
+                        return;
+                      }
+                      speakTutorText(line, {
+                        voice: voicePersona,
+                        rate: speechRate,
+                        onProvider: () => {},
+                        onStart: () => {
+                          setMascotState('talking');
+                          setActiveBeatKind('step');
+                          setActiveStepIndex(stepIdx);
+                          setBeatWriteRatio(0.92);
+                          setBeatProgress(0.02);
+                        },
+                        onProgress: (p) => setBeatProgress(p),
+                        onEnd: () => {
+                          setBeatProgress(1);
+                          setMascotState('idle');
+                        },
+                      });
+                    }}
+                    onSelectTerm={setActiveTerm}
+                    liveInteraction={liveInteraction}
+                    onSelectInteractionOption={handleSelectLiveInteractionOption}
+                    onConfirmFocused={handleConfirmFocused}
+                    arrowMap={arrowMap}
+                    theme={theme}
+                  />
+
+                  {/* Keep SmartWhiteboard fallback hook hidden when ContinuousMasterBoard is active */}
+                  {false && (
                   <SmartWhiteboard
                     theme={theme}
                     subjectId={subjObj.id}
@@ -1849,6 +1945,7 @@ export default function TutorModal({
                     }}
                     renderInteractiveLine={renderInteractiveLine}
                   />
+                  )}
 
                   {arrowMap ? <LessonArrowMapCard arrowMap={arrowMap} theme={theme} /> : null}
 
@@ -2307,6 +2404,12 @@ export default function TutorModal({
         subjectId={subjObj.id}
         tutorMode={tutorMode}
         lessonTitle={lessonTitle}
+        segments={segments}
+        openingText={instantMaster?.openingText || null}
+        boardTheme={boardTheme}
+        onChangeBoardTheme={handleChangeBoardTheme}
+        revealAll={revealAllBoard}
+        onToggleRevealAll={() => setRevealAllBoard((v) => !v)}
         segment={segments[segIdx] || segments[0] || null}
         segIdx={segIdx}
         totalSegments={segments.length}
@@ -2336,6 +2439,7 @@ export default function TutorModal({
             unitTitle,
             lessonTitle,
             tutorMode,
+            openingText: instantMaster?.openingText || null,
             segments,
           });
           exportBrandedPdf({ html, title: lessonTitle });

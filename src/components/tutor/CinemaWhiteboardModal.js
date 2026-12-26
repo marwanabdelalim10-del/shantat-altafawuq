@@ -54,6 +54,12 @@ function CinemaWhiteboardModal({
   subjectId = 'physics',
   tutorMode = 'calm',
   lessonTitle = '',
+  segments = [],
+  openingText = null,
+  boardTheme = 'dark',
+  onChangeBoardTheme,
+  revealAll = false,
+  onToggleRevealAll,
   segment = null,
   segIdx = 0,
   totalSegments = 1,
@@ -194,6 +200,22 @@ function CinemaWhiteboardModal({
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {onChangeBoardTheme ? (
+              <View style={{ flexDirection: 'row-reverse', backgroundColor: '#1E293B', borderRadius: 10, padding: 2, borderWidth: 1, borderColor: 'rgba(148,163,184,0.3)' }}>
+                <TouchableOpacity
+                  onPress={() => onChangeBoardTheme('dark')}
+                  style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: boardTheme !== 'white' ? '#7C3AED' : 'transparent' }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: boardTheme !== 'white' ? '#FFFFFF' : '#CBD5E1' }}>سينمائية</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => onChangeBoardTheme('white')}
+                  style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: boardTheme === 'white' ? '#7C3AED' : 'transparent' }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: boardTheme === 'white' ? '#FFFFFF' : '#CBD5E1' }}>بيضاء</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {hasStartedWriting && onRestartFromBeginning ? (
               <TouchableOpacity
                 onPress={() => {
@@ -237,7 +259,15 @@ function CinemaWhiteboardModal({
 
         {/* MASSIVE WALL-TO-WALL CHALKBOARD STAGE (~85% of viewport!) */}
         <View style={styles.boardOuterWrap}>
-          <View style={styles.chalkboardSurface}>
+          <View
+            style={[
+              styles.chalkboardSurface,
+              boardTheme === 'white' && {
+                backgroundColor: '#FFFFFF',
+                borderColor: '#CBD5E1',
+              },
+            ]}
+          >
             <ScrollView
               style={{ flex: 1, width: '100%' }}
               contentContainerStyle={styles.chalkboardContent}
@@ -282,7 +312,10 @@ function CinemaWhiteboardModal({
                       active={activeBeatKind === 'diagram' && isPlaying}
                       progress={titleProgress}
                       writeRatio={0.24}
-                      style={styles.chalkTitleText}
+                      style={[
+                        styles.chalkTitleText,
+                        boardTheme === 'white' && { color: '#0F172A' },
+                      ]}
                     />
                     <View
                       style={[
@@ -291,6 +324,37 @@ function CinemaWhiteboardModal({
                       ]}
                     />
                   </View>
+
+                  {/* 1B. OPENING SOURCE TEXT (Reading Passage / Classical Two-Hemistich Poetry) */}
+                  {openingText && segIdx === 0 && (
+                    <View
+                      style={{
+                        borderRadius: 16,
+                        borderWidth: 1.5,
+                        borderColor: boardTheme === 'white' ? '#C4B5FD' : 'rgba(167, 139, 250, 0.4)',
+                        backgroundColor: boardTheme === 'white' ? '#F5F3FF' : 'rgba(139, 92, 246, 0.12)',
+                        padding: 14,
+                        marginBottom: 14,
+                        gap: 8,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13.5, fontWeight: '900', color: boardTheme === 'white' ? '#5B21B6' : '#C4B5FD', textAlign: 'right' }}>
+                        {openingText.title || lessonTitle}
+                      </Text>
+                      {openingText.kind === 'poetry' && Array.isArray(openingText.verses) ? (
+                        openingText.verses.map((v, vi) => (
+                          <View key={vi} style={{ flexDirection: 'row-reverse', justifyContent: 'space-around', gap: 12, paddingVertical: 4 }}>
+                            <Text style={{ fontSize: 16.5, fontWeight: '900', color: boardTheme === 'white' ? '#0F172A' : '#FFFFFF' }}>{v.first}</Text>
+                            <Text style={{ fontSize: 16.5, fontWeight: '900', color: boardTheme === 'white' ? '#0F172A' : '#FFFFFF' }}>{v.second}</Text>
+                          </View>
+                        ))
+                      ) : (
+                        <Text style={{ fontSize: 16.5, lineHeight: 30, fontWeight: '800', color: boardTheme === 'white' ? '#0F172A' : '#F8FAFC', textAlign: 'right' }}>
+                          {openingText.body}
+                        </Text>
+                      )}
+                    </View>
+                  )}
 
                   {/* 2. QUICK INTUITION PREDICTION BEFORE FORMULA (Seg 1/2) */}
                   {segIdx <= 1 && intuitionQuestion && diagramProgress > 0.65 && (
@@ -366,9 +430,24 @@ function CinemaWhiteboardModal({
                                   writeRatio={beatWriteRatio}
                                   style={[
                                     styles.chalkLineText,
-                                    isCurrentLine && { color: '#FFFFFF' },
+                                    boardTheme === 'white' && { color: '#0F172A' },
+                                    isCurrentLine && { color: boardTheme === 'white' ? '#4C1D95' : '#FFFFFF' },
                                   ]}
                                 />
+                                {Array.isArray(segment.beatExplanations) && segment.beatExplanations[i] ? (
+                                  <Text
+                                    style={{
+                                      fontSize: 14.5,
+                                      lineHeight: 24,
+                                      fontWeight: '700',
+                                      color: boardTheme === 'white' ? '#334155' : '#CBD5E1',
+                                      textAlign: 'right',
+                                      marginTop: 4,
+                                    }}
+                                  >
+                                    توضيح سَند: {formatFormulaText(segment.beatExplanations[i])}
+                                  </Text>
+                                ) : null}
                                 {isCurrentLine && isPlaying && finishedWritingThisLine && (
                                   <Text style={styles.explainingNowTag}>
                                     🎙️ سَند يشرح الفكرة والمثال صوتيًا الآن...
@@ -422,6 +501,7 @@ function CinemaWhiteboardModal({
                         sceneVisual={segment.sceneVisual || null}
                         progress={diagramProgress}
                         isTalking={isPlaying}
+                        boardTheme={boardTheme}
                         height={isWideBoard ? 320 : 250}
                       />
 
