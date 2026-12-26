@@ -163,6 +163,23 @@ async function handler(req, res) {
         });
         dbRow = await fetchCachedLessonFromSupabase(baseKey);
       }
+      // For Term 1 / Unit Reviews, reuse canonical subject master review across speaker modes & 1bac->1sec
+      if (!dbRow?.segments && isReview) {
+        const reviewGrades = gradeId === '1bac' ? ['1bac', '1sec'] : [gradeId];
+        for (const rg of reviewGrades) {
+          const masterRevKey = buildLessonKey({
+            gradeId: rg,
+            subjectId,
+            gradeName,
+            subjectName,
+            lessonTitle: 'term1_master',
+            prefix: 'review',
+            tutorMode: 'calm',
+          });
+          dbRow = await fetchCachedLessonFromSupabase(masterRevKey);
+          if (dbRow?.segments) break;
+        }
+      }
       if (dbRow?.segments) {
         const payload = {
           version: LESSON_SCHEMA_VERSION,

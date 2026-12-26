@@ -1770,7 +1770,7 @@ export default function TutorModal({
                     gradeName={gradeObj.name}
                     unitTitle={unitTitle}
                     lessonTitle={lessonTitle}
-                    openingText={instantMaster?.openingText || null}
+                    openingText={segments[0]?.openingText || instantMaster?.openingText || null}
                     tutorMode={tutorMode}
                     revealedCount={revealedCount}
                     activeBeatKind={activeBeatKind}
