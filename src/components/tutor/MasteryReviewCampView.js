@@ -724,13 +724,27 @@ export default function MasteryReviewCampView({
           {/* 2. "لو جالك في الامتحان.. تفكّر فيها إزاي؟" Thinking Algorithm Card */}
           {activeLesson.examThinkingGuide && (
             <View style={[styles.sectionCard, { backgroundColor: p.surface, borderColor: p.cyanBorder }]}>
-              <View style={[styles.sectionHeaderRow, { flexDirection: rowDir }]}>
-                <View style={[styles.iconCircle, { backgroundColor: p.cyanSoft, borderColor: p.cyanBorder }]}>
-                  <AppIcon name="compass" size={16} color={p.cyan} />
+              <View style={[styles.sectionHeaderRow, { flexDirection: rowDir, justifyContent: 'space-between' }]}>
+                <View style={[{ flexDirection: rowDir, alignItems: 'center', gap: 10, flex: 1 }]}>
+                  <View style={[styles.iconCircle, { backgroundColor: p.cyanSoft, borderColor: p.cyanBorder }]}>
+                    <AppIcon name="compass" size={16} color={p.cyan} />
+                  </View>
+                  <Text style={[styles.sectionTitle, { color: p.cyan, flex: 1 }]}>
+                    {activeLesson.examThinkingGuide.title}
+                  </Text>
                 </View>
-                <Text style={[styles.sectionTitle, { color: p.cyan }]}>
-                  {activeLesson.examThinkingGuide.title}
-                </Text>
+                {onSpeakFeedback ? (
+                  <TouchableOpacity
+                    onPress={() =>
+                      onSpeakFeedback(
+                        `${activeLesson.examThinkingGuide.title}. ${(activeLesson.examThinkingGuide.steps || []).join('. ')}. القاعدة الذهبية: ${activeLesson.examThinkingGuide.goldenRule || ''}`
+                      )
+                    }
+                    style={[styles.miniToggleBtn, { backgroundColor: p.cyanSoft, borderColor: p.cyanBorder }]}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: p.cyan }}>🔊 اسمع الخطوات</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
 
               <View style={{ gap: 8 }}>
@@ -792,10 +806,25 @@ export default function MasteryReviewCampView({
               {/* Worked MCQ Example */}
               {showWorkedMcq && activeLesson.mcqDrill.workedExample && (
                 <View style={[styles.workedBox, { backgroundColor: p.bg, borderColor: p.border }]}>
-                  <View style={[styles.tagChip, { backgroundColor: p.lavenderSoft, borderColor: p.lavenderBorder }]}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: p.lavender }}>
-                      مثال امتحاني محلول بالتفصيل
-                    </Text>
+                  <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }]}>
+                    <View style={[styles.tagChip, { backgroundColor: p.lavenderSoft, borderColor: p.lavenderBorder }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: p.lavender }}>
+                        مثال امتحاني محلول بالتفصيل
+                      </Text>
+                    </View>
+                    {onSpeakFeedback ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          const w = activeLesson.mcqDrill.workedExample;
+                          onSpeakFeedback(
+                            `مفتاح الحل: ${w.clue || ''}. ${(w.solutionSteps || []).join('. ')}`
+                          );
+                        }}
+                        style={[styles.miniToggleBtn, { backgroundColor: p.lavenderSoft, borderColor: p.lavenderBorder }]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: p.lavender }}>🔊 اسمع شرح الحل</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                   <Text style={[styles.questionTxt, { color: p.ink }]}>
                     {formatFormulaText(activeLesson.mcqDrill.workedExample.question)}
@@ -1035,10 +1064,25 @@ export default function MasteryReviewCampView({
               {/* Worked Essay Example */}
               {showWorkedEssay && activeLesson.essayDrill.workedExample && (
                 <View style={[styles.workedBox, { backgroundColor: p.bg, borderColor: p.border }]}>
-                  <View style={[styles.tagChip, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: p.orange }}>
-                      نموذج مقالي محلول ({activeLesson.essayDrill.workedExample.maxMarks || 2} درجات)
-                    </Text>
+                  <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }]}>
+                    <View style={[styles.tagChip, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: p.orange }}>
+                        نموذج مقالي محلول ({activeLesson.essayDrill.workedExample.maxMarks || 2} درجات)
+                      </Text>
+                    </View>
+                    {onSpeakFeedback ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          const we = activeLesson.essayDrill.workedExample;
+                          onSpeakFeedback(
+                            `توزيعة الدرجات: ${(we.rubricBreakdown || []).join('. ')}. الإجابة النموذجية: ${we.modelAnswer || ''}`
+                          );
+                        }}
+                        style={[styles.miniToggleBtn, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: p.orange }}>🔊 اسمع التوزيعة</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                   <Text style={[styles.questionTxt, { color: p.ink }]}>
                     {formatFormulaText(activeLesson.essayDrill.workedExample.question)}

@@ -761,12 +761,13 @@ export default function TutorModal({
     if (!seg) return [];
     const beats = [];
     const studentFirst = (user?.name || '').trim().split(' ')[0] || 'صديقي';
+    const activeLessonTitle = effectiveCampLesson?.title || lessonTitle;
     if (isFirstSeg) {
       beats.push({
         kind: 'welcome',
-        text: getPersonaWelcomeText(tutorMode, studentFirst, lessonTitle, subjObj.name),
+        text: getPersonaWelcomeText(tutorMode, studentFirst, activeLessonTitle, subjObj.name),
       });
-      const openTxt = instantMaster?.openingText;
+      const openTxt = effectiveCampLesson?.openingText || segments[0]?.openingText || instantMaster?.openingText;
       if (openTxt && (openTxt.body || (Array.isArray(openTxt.verses) && openTxt.verses.length > 0))) {
         const excerpt =
           openTxt.kind === 'poetry' && Array.isArray(openTxt.verses)
@@ -774,7 +775,9 @@ export default function TutorModal({
             : String(openTxt.body || '');
         beats.push({
           kind: 'opening',
-          text: `أول حاجة هنقرأ مع بعض النص الأصلي للدرس قدامنا على السبورة: ${excerpt}`,
+          text: isCampModeActive
+            ? `أول حاجة نثبّت أهم ثوابت وقوانين المحور ده قدامنا على السبورة: ${excerpt}`
+            : `أول حاجة هنقرأ مع بعض النص الأصلي للدرس قدامنا على السبورة: ${excerpt}`,
         });
       }
     }
@@ -1830,6 +1833,14 @@ export default function TutorModal({
                         </View>
                       </View>
                       <Text style={styles.glossaryPopMeaning}>{formatFormulaText(activeTerm.meaning)}</Text>
+                      <View style={styles.glossaryPopActions}>
+                        <TouchableOpacity
+                          onPress={() => playVoice(`${activeTerm.title}. ${activeTerm.meaning}`)}
+                          style={styles.glossaryActionBtn}
+                        >
+                          <Text style={styles.glossaryActionText}>🔊 اسمع معناه</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   )}
                 </View>

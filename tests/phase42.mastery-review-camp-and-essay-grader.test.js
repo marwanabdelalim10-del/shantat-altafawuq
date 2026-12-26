@@ -207,3 +207,18 @@ test('Phase 42: Serverless api/ strictly remains 3 top-level .js files and Maste
     assert.ok(Number(m[1]) >= 12, `Found fontSize < 12 in MasteryReviewCampView.js: ${m[0]}`);
   }
 });
+
+test('Phase 42: Scientific TTS normalizer speaks chemistry & physics symbols cleanly in Arabic', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src/services/tutorVoice.js'), 'utf8');
+  const match = src.match(/export function normalizeArabicMathSpeech[\s\S]*?\n\}/);
+  assert.ok(match, 'normalizeArabicMathSpeech must exist in tutorVoice.js');
+  const fn = new Function(`${match[0].replace(/^export\s+/, '')}; return normalizeArabicMathSpeech;`)();
+  const out = fn('ذوبان NH₄Cl يرفع [H⁺] فتصبح pH < 7 وكثافة الماء 1000 kg/m³ عند 4°C ويمتص الأوزون UV-C');
+  assert.ok(out.includes('كلوريد الأمونيوم'), out);
+  assert.ok(out.includes('تركيز أيونات الهيدروجين'), out);
+  assert.ok(out.includes('بي إتش'), out);
+  assert.ok(out.includes('أقل من 7'), out);
+  assert.ok(out.includes('كيلوجرام لكل متر مكعب'), out);
+  assert.ok(out.includes('درجة مئوية'), out);
+  assert.ok(out.includes('الأشعة فوق البنفسجية سي'), out);
+});
