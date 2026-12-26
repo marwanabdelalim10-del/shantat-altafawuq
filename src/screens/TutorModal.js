@@ -27,6 +27,8 @@ import ContinuousMasterBoard, { isLtrSubject } from '../components/tutor/Continu
 import FocusTimerPill from '../components/tutor/FocusTimerPill';
 import StackedFlashcardsDeck from '../components/tutor/StackedFlashcardsDeck';
 import MathSymbolsBar from '../components/tutor/MathSymbolsBar';
+import MasteryReviewCampView from '../components/tutor/MasteryReviewCampView';
+import { getMasteryCampForSubject } from '../data/curatedIntegratedScienceCamp';
 import {
   fetchArrowMapFromSupabase,
   fetchSubjectArrowMaps,
@@ -102,7 +104,7 @@ export default function TutorModal({
   const subjectChips = trackObj.subjects.map((s) => ({ id: String(s.id), name: String(s.name) }));
 
   const [bankReady, setBankReady] = useState(false);
-  const [contentMode, setContentMode] = useState('lesson'); // 'lesson' | 'review'
+  const [contentMode, setContentMode] = useState(initialLesson?.openReviewCamp ? 'review' : 'lesson'); // 'lesson' | 'review'
   const [styleVariant, setStyleVariant] = useState('standard'); // 'standard' | 'simple'
   const [tutorMode, setTutorMode] = useState('calm'); // 'calm' | 'fun' | 'strict'
   const [checkpointResults, setCheckpointResults] = useState({});
@@ -413,8 +415,20 @@ export default function TutorModal({
     [subjIdStr, subjNameStr, lessonTitle, tutorMode, lessonFacts]
   );
 
+  const masteryCamp = useMemo(
+    () => getMasteryCampForSubject(gradeIdStr, subjIdStr),
+    [gradeIdStr, subjIdStr]
+  );
+  const [activeCampLesson, setActiveCampLesson] = useState(null);
+  const isCampModeActive = contentMode === 'review' && Boolean(masteryCamp);
+  const effectiveCampLesson = isCampModeActive
+    ? activeCampLesson || masteryCamp?.parts?.[0]?.lessons?.[0] || null
+    : null;
+
   const lessonScopeKey = `${gradeObj.id}::${subjObj.id}::${lessonTitle}::${contentMode}::${styleVariant}::${tutorMode}`;
-  const segments = canonicalMap[lessonScopeKey] || instantMaster.segments;
+  const segments = effectiveCampLesson?.segments
+    ? effectiveCampLesson.segments
+    : canonicalMap[lessonScopeKey] || instantMaster.segments;
 
   // Silently check canonical DB row in the background without any blocking loading state or cascading effect setState
   useEffect(() => {
@@ -1430,7 +1444,13 @@ export default function TutorModal({
                 }}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#F5F3FF' }}>
-                  {contentMode === 'review' ? 'مراجعة' : 'شرح'}
+                  {masteryCamp
+                    ? contentMode === 'review'
+                      ? 'معسكر المراجعة 🏆'
+                      : 'معسكر المراجعة'
+                    : contentMode === 'review'
+                      ? 'مراجعة'
+                      : 'شرح'}
                 </Text>
               </TouchableOpacity>
               {contentMode === 'lesson' && (
@@ -1689,9 +1709,169 @@ export default function TutorModal({
             {/* RIGHT 65%: Live Synced SmartWhiteboard + Discussion / Practice */}
             <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
 
-          {/* TAB 1: EXPLAIN + CHALKBOARD */}
-          {stepTab === 'explain' && (
+          {/* TAB 1: EXPLAIN + CHALKBOARD (OR 4-PART MASTERY REVIEW CAMP WHEN ACTIVE) */}
+          {stepTab === 'explain' && isCampModeActive && masteryCamp && (
+            <MasteryReviewCampView
+              camp={masteryCamp}
+              userKey={user?.id || user?.identifier || 'guest'}
+              studentName={user?.name || ''}
+              boardTheme={boardTheme}
+              apiUrl={PUBLIC_APP_URL}
+              onActiveLessonChange={(nextCampLes) => {
+                if (!nextCampLes || nextCampLes.id === activeCampLesson?.id) return;
+                stopSyncedLesson();
+                setMascotState('idle');
+                setSegIdx(0);
+                setRevealedCount(0);
+                setSegmentCompleted(false);
+                setPausedBeatIdx(0);
+                setRevealAllBoard(false);
+                setActiveTerm(null);
+                setActiveCampLesson(nextCampLes);
+              }}
+              onSpeakFeedback={(txt) => {
+                if (voiceEnabled && txt) playVoice(txt);
+              }}
+              renderMasterBoard={(campLesson) => (
+                <View style={{ gap: 10 }}>
+                  <ContinuousMasterBoard
+                    segments={segments}
+                    activeSegIdx={segIdx}
+                    subjectId={subjObj.id}
+                    subjectName={subjObj.name}
+                    gradeName={gradeObj.name}
+                    unitTitle={campLesson?.badge || masteryCamp.termLabel}
+                    lessonTitle={campLesson?.title || masteryCamp.title}
+                    openingText={campLesson?.openingText || segments[0]?.openingText || null}
+                    tutorMode={tutorMode}
+                    revealedCount={revealedCount}
+                    activeBeatKind={activeBeatKind}
+                    activeStepIndex={activeStepIndex}
+                    beatProgress={beatProgress}
+                    beatWriteRatio={beatWriteRatio}
+                    activeSpokenText={activeSpokenText}
+                    isTalking={isLessonPlaying || mascotState === 'talking'}
+                    isLessonPlaying={isLessonPlaying}
+                    isPaused={!isLessonPlaying && pausedBeatIdx > 0 && !segmentCompleted}
+                    isLessonCompleted={segments.length > 0 && segIdx >= segments.length - 1 && segmentCompleted}
+                    boardTheme={boardTheme}
+                    onChangeBoardTheme={handleChangeBoardTheme}
+                    revealAll={revealAllBoard}
+                    onToggleRevealAll={() => setRevealAllBoard((v) => !v)}
+                    onPlayOrResume={handleToggleStartPauseLesson}
+                    onPauseLesson={stopSyncedLesson}
+                    onSelectSegment={(idx) => {
+                      setRevealAllBoard(false);
+                      handleSelectSegment(idx);
+                    }}
+                    onRestartFromBeginning={() => {
+                      setRevealAllBoard(false);
+                      handleRestartFromBeginning();
+                    }}
+                    onExportPdf={() => {
+                      const html = buildLessonPdfHtml({
+                        gradeName: gradeObj.name,
+                        subjectName: subjObj.name,
+                        unitTitle: campLesson?.badge || masteryCamp.termLabel,
+                        lessonTitle: campLesson?.title || masteryCamp.title,
+                        tutorMode,
+                        openingText: campLesson?.openingText || null,
+                        segments,
+                      });
+                      exportBrandedPdf({ html, title: campLesson?.title || masteryCamp.title });
+                    }}
+                    onSpeakLine={(line, idx, sIdx, sanadNote) => {
+                      unlockTutorAudio();
+                      stopSyncedLesson();
+                      const stepIdx = typeof idx === 'number' ? idx : -1;
+                      const spokenFull = sanadNote ? `${line}. ${sanadNote}` : line;
+                      if (typeof sIdx === 'number' && sIdx !== segIdx) setSegIdx(sIdx);
+                      setActiveSpokenText(spokenFull);
+                      if (!voiceEnabled) {
+                        setActiveBeatKind('step');
+                        setActiveStepIndex(stepIdx);
+                        setBeatProgress(1);
+                        return;
+                      }
+                      speakTutorText(spokenFull, {
+                        voice: voicePersona,
+                        rate: effectiveSpeechRate,
+                        onProvider: () => {},
+                        onStart: () => {
+                          setMascotState(resolveTalkingEmotion(spokenFull));
+                          setActiveBeatKind('step');
+                          setActiveStepIndex(stepIdx);
+                          setBeatWriteRatio(0.24);
+                          setBeatProgress(0.02);
+                        },
+                        onProgress: (pr) => setBeatProgress(pr),
+                        onEnd: () => {
+                          setBeatProgress(1);
+                          setMascotState('idle');
+                        },
+                      });
+                    }}
+                    onSelectTerm={setActiveTerm}
+                    liveInteraction={liveInteraction}
+                    onSelectInteractionOption={handleSelectLiveInteractionOption}
+                    onConfirmFocused={handleConfirmFocused}
+                    arrowMap={null}
+                    theme={theme}
+                  />
+                  {activeTerm && (
+                    <View style={styles.glossaryPopover}>
+                      <View style={styles.glossaryPopHeader}>
+                        <TouchableOpacity onPress={() => setActiveTerm(null)} style={styles.glossaryCloseBtn}>
+                          <AppIcon name="close" size={14} color="#CBD5E1" />
+                        </TouchableOpacity>
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                          <Text style={styles.glossaryPopTitle}>{activeTerm.title}</Text>
+                          {activeTerm.unit ? <Text style={styles.glossaryPopUnit}>{activeTerm.unit}</Text> : null}
+                        </View>
+                      </View>
+                      <Text style={styles.glossaryPopMeaning}>{formatFormulaText(activeTerm.meaning)}</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+            />
+          )}
+
+          {stepTab === 'explain' && !isCampModeActive && (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {masteryCamp && (
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  onPress={() => {
+                    stopSyncedLesson();
+                    setSegIdx(0);
+                    setRevealedCount(0);
+                    setSegmentCompleted(false);
+                    setPausedBeatIdx(0);
+                    setContentMode('review');
+                  }}
+                  style={{
+                    flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingVertical: 11,
+                    paddingHorizontal: 14,
+                    borderRadius: 14,
+                    marginBottom: 10,
+                    backgroundColor: 'rgba(124, 58, 237, 0.16)',
+                    borderWidth: 1.5,
+                    borderColor: '#A78BFA',
+                  }}
+                >
+                  <Text style={{ flex: 1, fontSize: 13.5, fontWeight: '900', color: theme.text }}>
+                    🏆 معسكر مراجعة الترم الأول الشامل جاهز (4 أجزاء + تصحيح المقالي + محاكي آخر الترم)
+                  </Text>
+                  <View style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#7C3AED' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>ابدأ المعسكر ←</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
               {loadingIntro || !currentSegment ? (
                 <View style={{ padding: 24, alignItems: 'center', gap: 10 }}>
                   <ActivityIndicator size="large" color={theme.primary} />

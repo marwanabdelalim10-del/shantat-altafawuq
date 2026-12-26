@@ -65,6 +65,7 @@ export function normalizeSupabaseQuestion(row) {
     explanationSvgCode: row.explanation_svg_code || null,
     options: Array.isArray(row.options) ? row.options : [],
     correctIndex: typeof row.correct_index === 'number' ? row.correct_index : 0,
+    distractorsAnalysis: Array.isArray(row.distractors_analysis) ? row.distractors_analysis : [],
     modelAnswer: row.model_answer || '',
     hint: row.hint_egyptian || 'ركّز في المعطيات والمطلوب وراجع القانون الأساسي للدرس.',
     explanation: row.explanation_egyptian || row.explanation_academic || '',

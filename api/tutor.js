@@ -44,6 +44,7 @@ const {
   generateUnitReviewWithGemini,
   callGeminiTutor,
 } = require('./_lib/tutor/gemini');
+const { gradeEssayWithGemini } = require('./_lib/tutor/essayGrader');
 
 async function handler(req, res) {
   if (!applyCors(req, res, { methods: 'POST, OPTIONS', headers: 'Content-Type, Authorization' })) {
@@ -258,6 +259,26 @@ async function handler(req, res) {
         limit: body.limit || 10,
       });
       return res.status(200).json({ ok: true, items });
+    }
+
+    // ==================== HYBRID ESSAY RUBRIC GRADING ====================
+    if (mode === 'grade_essay') {
+      const questionText = String(body.questionText || '').trim();
+      const studentAnswer = String(body.studentAnswer || '').trim();
+      const modelAnswer = String(body.modelAnswer || '').trim();
+      if (!questionText || !modelAnswer) {
+        return res.status(400).json({ ok: false, error: 'نص السؤال المقالي ونموذج الإجابة مطلوبان للتصحيح.' });
+      }
+      const grading = await gradeEssayWithGemini({
+        subjectName,
+        gradeName,
+        questionText,
+        studentAnswer,
+        modelAnswer,
+        rubricPoints: Array.isArray(body.rubricPoints) ? body.rubricPoints : [],
+        maxMarks: Number(body.maxMarks) || 2,
+      });
+      return res.status(200).json({ ok: true, grading });
     }
 
     // ==================== INTERACTIVE Q&A CHAT (TEXT, VOICE TRANSCRIPT & IMAGE QUESTION) ====================

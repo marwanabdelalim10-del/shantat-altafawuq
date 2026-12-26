@@ -10,6 +10,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { getMasteryCampForSubject } from '../data/curatedIntegratedScienceCamp';
 import AppIcon from '../components/AppIcon';
 import TutorMascot3D from '../components/TutorMascot3D';
 import { FEATURE_FLAGS } from '../config/featureFlags';
@@ -784,6 +785,23 @@ export default function HubScreen({
                       </Text>
                     </TouchableOpacity>
 
+                    {onOpenTutor && getMasteryCampForSubject(user?.grade, selectedSubject) ? (
+                      <TouchableOpacity
+                        style={[
+                          styles.heroAltCta,
+                          {
+                            backgroundColor: '#1E1145',
+                            borderColor: '#A78BFA',
+                          },
+                        ]}
+                        onPress={() => onOpenTutor({ openReviewCamp: true, title: `معسكر مراجعة ${currentSubjName}` })}
+                      >
+                        <AppIcon name="trophy" size={16} color="#34D399" />
+                        <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '800' }}>
+                          معسكر المراجعة الشامل
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
                     {onOpenTutor ? (
                       <TouchableOpacity
                         style={[
@@ -1291,6 +1309,36 @@ export default function HubScreen({
                 </Text>
               </View>
             </TouchableOpacity>
+            {onOpenTutor && getMasteryCampForSubject(user?.grade, selectedSubject) ? (
+              <TouchableOpacity
+                style={[
+                  styles.card,
+                  cardWebShadow,
+                  {
+                    backgroundColor: '#1E1145',
+                    borderColor: '#A78BFA',
+                    borderWidth: 1.5,
+                    flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  },
+                ]}
+                onPress={() => onOpenTutor({ openReviewCamp: true, title: `معسكر مراجعة ${currentSubjName}` })}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: '#F5F3FF' }}>
+                    🏆 معسكر التمكّن الشامل — {currentSubjName} (ترم أول)
+                  </Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#C4B5FD', marginTop: 2 }}>
+                    4 أجزاء شاملة الـ 14 درسًا + أسئلة توأم وتصحيح المقالي + محاكي امتحان آخر الترم (24 درجة)
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: '#059669', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>ادخل المعسكر ←</Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
             {onOpenTutor ? (
               <TouchableOpacity
                 style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}

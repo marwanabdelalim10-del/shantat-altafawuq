@@ -1,0 +1,209 @@
+/* global __dirname */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '..');
+
+test('Phase 42: Essay Rubric Grader awards full, partial, and zero marks accurately and detects contradictions', async () => {
+  const {
+    gradeEssayAgainstRubric,
+    extractAutoRubricPoints,
+  } = await import('../src/utils/essayRubricGrader.js');
+
+  const rubricPoints = [
+    {
+      label: 'تميؤ NH₄Cl: اتحاد أيون الأمونيوم مع OH⁻ وزيادة تركيز أيونات الهيدروجين [H⁺]',
+      keywords: ['امونيوم', 'ضعيفه', 'هيدروجين'],
+      anyOf: ['يزداد تركيز الهيدروجين', 'تراكم ايونات الهيدروجين'],
+    },
+    {
+      label: 'عدم تميؤ NaCl: مشتق من حمض قوي وقاعدة قوية فيظل متعادلًا [H⁺] = [OH⁻]',
+      keywords: ['متعادل', 'قوي', 'قويه'],
+      anyOf: ['حمض قوي وقاعده قويه', 'لا يتميا'],
+    },
+  ];
+  const modelAnswer =
+    'لأن NH₄Cl مشتق من حمض قوي وقاعدة ضعيفة فيسحب OH⁻ ويزداد تركيز الهيدروجين فيصبح حامضيًا، بينما NaCl من حمض قوي وقاعدة قوية فلا يتميأ ويظل متعادلًا.';
+
+  // 1) Full mark answer
+  const fullRes = gradeEssayAgainstRubric({
+    questionText: 'قارن بين محلول NH4Cl ومحلول NaCl',
+    studentAnswer:
+      'كلوريد الأمونيوم جاي من حمض قوي وقاعدة ضعيفة فيزداد تركيز الهيدروجين ويبقى حامضي، أما كلوريد الصوديوم من حمض قوي وقاعدة قوية فلا يتميأ ويفضل متعادل.',
+    modelAnswer,
+    rubricPoints,
+    maxMarks: 2,
+  });
+  assert.equal(fullRes.earnedMarks, 2);
+  assert.equal(fullRes.status, 'full');
+  assert.equal(fullRes.matchedPoints.length, 2);
+  assert.equal(fullRes.missingPoints.length, 0);
+
+  // 2) Partial mark answer (student explained NH4Cl only and forgot NaCl)
+  const partialRes = gradeEssayAgainstRubric({
+    questionText: 'قارن بين محلول NH4Cl ومحلول NaCl',
+    studentAnswer: 'لأن أيون الأمونيوم جاي من قاعدة ضعيفة فيسحب الهيدروكسيد ويزداد تركيز الهيدروجين.',
+    modelAnswer,
+    rubricPoints,
+    maxMarks: 2,
+  });
+  assert.equal(partialRes.earnedMarks, 1);
+  assert.equal(partialRes.status, 'partial');
+  assert.equal(partialRes.matchedPoints.length, 1);
+  assert.equal(partialRes.missingPoints.length, 1);
+
+  // 3) Empty / off-target answer -> 0 marks
+  const zeroRes = gradeEssayAgainstRubric({
+    questionText: 'قارن بين محلول NH4Cl ومحلول NaCl',
+    studentAnswer: 'مش عارف',
+    modelAnswer,
+    rubricPoints,
+    maxMarks: 2,
+  });
+  assert.equal(zeroRes.earnedMarks, 0);
+  assert.equal(zeroRes.status, 'wrong');
+
+  // 4) Auto-rubric extraction from plain DB `model_answer` string works cleanly
+  const autoPillars = extractAutoRubricPoints(
+    'ترتفع درجة الحرارة في الستراتوسفير لوجود طبقة الأوزون؛ حيث تمتص الأشعة فوق البنفسجية الصادرة من الشمس.'
+  );
+  assert.ok(autoPillars.length >= 2, 'Should extract at least 2 rubric clauses from model_answer');
+});
+
+test('Phase 42: Integrated Science 4-Part Camp covers all 14 Term 1 (U01+U02) lessons with zero Term 2 leakage and full MCQ+Essay blueprints', async () => {
+  const {
+    INTEGRATED_SCIENCE_TERM1_CAMP,
+    OFFICIAL_TERM1_SCIE_SLUGS,
+    getMasteryCampForSubject,
+  } = await import('../src/data/curatedIntegratedScienceCamp.js');
+
+  assert.equal(OFFICIAL_TERM1_SCIE_SLUGS.length, 14, 'Official Term 1 Integrated Science has 14 lessons');
+  assert.ok(getMasteryCampForSubject('1sec', 'integrated_science'));
+  assert.ok(getMasteryCampForSubject('1bac', 'integrated_science'));
+  assert.equal(getMasteryCampForSubject('3sec', 'physics'), null);
+
+  const camp = INTEGRATED_SCIENCE_TERM1_CAMP;
+  assert.equal(camp.parts.length, 4, 'Camp must be structured into 4 progressive parts');
+
+  const coveredSlugs = new Set();
+  const forbiddenBrands = /(كتاب الامتحان|كتاب الأضواء|كتاب المعاصر|إسلام وليد|رضا الفاروق)/;
+  const serializedCamp = JSON.stringify(camp);
+  assert.ok(!forbiddenBrands.test(serializedCamp), 'Zero external teacher or publisher brand names allowed');
+  assert.ok(!/-u03-|-u04-/i.test(serializedCamp), 'STRICT: Zero Term 2 (U03/U04) lesson slugs allowed in Term 1 camp!');
+
+  for (const part of camp.parts) {
+    assert.ok(['U01', 'U02'].includes(part.unitCode));
+    part.lessonSlugs.forEach((s) => coveredSlugs.add(s));
+    assert.ok(part.lessons.length >= 2, `${part.id} must have at least 2 deep lesson modules`);
+
+    for (const les of part.lessons) {
+      assert.ok(les.openingText && les.openingText.body, `${les.id} must include openingText`);
+      assert.ok(Array.isArray(les.segments) && les.segments.length >= 1, `${les.id} must include whiteboard segments`);
+      assert.ok(les.examThinkingGuide && les.examThinkingGuide.steps.length === 3, `${les.id} must have 3-step thinking guide`);
+      assert.ok(les.mcqDrill?.workedExample && les.mcqDrill?.twinQuestion?.rescueQuestion, `${les.id} must have worked + twin + rescue MCQ`);
+      assert.ok(les.essayDrill?.workedExample && les.essayDrill?.twinQuestion?.rubricPoints?.length >= 2, `${les.id} must have worked + twin Essay with rubricPoints`);
+    }
+
+    // Part exam: 8 MCQs (1 mark) + 2 Essays (2 marks) = 12 marks
+    const pQs = part.partExam.questions;
+    const pMcqs = pQs.filter((q) => q.type === 'mcq');
+    const pEssays = pQs.filter((q) => q.type === 'essay');
+    assert.equal(pMcqs.length, 8, `${part.id} exam must have 8 MCQs`);
+    assert.equal(pEssays.length, 2, `${part.id} exam must have 2 Essays`);
+    const pTotal = pQs.reduce((s, q) => s + (q.marks || 1), 0);
+    assert.equal(pTotal, 12, `${part.id} exam total marks must equal 12 (MCQ + Essay combined)`);
+  }
+
+  // All 14 official Term 1 slugs must be covered across the 4 Parts
+  for (const slug of OFFICIAL_TERM1_SCIE_SLUGS) {
+    assert.ok(coveredSlugs.has(slug), `Missing official Term 1 lesson slug: ${slug}`);
+  }
+
+  // Final End-of-Term Official Simulator Exam: 16 MCQs (16 marks) + 4 Essays (8 marks) = 24 marks
+  const fin = camp.finalTermExam;
+  const finMcqs = fin.questions.filter((q) => q.type === 'mcq');
+  const finEssays = fin.questions.filter((q) => q.type === 'essay');
+  assert.equal(finMcqs.length, 16);
+  assert.equal(finEssays.length, 4);
+  const computedTotal = fin.questions.reduce((s, q) => s + (q.marks || 1), 0);
+  assert.equal(computedTotal, 24);
+  assert.equal(fin.totalMarks, 24);
+});
+
+test('Phase 42: Branded Camp Readiness PDF renders combined MCQ + Essay scores and Grade Anatomy', async () => {
+  const { buildCampReadinessPdfHtml } = await import('../src/services/pdfExportService.js');
+  const html = buildCampReadinessPdfHtml({
+    gradeName: 'الصف الأول الثانوي',
+    subjectName: 'العلوم المتكاملة',
+    examTitle: 'محاكي امتحان آخر الترم الرسمي',
+    studentName: 'أحمد محمد',
+    earnedMarks: 22.5,
+    totalMarks: 24,
+    mcqEarned: 15,
+    mcqMax: 16,
+    essayEarned: 7.5,
+    essayMax: 8,
+    completedPartsCount: 4,
+    totalPartsCount: 4,
+    missedTricks: ['تميؤ الأملاح وعلاقة [H⁺] بقيمة pH'],
+    questions: [
+      {
+        id: 'q1',
+        type: 'mcq',
+        marks: 1,
+        question: 'نسبة المياه العذبة الكلية؟',
+        options: ['3%', '70%', '97%', '50%'],
+        correctIndex: 0,
+        explanation: 'المياه العذبة 3%',
+      },
+      {
+        id: 'e1',
+        type: 'essay',
+        marks: 2,
+        question: 'علل: ارتفاع غليان الماء؟',
+        modelAnswer: 'بسبب الروابط الهيدروجينية بين جزيئاته القطبية.',
+      },
+    ],
+    mcqAnswers: { q1: 0 },
+    essayAnswers: { e1: 'لوجود الروابط الهيدروجينية' },
+    essayGradings: {
+      e1: {
+        earnedMarks: 1.5,
+        maxMarks: 2,
+        matchedPoints: ['وجود الروابط الهيدروجينية'],
+        missingPoints: ['ذكر قطبية الجزيء وارتفاع السالبية الكهربية للأكسجين'],
+      },
+    },
+  });
+
+  assert.ok(html.includes('22.5/24'));
+  assert.ok(html.includes('درجة المقالي المصحّح: 7.5 / 8'));
+  assert.ok(html.includes('خلاصة تريكاتك الشخصية'));
+  assert.ok(html.includes('وجود الروابط الهيدروجينية'));
+  assert.ok(html.includes('عنصر ناقص'));
+});
+
+test('Phase 42: Serverless api/ strictly remains 3 top-level .js files and MasteryReviewCampView enforces fontSize >= 12 & RTL-safe Web rows', () => {
+  const apiTopFiles = fs
+    .readdirSync(path.join(ROOT, 'api'), { withFileTypes: true })
+    .filter((d) => d.isFile() && d.name.endsWith('.js'))
+    .map((d) => d.name)
+    .sort();
+  assert.deepEqual(apiTopFiles, ['sync.js', 'tts.js', 'tutor.js']);
+
+  const campViewSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/tutor/MasteryReviewCampView.js'),
+    'utf8'
+  );
+  assert.ok(campViewSrc.includes('تشريح الدرجة بمعايير اللجنة الرسمية'));
+  assert.ok(campViewSrc.includes('خلاصة تريكاتك الشخصية'));
+  assert.ok(campViewSrc.includes("Platform.OS === 'web' ? 'row' : 'row-reverse'"));
+
+  const fontMatches = [...campViewSrc.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)/g)];
+  assert.ok(fontMatches.length > 10);
+  for (const m of fontMatches) {
+    assert.ok(Number(m[1]) >= 12, `Found fontSize < 12 in MasteryReviewCampView.js: ${m[0]}`);
+  }
+});

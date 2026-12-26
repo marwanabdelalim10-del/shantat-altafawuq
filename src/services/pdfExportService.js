@@ -465,6 +465,132 @@ export function buildAssessmentAfterPdfHtml({
 }
 
 /**
+ * Generates a Luxury Lavender Branded Readiness & Exam Report PDF for the 4-Part Mastery Review Camp
+ * (combines BOTH MCQ marks and Essay marks + Essay Grade Anatomy + Personal Missed Tricks Recap).
+ */
+export function buildCampReadinessPdfHtml({
+  gradeName = 'الصف الأول الثانوي',
+  subjectName = 'العلوم المتكاملة',
+  examTitle = 'محاكي امتحان آخر الترم الرسمي',
+  studentName = '',
+  earnedMarks = 0,
+  totalMarks = 24,
+  mcqEarned = 0,
+  mcqMax = 16,
+  essayEarned = 0,
+  essayMax = 8,
+  completedPartsCount = 0,
+  totalPartsCount = 4,
+  missedTricks = [],
+  questions = [],
+  mcqAnswers = {},
+  essayAnswers = {},
+  essayGradings = {},
+  mascotSrc = DEFAULT_MASCOT_SRC,
+} = {}) {
+  const pct = totalMarks > 0 ? Math.round((earnedMarks / totalMarks) * 100) : 0;
+  const readinessHeadline =
+    pct >= 85
+      ? 'جاهزية ممتازة للدرجة النهائية في امتحان آخر الترم'
+      : pct >= 65
+        ? 'جاهزية قوية — راجع النقاط البرتقالية في المقالي للوصول للدرجة الكاملة'
+        : 'خطوة بداية جيدة — راجع خلاصة التريكات بالأسفل وأعد المحاولة لتثبيت التمكّن';
+
+  const scoreBadge = `
+    <div class="score-pill">
+      <div class="big">${escapeHtml(String(earnedMarks))}/${escapeHtml(String(totalMarks))}</div>
+      <div class="sm">${pct}% جاهزية</div>
+    </div>
+  `;
+
+  const metaHtml = `
+    <div class="meta-grid">
+      <div class="meta-box">درجة الاختياري: ${escapeHtml(String(mcqEarned))} / ${escapeHtml(String(mcqMax))}</div>
+      <div class="meta-box">درجة المقالي المصحّح: ${escapeHtml(String(essayEarned))} / ${escapeHtml(String(essayMax))}</div>
+      <div class="meta-box">أجزاء المعسكر المنجزة: ${escapeHtml(String(completedPartsCount))} / ${escapeHtml(String(totalPartsCount))}</div>
+    </div>
+    <div class="card ${pct >= 75 ? 'card-ok' : 'card-trap'}">
+      <div style="font-size:13.5px;font-weight:900;margin-bottom:4px;">${escapeHtml(readinessHeadline)}</div>
+      ${studentName ? `<div style="font-size:11.5px;font-weight:800;color:#334155;">اسم الطالب: ${escapeHtml(studentName)}</div>` : ''}
+    </div>
+  `;
+
+  const tricksHtml =
+    Array.isArray(missedTricks) && missedTricks.length > 0
+      ? `
+      <div class="mag-chalk">
+        <div class="chalk-title">خلاصة تريكاتك الشخصية للمراجعة السريعة قبل اللجنة</div>
+        <ul class="chalk-list">
+          ${missedTricks
+            .slice(0, 8)
+            .map((t) => `<li>${escapeHtml(typeof t === 'string' ? t : t?.label || '')}</li>`)
+            .join('')}
+        </ul>
+      </div>
+    `
+      : '';
+
+  const questionsHtml = (Array.isArray(questions) ? questions : [])
+    .map((q, idx) => {
+      if (q?.type === 'essay') {
+        const stuText = String(essayAnswers?.[q.id] || '').trim();
+        const g = essayGradings?.[q.id] || { earnedMarks: 0, maxMarks: q.marks || 2, matchedPoints: [], missingPoints: [] };
+        const isFull = g.earnedMarks >= (q.marks || 2);
+        const matchedHtml = (g.matchedPoints || [])
+          .map((pt) => `<div style="color:#047857;font-size:11.5px;font-weight:700;">✔ ${escapeHtml(pt)}</div>`)
+          .join('');
+        const missingHtml = (g.missingPoints || [])
+          .map((pt) => `<div style="color:#C2410C;font-size:11.5px;font-weight:700;">⚠ عنصر ناقص: ${escapeHtml(pt)}</div>`)
+          .join('');
+        return `
+          <div class="card ${isFull ? 'card-ok' : g.earnedMarks > 0 ? 'card-trap' : 'card-err'}">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <p class="q-title">${idx + 1}. [مقالي — ${escapeHtml(String(q.marks || 2))} درجات] ${escapeHtml(q.question || '')}</p>
+              <span style="font-size:11.5px;font-weight:900;color:${isFull ? '#047857' : '#B45309'};white-space:nowrap;">${escapeHtml(String(g.earnedMarks))} / ${escapeHtml(String(q.marks || 2))}</span>
+            </div>
+            <div class="hint-box"><strong>إجابتك:</strong> ${escapeHtml(stuText || 'لم تُكتب إجابة')}</div>
+            ${matchedHtml || missingHtml ? `<div class="hint-box">${matchedHtml}${missingHtml}</div>` : ''}
+            <div class="hint-box" style="border-color:#C4B5FD;background:#F5F3FF;"><strong>📘 نموذج الإجابة الرسمي:</strong> ${escapeHtml(q.modelAnswer || '')}</div>
+          </div>
+        `;
+      }
+
+      const picked = mcqAnswers && q.id in mcqAnswers ? mcqAnswers[q.id] : null;
+      const isOk = picked === q.correctIndex;
+      const opts = (Array.isArray(q?.options) ? q.options : [])
+        .map((opt, oi) => {
+          const cls = oi === q.correctIndex ? 'bubble bubble-ok' : oi === picked ? 'bubble bubble-err' : 'bubble';
+          return `<div class="opt-row"><span class="${cls}">${LETTERS[oi] || oi + 1}</span><span>${escapeHtml(opt)}</span></div>`;
+        })
+        .join('');
+      return `
+        <div class="card ${isOk ? 'card-ok' : 'card-err'}">
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <p class="q-title">${idx + 1}. [اختياري — 1 درجة] ${escapeHtml(q?.question || '')}</p>
+            <span style="font-size:11.5px;font-weight:900;color:${isOk ? '#047857' : '#BE123C'};white-space:nowrap;">${isOk ? '1 / 1 ✓' : '0 / 1'}</span>
+          </div>
+          <div class="opts-grid">${opts}</div>
+          <div class="hint-box">💡 <strong>التفسير العلمي:</strong> ${escapeHtml(q?.explanation || q?.hint || '')}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  return wrapDocument({
+    title: `تقرير جاهزية معسكر ${subjectName} — شنطة التفوق`,
+    badgeA: 'تقرير معسكر المراجعة وتصحيح الاختياري والمقالي',
+    badgeB: `${subjectName} • ${gradeName}`,
+    heroTitle: examTitle,
+    heroSub: 'تصحيح مزدوج (اختياري + مقالي بتوزيعة درجات اللجنة الرسمية) — شنطة التفوق • سَند AI',
+    mascotCaption: pct >= 80 ? 'بطل اللجنة!' : 'معاك للدرجة النهائية!',
+    mascotSrc,
+    rightExtraHtml: scoreBadge,
+    bodyHtml: `${metaHtml}${tricksHtml}${questionsHtml}`,
+    footerRight: `معسكر التمكّن • الدرجة الكلية ${earnedMarks}/${totalMarks} (${pct}%)`,
+  });
+}
+
+/**
  * Triggers a clean A4 print/Save-as-PDF preview on web using a new window or hidden iframe fallback.
  */
 export function exportBrandedPdf({ html }) {
