@@ -93,3 +93,41 @@ test('Phase 36: Engine v5 enforces zero math symbols in Arabic lessons and Egypt
   const topApiFiles = fs.readdirSync(path.join(ROOT, 'api')).filter((f) => f.endsWith('.js'));
   assert.equal(topApiFiles.length, 3, 'api/ must strictly remain 3 top-level serverless files');
 });
+
+test('Phase 38: Prototype visual fidelity — BespokeSceneVisualCard + RichAnnotatedLine (highlights, red ovals, floating glosses, wavy underlines)', () => {
+  const boardSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/tutor/ContinuousMasterBoard.js'),
+    'utf8'
+  );
+  const visualSrc = fs.readFileSync(
+    path.join(ROOT, 'src/components/tutor/BespokeSceneVisualCard.js'),
+    'utf8'
+  );
+
+  for (const token of [
+    'BespokeSceneVisualCard',
+    'parseRichAnnotationTokens',
+    'RichAnnotatedLine',
+    'BoardLegendRow',
+    'تظليل للمفتاح',
+    'دائرة لموضع الامتحان',
+    'توضيح فوق/أسفل الكلمة',
+    '#0B1020',
+    '#FFF7ED',
+    'rgba(250, 204, 21, 0.28)',
+    'M 10,20 C 12,4 108,3 114,19',
+  ]) {
+    assert.ok(boardSrc.includes(token), `ContinuousMasterBoard missing Phase 38 visual element: ${token}`);
+  }
+
+  for (const visualType of [
+    'concept_bridge',
+    'evidence_chain',
+    'rhetoric_map',
+    'grammar_tree',
+    'exam_compare',
+    'CurvedConnectorSvg',
+  ]) {
+    assert.ok(visualSrc.includes(visualType), `BespokeSceneVisualCard missing: ${visualType}`);
+  }
+});
