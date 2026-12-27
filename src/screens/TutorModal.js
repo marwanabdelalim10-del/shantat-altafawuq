@@ -333,6 +333,7 @@ export default function TutorModal({
     speakTutorText(text, {
       voice: voicePersona,
       rate: effectiveSpeechRate,
+      tutorMode,
       onProvider: () => {},
       onStart: () => setMascotState(talkState),
       onEnd: () => setMascotState('idle'),
@@ -876,7 +877,7 @@ export default function TutorModal({
 
     // Pre-fetch the NEXT beat's human voice in the background for 0ms gapless transition!
     if (voiceEnabled && idx + 1 < beats.length) {
-      prefetchTutorAudio(beats[idx + 1].text, { voice: voicePersona, rate: effectiveSpeechRate });
+      prefetchTutorAudio(beats[idx + 1].text, { voice: voicePersona, rate: effectiveSpeechRate, tutorMode });
     }
 
     const activateVisualsNow = () => {

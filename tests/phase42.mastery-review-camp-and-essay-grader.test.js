@@ -288,3 +288,25 @@ test('Phase 42: 150-Question Bank Engine deduplicates strictly, blocks U03/U04, 
   const shuffled = shuffleQuestionOptions(sample, 42);
   assert.equal(shuffled.options[shuffled.correctIndex], '7');
 });
+
+test('Phase 42: Azure SSML persona prosody (calm/fun/strict) and filler bridges stay harmonized across recorded and live TTS', () => {
+  const tts = require('../api/tts');
+  const calmP = tts.getAzurePersonaProsody('calm', 1);
+  const funP = tts.getAzurePersonaProsody('fun', 1);
+  const strictP = tts.getAzurePersonaProsody('strict', 1);
+
+  assert.equal(calmP.mode, 'calm');
+  assert.equal(funP.mode, 'fun');
+  assert.equal(strictP.mode, 'strict');
+  assert.notEqual(funP.pitchStr, strictP.pitchStr);
+  assert.notEqual(calmP.rateStr, funP.rateStr);
+
+  const ssml = tts.buildAzureSsml({ text: 'اختبار الصوت', voice: 'shakir', rate: 1, tutorMode: 'strict' });
+  assert.ok(ssml.includes('ar-EG-ShakirNeural'));
+  assert.ok(ssml.includes(`pitch='${strictP.pitchStr}'`));
+
+  const voiceSrc = fs.readFileSync(path.join(ROOT, 'src/services/tutorVoice.js'), 'utf8');
+  assert.ok(voiceSrc.includes('export const PERSONA_FILLER_BRIDGES'));
+  assert.ok(voiceSrc.includes('export function getPersonaFillerBridge'));
+  assert.ok(voiceSrc.includes('tutorMode: safeMode'));
+});

@@ -29,8 +29,34 @@ let cloudTtsCooldownUntil = 0;
 let lastTtsFailureReason = null;
 let voicesWaitDone = false;
 
-function makeCacheKey(cleanText, voice, rate) {
-  return `${voice || 'shakir'}|${Number(rate) || 1}|${cleanText}`;
+// Persona-aware 0ms filler bridges (played instantly when student releases Spacebar Push-to-Talk!)
+export const PERSONA_FILLER_BRIDGES = {
+  calm: [
+    'سؤال ممتاز، ثانية واحدة وأوضحلك الفكرة ببساطة.',
+    'تمام، خليني أراجع معاك النقطة دي بهدوء.',
+    'حاضر، هاشرحهالك خطوة بخطوة حالا.',
+  ],
+  fun: [
+    'الله عليك! سؤال جامد، ثانية وهقولك سرّه!',
+    'أيوة بقى! تعال نفكك السؤال ده في ثانية!',
+    'عاش إنك سألت! ركّز معايا في الإجابة الحلوة دي!',
+  ],
+  strict: [
+    'سؤال مهم. ركّز معايا كويس وأنا بشرحلك الإجابة.',
+    'اسمعني بدقة. النقطة دي بتتكرر في الامتحان.',
+    'تمام، خُد الإجابة القاطعة وما تنسهاش تاني.',
+  ],
+};
+
+export function getPersonaFillerBridge(tutorMode = 'calm', seed = 0) {
+  const mode = tutorMode === 'fun' || tutorMode === 'strict' ? tutorMode : 'calm';
+  const list = PERSONA_FILLER_BRIDGES[mode];
+  const idx = Math.abs(Number(seed) || 0) % list.length;
+  return { mode, id: `bridge-${mode}-${idx + 1}`, text: list[idx] };
+}
+
+function makeCacheKey(cleanText, voice, rate, tutorMode = 'calm') {
+  return `${voice || 'shakir'}|${tutorMode || 'calm'}|${Number(rate) || 1}|${cleanText}`;
 }
 
 export function isSpeechSupported() {
@@ -55,12 +81,13 @@ function clampTtsPayloadText(cleanText = '', maxLen = 480) {
 // Pre-fetch Cloud Human Egyptian Audio in the background while the previous beat is speaking
 export async function prefetchTutorAudio(
   rawText,
-  { voice = 'shakir', rate = 1, timeoutMs = PREFETCH_TTS_TIMEOUT_MS } = {}
+  { voice = 'shakir', rate = 1, tutorMode = 'calm', timeoutMs = PREFETCH_TTS_TIMEOUT_MS } = {}
 ) {
   if (typeof window === 'undefined' || typeof window.Audio !== 'function') return null;
   const cleanText = clampTtsPayloadText(normalizeArabicMathSpeech(rawText), 480);
   if (!cleanText) return null;
-  const key = makeCacheKey(cleanText, voice, rate);
+  const safeMode = tutorMode === 'fun' || tutorMode === 'strict' ? tutorMode : 'calm';
+  const key = makeCacheKey(cleanText, voice, rate, safeMode);
   if (CLOUD_AUDIO_CACHE.has(key)) {
     lastTtsFailureReason = null;
     return CLOUD_AUDIO_CACHE.get(key);
@@ -88,7 +115,7 @@ export async function prefetchTutorAudio(
       const res = await fetch(`${PUBLIC_APP_URL}/api/tts`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ text: cleanText, voice, rate }),
+        body: JSON.stringify({ text: cleanText, voice, rate, tutorMode: safeMode }),
         signal: controller ? controller.signal : undefined,
       });
       if (abortTimer) clearTimeout(abortTimer);
@@ -381,10 +408,11 @@ export function normalizeArabicMathSpeech(raw = '') {
 
 export async function speakTutorText(
   text,
-  { voice = 'shakir', rate = 1, onStart, onProgress, onEnd, onProvider } = {}
+  { voice = 'shakir', rate = 1, tutorMode = 'calm', onStart, onProgress, onEnd, onProvider } = {}
 ) {
   stopTutorSpeech();
   const mySession = activeSessionId;
+  const safeMode = tutorMode === 'fun' || tutorMode === 'strict' ? tutorMode : 'calm';
   const cleanText = normalizeArabicMathSpeech(text);
   if (!cleanText) {
     if (onEnd) onEnd();
@@ -397,6 +425,7 @@ export async function speakTutorText(
       const entry = await prefetchTutorAudio(cleanText, {
         voice,
         rate,
+        tutorMode: safeMode,
         timeoutMs: LIVE_TTS_TIMEOUT_MS,
       });
       if (mySession !== activeSessionId) return;
@@ -478,7 +507,8 @@ export async function speakTutorText(
           if (onProvider) onProvider('browser-natural');
           utter.volume = 1;
           utter.rate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
-          utter.pitch = voice === 'salma' ? 1.04 : 0.98;
+          const modePitchOffset = safeMode === 'fun' ? 0.08 : safeMode === 'strict' ? -0.07 : 0;
+          utter.pitch = Math.max(0.75, Math.min(1.25, (voice === 'salma' ? 1.04 : 0.98) + modePitchOffset));
 
           let finished = false;
           let started = false;

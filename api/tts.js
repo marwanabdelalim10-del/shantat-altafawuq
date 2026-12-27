@@ -53,16 +53,51 @@ function pcm16ToWav(pcmBuf, sampleRate = 24000, channels = 1) {
   return Buffer.concat([header, pcmBuf]);
 }
 
-async function synthesizeAzureEgyptian(text, voice = 'shakir', rate = 1) {
+function getAzurePersonaProsody(tutorMode = 'calm', baseRate = 1) {
+  const mode = tutorMode === 'fun' || tutorMode === 'strict' ? tutorMode : 'calm';
+  const safeBase = Math.max(0.75, Math.min(1.5, Number(baseRate) || 1));
+  if (mode === 'fun') {
+    const ratePct = Math.round((safeBase * 1.08 - 1) * 100);
+    return {
+      mode: 'fun',
+      rateStr: `${ratePct >= 0 ? '+' : ''}${ratePct}%`,
+      pitchStr: '+6%',
+      volumeStr: '+4%',
+      style: 'cheerful',
+    };
+  }
+  if (mode === 'strict') {
+    const ratePct = Math.round((safeBase * 1.04 - 1) * 100);
+    return {
+      mode: 'strict',
+      rateStr: `${ratePct >= 0 ? '+' : ''}${ratePct}%`,
+      pitchStr: '-5%',
+      volumeStr: '+10%',
+      style: 'serious',
+    };
+  }
+  const ratePct = Math.round((safeBase * 0.96 - 1) * 100);
+  return {
+    mode: 'calm',
+    rateStr: `${ratePct >= 0 ? '+' : ''}${ratePct}%`,
+    pitchStr: '0%',
+    volumeStr: '0%',
+    style: 'friendly',
+  };
+}
+
+function buildAzureSsml({ text, voice = 'shakir', rate = 1, tutorMode = 'calm' }) {
+  const voiceName = voice === 'salma' ? 'ar-EG-SalmaNeural' : 'ar-EG-ShakirNeural';
+  const p = getAzurePersonaProsody(tutorMode, rate);
+  return `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xmlns:mstts='https://www.w3.org/2001/mstts' xml:lang='ar-EG'><voice name='${voiceName}'><prosody rate='${p.rateStr}' pitch='${p.pitchStr}' volume='${p.volumeStr}'>${escapeXml(text)}</prosody></voice></speak>`;
+}
+
+async function synthesizeAzureEgyptian(text, voice = 'shakir', rate = 1, tutorMode = 'calm') {
   const key = String(process.env.AZURE_SPEECH_KEY || '').trim();
   const region = String(process.env.AZURE_SPEECH_REGION || 'westeurope').trim();
   if (!key) return null;
 
-  const voiceName = voice === 'salma' ? 'ar-EG-SalmaNeural' : 'ar-EG-ShakirNeural';
-  const ratePct = Math.round((Math.max(0.75, Math.min(1.5, Number(rate) || 1)) - 1) * 100);
-  const rateStr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
-
-  const ssml = `<speak version='1.0' xml:lang='ar-EG'><voice name='${voiceName}'><prosody rate='${rateStr}'>${escapeXml(text)}</prosody></voice></speak>`;
+  const ssml = buildAzureSsml({ text, voice, rate, tutorMode });
 
   try {
     const controller = new AbortController();
@@ -216,6 +251,7 @@ async function handler(req, res) {
     }
     const text = rawText;
     const voice = body.voice === 'salma' ? 'salma' : 'shakir';
+    const tutorMode = body.tutorMode === 'fun' || body.tutorMode === 'strict' ? body.tutorMode : 'calm';
     const rate = Math.max(0.75, Math.min(1.5, Number(body.rate) || 1));
 
     const session = verifySessionRequest(req);
@@ -234,7 +270,7 @@ async function handler(req, res) {
         : process.env.ELEVENLABS_API_KEY
           ? 'elevenlabs'
           : 'none';
-    const cacheKey = `shantat:tts:${crypto.createHash('sha1').update(`${voice}|${rate}|${providerHint}|${text}`).digest('hex')}`;
+    const cacheKey = `shantat:tts:${crypto.createHash('sha1').update(`${voice}|${tutorMode}|${rate}|${providerHint}|${text}`).digest('hex')}`;
     const cachedAudio = await cacheGet(cacheKey);
     if (cachedAudio) {
       recordUsageMetric('tts_cache_hits').catch(() => {});
@@ -242,7 +278,7 @@ async function handler(req, res) {
       return res.status(200).json({ ok: true, cached: true, ...cachedAudio });
     }
 
-    let result = await synthesizeAzureEgyptian(text, voice, rate);
+    let result = await synthesizeAzureEgyptian(text, voice, rate, tutorMode);
     let diagStatus = 'none';
     if (!result) {
       const g = await synthesizeGeminiAudio(text, voice);
@@ -270,6 +306,8 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.pcm16ToWav = pcm16ToWav;
+module.exports.getAzurePersonaProsody = getAzurePersonaProsody;
+module.exports.buildAzureSsml = buildAzureSsml;
 module.exports.MAX_TTS_TEXT_LENGTH = MAX_TTS_TEXT_LENGTH;
 module.exports.GEMINI_TIMEOUT_MS = GEMINI_TIMEOUT_MS;
 module.exports.TTS_CACHE_MAX_BYTES = TTS_CACHE_MAX_BYTES;
