@@ -106,14 +106,14 @@ test('Phase 42: Integrated Science 4-Part Camp covers all 14 Term 1 (U01+U02) le
       assert.ok(les.essayDrill?.workedExample && les.essayDrill?.twinQuestion?.rubricPoints?.length >= 2, `${les.id} must have worked + twin Essay with rubricPoints`);
     }
 
-    // Part exam: 8 MCQs (1 mark) + 2 Essays (2 marks) = 12 marks
+    // Part exam: 10 MCQs (1 mark) + 2 Essays (2 marks) = 14 marks
     const pQs = part.partExam.questions;
     const pMcqs = pQs.filter((q) => q.type === 'mcq');
     const pEssays = pQs.filter((q) => q.type === 'essay');
-    assert.equal(pMcqs.length, 8, `${part.id} exam must have 8 MCQs`);
+    assert.equal(pMcqs.length, 10, `${part.id} exam must have 10 MCQs`);
     assert.equal(pEssays.length, 2, `${part.id} exam must have 2 Essays`);
     const pTotal = pQs.reduce((s, q) => s + (q.marks || 1), 0);
-    assert.equal(pTotal, 12, `${part.id} exam total marks must equal 12 (MCQ + Essay combined)`);
+    assert.equal(pTotal, 14, `${part.id} exam total marks must equal 14 (MCQ + Essay combined)`);
   }
 
   // All 14 official Term 1 slugs must be covered across the 4 Parts
@@ -221,4 +221,70 @@ test('Phase 42: Scientific TTS normalizer speaks chemistry & physics symbols cle
   assert.ok(out.includes('كيلوجرام لكل متر مكعب'), out);
   assert.ok(out.includes('درجة مئوية'), out);
   assert.ok(out.includes('الأشعة فوق البنفسجية سي'), out);
+});
+
+test('Phase 42: 150-Question Bank Engine deduplicates strictly, blocks U03/U04, and shuffles options accurately', async () => {
+  const {
+    build3x50Term1Bank,
+    CURATED_2027_BOOKLET_QUESTIONS,
+    shuffleQuestionOptions,
+    normalizeQuestionStem,
+  } = await import('../src/data/scie150BankHelper.js');
+
+  assert.ok(CURATED_2027_BOOKLET_QUESTIONS.length >= 30);
+
+  // Build synthetic pool with duplicates and forbidden U03/U04 rows
+  const liveQuestions = [];
+  for (let i = 1; i <= 140; i += 1) {
+    liveQuestions.push({
+      id: `live-q-${i}`,
+      type: 'mcq',
+      unitCode: i % 2 === 0 ? 'U01' : 'U02',
+      lessonSlug: i % 2 === 0 ? 'th-g10-scie-u01-l02-chemical-properties-of-water' : 'th-g10-scie-u02-l01-atmosphere-composition-layers',
+      difficulty: i % 3 === 0 ? 'hard' : i % 3 === 1 ? 'easy' : 'medium',
+      question: `سؤال تجريبي رقم ${i} عن خواص الماء والغلاف الجوي في الترم الأول؟`,
+      options: [`الإجابة الصحيحة ${i}`, `خيار خاطئ أ ${i}`, `خيار خاطئ ب ${i}`, `خيار خاطئ ج ${i}`],
+      correctIndex: 0,
+      explanation: 'شرح علمي',
+    });
+  }
+  // Inject duplicates & forbidden Term 2 questions
+  liveQuestions.push({ ...liveQuestions[0], id: 'dup-stem-clone' });
+  liveQuestions.push({
+    id: 'bad-u03',
+    type: 'mcq',
+    unitCode: 'U03',
+    lessonSlug: 'th-g10-scie-u03-l01-biosphere',
+    difficulty: 'easy',
+    question: 'سؤال ترم ثاني يجب منعه تمامًا؟',
+    options: ['أ', 'ب', 'ج', 'د'],
+    correctIndex: 0,
+  });
+
+  const bank = build3x50Term1Bank({ liveQuestions, campQuestions: [], shuffleSeed: 7 });
+  assert.equal(bank.groups.length, 3);
+  assert.equal(bank.totalCount, 150);
+
+  const seenIds = new Set();
+  const seenStems = new Set();
+  for (const grp of bank.groups) {
+    assert.equal(grp.questions.length, 50);
+    for (const q of grp.questions) {
+      assert.ok(['U01', 'U02'].includes(q.unitCode), 'Must strictly exclude U03/U04');
+      assert.ok(!seenIds.has(q.id), `Duplicate ID detected: ${q.id}`);
+      const st = normalizeQuestionStem(q.question);
+      assert.ok(!seenStems.has(st), `Duplicate stem detected: ${q.question}`);
+      seenIds.add(q.id);
+      seenStems.add(st);
+    }
+  }
+
+  // Verify smart option shuffle preserves the right answer text at the new `correctIndex`
+  const sample = {
+    question: 'ما قيمة pH للماء النقي؟',
+    options: ['7', '3', '11', '14'],
+    correctIndex: 0,
+  };
+  const shuffled = shuffleQuestionOptions(sample, 42);
+  assert.equal(shuffled.options[shuffled.correctIndex], '7');
 });

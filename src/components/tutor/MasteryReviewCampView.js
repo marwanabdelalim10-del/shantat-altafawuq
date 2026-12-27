@@ -13,10 +13,12 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppIcon from '../AppIcon';
 import MathSymbolsBar from './MathSymbolsBar';
+import ScienceDiagramCard from './ScienceDiagramCard';
 import { gradeEssayHybrid } from '../../utils/essayRubricGrader';
 import { formatFormulaText } from '../../utils/formulaText';
 import { fetchQuestionsFromSupabase } from '../../services/supabaseContentClient';
 import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfExportService';
+import { build3x50Term1Bank } from '../../data/scie150BankHelper';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
@@ -202,14 +204,73 @@ export default function MasteryReviewCampView({
   const [extraBankQuestions, setExtraBankQuestions] = useState([]);
   const [loadingExtraBank, setLoadingExtraBank] = useState(false);
 
+  // 150-Question Non-Repeating Bank (3 Groups × 50) state
+  const [bank150LivePool, setBank150LivePool] = useState([]);
+  const [bank150Loading, setBank150Loading] = useState(false);
+  const [bank150Loaded, setBank150Loaded] = useState(false);
+  const [bank150GroupIdx, setBank150GroupIdx] = useState(0);
+  const [bank150ShuffleSeed, setBank150ShuffleSeed] = useState(1);
+  const [bank150Answers, setBank150Answers] = useState({});
+  const [bank150SubmittedGroups, setBank150SubmittedGroups] = useState({});
+
   const activePart = useMemo(
     () => (camp?.parts || []).find((pt) => pt.id === activeStation) || camp?.parts?.[0] || null,
     [camp, activeStation]
   );
 
   const isFinalStation = activeStation === 'final-exam';
+  const isBank150Station = activeStation === 'bank-150';
   const isExamMode = isFinalStation || inPartExam;
-  const activeLesson = !isExamMode && activePart ? activePart.lessons?.[activeLessonIdx] || activePart.lessons?.[0] : null;
+  const activeLesson = !isExamMode && !isBank150Station && activePart ? activePart.lessons?.[activeLessonIdx] || activePart.lessons?.[0] : null;
+
+  const campExamMcqs = useMemo(() => {
+    const partMcqs = (camp?.parts || []).flatMap((pt) =>
+      (pt.partExam?.questions || []).filter((q) => q.type === 'mcq')
+    );
+    const finMcqs = (camp?.finalTermExam?.questions || []).filter((q) => q.type === 'mcq');
+    return [...partMcqs, ...finMcqs];
+  }, [camp]);
+
+  const bank150Data = useMemo(
+    () =>
+      build3x50Term1Bank({
+        liveQuestions: bank150LivePool,
+        campQuestions: campExamMcqs,
+        shuffleSeed: bank150ShuffleSeed,
+      }),
+    [bank150LivePool, campExamMcqs, bank150ShuffleSeed]
+  );
+
+  const loadBank150Questions = async () => {
+    if (bank150Loaded || bank150Loading) return;
+    setBank150Loading(true);
+    try {
+      const [u1Res, u2Res] = await Promise.all([
+        fetchQuestionsFromSupabase({
+          unitCode: 'U01',
+          grade: 'g10',
+          subjectCode: camp?.subjectCode || 'SCIE',
+          questionType: 'mcq',
+          limit: 120,
+        }),
+        fetchQuestionsFromSupabase({
+          unitCode: 'U02',
+          grade: 'g10',
+          subjectCode: camp?.subjectCode || 'SCIE',
+          questionType: 'mcq',
+          limit: 100,
+        }),
+      ]);
+      const combined = [
+        ...(Array.isArray(u1Res?.questions) ? u1Res.questions : []),
+        ...(Array.isArray(u2Res?.questions) ? u2Res.questions : []),
+      ];
+      setBank150LivePool(combined);
+      setBank150Loaded(true);
+    } finally {
+      setBank150Loading(false);
+    }
+  };
 
   const currentExamObj = useMemo(() => {
     if (isFinalStation) return camp?.finalTermExam || null;
@@ -662,10 +723,33 @@ export default function MasteryReviewCampView({
               {finalExamBest ? `أعلى درجة: ${finalExamBest.earned}/${finalExamBest.max}` : '16 اختياري + 4 مقالي (24 درجة)'}
             </Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setActiveStation('bank-150');
+              setInPartExam(false);
+              loadBank150Questions();
+            }}
+            style={[
+              styles.stationBtn,
+              {
+                backgroundColor: isBank150Station ? '#EA580C' : p.orangeSoft,
+                borderColor: isBank150Station ? '#FDBA74' : p.orangeBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.stationBtnTitle, { color: isBank150Station ? '#FFFFFF' : p.orange }]}>
+              🔥 بنك الـ 150 سؤال (3 × 50)
+            </Text>
+            <Text style={[styles.stationBtnMeta, { color: isBank150Station ? '#FFF7ED' : p.ink }]}>
+              {bank150Data.totalCount} سؤال فريد بلا تكرار
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
 
         {/* Sub-navigation inside the active Part: Lesson Modules + Part Mastery Exam */}
-        {!isFinalStation && activePart && (
+        {!isFinalStation && !isBank150Station && activePart && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.subNavRow, { flexDirection: rowDir }]}>
             {activePart.lessons.map((les, idx) => {
               const isCurr = !inPartExam && activeLessonIdx === idx;
@@ -708,7 +792,7 @@ export default function MasteryReviewCampView({
               ]}
             >
               <Text style={[styles.subNavTxt, { color: inPartExam ? '#FFFFFF' : p.orange, fontWeight: '900' }]}>
-                📝 امتحان تمكّن الجزء {activePart.partNumber} (12 درجة)
+                📝 امتحان تمكّن الجزء {activePart.partNumber} (10 اختياري + 2 مقالي • 14 درجة)
               </Text>
             </TouchableOpacity>
           </ScrollView>
@@ -720,6 +804,14 @@ export default function MasteryReviewCampView({
         <View style={{ gap: 14 }}>
           {/* 1. Continuous Master Whiteboard rendered directly from TutorModal for 100% live pen/voice/highlight sync */}
           {typeof renderMasterBoard === 'function' ? renderMasterBoard(activeLesson) : null}
+
+          {/* 1b. Original Crisp SVG Scientific Diagrams & Graphs (2027 Curriculum Visuals) */}
+          {activeLesson.diagramId ? (
+            <ScienceDiagramCard diagramId={activeLesson.diagramId} boardTheme={boardTheme} />
+          ) : null}
+          {activeLesson.secondaryDiagramId ? (
+            <ScienceDiagramCard diagramId={activeLesson.secondaryDiagramId} boardTheme={boardTheme} />
+          ) : null}
 
           {/* 2. "لو جالك في الامتحان.. تفكّر فيها إزاي؟" Thinking Algorithm Card */}
           {activeLesson.examThinkingGuide && (
@@ -1264,6 +1356,223 @@ export default function MasteryReviewCampView({
           </View>
         </View>
       )}
+
+      {/* ==================== VIEW C: 150-QUESTION NON-REPEATING BANK (3 GROUPS × 50) ==================== */}
+      {isBank150Station && (() => {
+        const activeGroup = bank150Data.groups[bank150GroupIdx] || bank150Data.groups[0];
+        const gQuestions = activeGroup?.questions || [];
+        const gSubmitted = Boolean(bank150SubmittedGroups[activeGroup?.id]);
+        const gAnsweredCount = gQuestions.filter((q) => q.id in bank150Answers).length;
+        const gCorrectCount = gQuestions.filter((q) => bank150Answers[q.id] === q.correctIndex).length;
+        const gPct = gQuestions.length > 0 ? Math.round((gCorrectCount / gQuestions.length) * 100) : 0;
+
+        return (
+          <View style={{ gap: 14 }}>
+            <View style={[styles.sectionCard, { backgroundColor: p.surface, borderColor: p.orangeBorder }]}>
+              <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }]}>
+                <View style={{ flex: 1, minWidth: 220 }}>
+                  <Text style={[styles.campTitle, { color: p.orange, fontSize: 17 }]}>
+                    🔥 بنك نهاية المراجعة الكبرى (3 مجموعات × 50 سؤال فريد)
+                  </Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: p.muted, marginTop: 2 }}>
+                    صفر تكرار (فلتر نصي + كود السؤال) • اختيارات مرتبة بذكاء • منهج الترم الأول فقط (U01 + U02)
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setBank150ShuffleSeed((s) => s + 1);
+                    setBank150SubmittedGroups((prev) => ({ ...prev, [activeGroup.id]: false }));
+                  }}
+                  style={[styles.miniToggleBtn, { backgroundColor: p.lavenderSoft, borderColor: p.lavenderBorder }]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: p.lavender }}>
+                    🔄 إعادة ترتيب الاختيارات الذكي
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Group Selector Tabs: 1 / 2 / 3 */}
+              <View style={[{ flexDirection: rowDir, flexWrap: 'wrap', gap: 8 }]}>
+                {bank150Data.groups.map((grp, gi) => {
+                  const isSel = gi === bank150GroupIdx;
+                  const grpDone = Boolean(bank150SubmittedGroups[grp.id]);
+                  return (
+                    <TouchableOpacity
+                      key={grp.id}
+                      onPress={() => setBank150GroupIdx(gi)}
+                      style={[
+                        styles.subNavChip,
+                        {
+                          flex: 1,
+                          minWidth: 160,
+                          backgroundColor: isSel ? '#EA580C' : p.bg,
+                          borderColor: isSel ? '#FDBA74' : grpDone ? p.emeraldBorder : p.border,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '900', color: isSel ? '#FFFFFF' : p.ink }}>
+                        {grpDone ? '✓ ' : ''}{grp.title}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: isSel ? '#FFF7ED' : p.muted, marginTop: 2 }}>
+                        {grp.subtitle}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Live Progress Indicator */}
+              <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', gap: 8 }]}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: p.ink }}>
+                  تقدّم المجموعة: {gAnsweredCount} / {gQuestions.length} سؤال
+                </Text>
+                {gSubmitted && (
+                  <Text style={{ fontSize: 13.5, fontWeight: '900', color: p.emerald }}>
+                    النتيجة: {gCorrectCount} / {gQuestions.length} ({gPct}%)
+                  </Text>
+                )}
+              </View>
+
+              {bank150Loading && (
+                <View style={[{ flexDirection: rowDir, alignItems: 'center', gap: 8, paddingVertical: 6 }]}>
+                  <ActivityIndicator size="small" color={p.orange} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: p.muted }}>
+                    جاري استدعاء الأسئلة المعتمدة من بنك الأسئلة لإكمال الـ 150 سؤالًا بدون تكرار...
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {/* Questions of the active 50-question group */}
+            {gQuestions.map((q, qi) => {
+              const picked = q.id in bank150Answers ? bank150Answers[q.id] : null;
+              const isOk = gSubmitted && picked === q.correctIndex;
+              return (
+                <View
+                  key={q.id}
+                  style={[
+                    styles.sectionCard,
+                    {
+                      backgroundColor: p.surface,
+                      borderColor: gSubmitted ? (isOk ? p.emeraldBorder : p.roseBorder) : p.border,
+                    },
+                  ]}
+                >
+                  <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', gap: 8 }]}>
+                    <View style={[styles.tagChip, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: p.orange }}>
+                        سؤال {qi + 1} من {gQuestions.length}
+                      </Text>
+                    </View>
+                    {q.conceptTag ? (
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: p.muted }}>{q.conceptTag}</Text>
+                    ) : null}
+                  </View>
+
+                  <Text style={[styles.questionTxt, { color: p.ink }]}>{formatFormulaText(q.question)}</Text>
+
+                  <View style={{ gap: 7 }}>
+                    {(q.options || []).map((opt, oi) => {
+                      const isPicked = picked === oi;
+                      const showRight = gSubmitted && oi === q.correctIndex;
+                      const showWrong = gSubmitted && isPicked && oi !== q.correctIndex;
+                      return (
+                        <TouchableOpacity
+                          key={oi}
+                          disabled={gSubmitted}
+                          activeOpacity={0.85}
+                          onPress={() => setBank150Answers((prev) => ({ ...prev, [q.id]: oi }))}
+                          style={[
+                            styles.optCard,
+                            {
+                              flexDirection: rowDir,
+                              backgroundColor: showRight
+                                ? p.emeraldSoft
+                                : showWrong
+                                  ? p.roseSoft
+                                  : isPicked
+                                    ? p.lavenderSoft
+                                    : p.bg,
+                              borderColor: showRight
+                                ? p.emerald
+                                : showWrong
+                                  ? p.rose
+                                  : isPicked
+                                    ? '#7C3AED'
+                                    : p.border,
+                            },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.letterBubble,
+                              {
+                                backgroundColor: showRight ? p.emerald : showWrong ? p.rose : isPicked ? '#7C3AED' : p.surface,
+                                borderColor: isPicked || showRight || showWrong ? 'transparent' : p.borderStrong,
+                              },
+                            ]}
+                          >
+                            <Text style={{ fontSize: 12.5, fontWeight: '900', color: isPicked || showRight || showWrong ? '#FFFFFF' : p.ink }}>
+                              {LETTERS[oi] || oi + 1}
+                            </Text>
+                          </View>
+                          <Text style={[styles.optTxt, { color: p.ink }]}>{formatFormulaText(opt)}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {gSubmitted && q.explanation ? (
+                    <View style={[styles.feedbackBanner, { backgroundColor: p.bg, borderColor: p.emeraldBorder }]}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, lineHeight: 21 }}>
+                        💡 التفسير العلمي: {formatFormulaText(q.explanation)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+
+            <View style={[styles.sectionCard, { backgroundColor: p.surface, borderColor: p.orangeBorder }]}>
+              {!gSubmitted ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setBank150SubmittedGroups((prev) => ({ ...prev, [activeGroup.id]: true }));
+                    const wrongTags = gQuestions
+                      .filter((q) => bank150Answers[q.id] !== q.correctIndex && q.conceptTag)
+                      .map((q) => q.conceptTag);
+                    wrongTags.slice(0, 6).forEach((t) => recordMissedTrick(t));
+                    if (onSpeakFeedback) {
+                      onSpeakFeedback(`تم تصحيح المجموعة ${activeGroup.number}! نتيجتك ${gCorrectCount} من ${gQuestions.length}.`);
+                    }
+                  }}
+                  style={[styles.gradePrimaryBtn, { backgroundColor: '#EA580C', height: 48 }]}
+                >
+                  <Text style={[styles.gradePrimaryBtnTxt, { fontSize: 14.5 }]}>
+                    تصحيح المجموعة {activeGroup.number} وعرض الشرح ({gAnsweredCount}/{gQuestions.length}) ✓
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  onPress={() => {
+                    setBank150SubmittedGroups((prev) => ({ ...prev, [activeGroup.id]: false }));
+                    const cleared = { ...bank150Answers };
+                    gQuestions.forEach((q) => {
+                      delete cleared[q.id];
+                    });
+                    setBank150Answers(cleared);
+                    setBank150ShuffleSeed((s) => s + 1);
+                  }}
+                  style={[styles.gradePrimaryBtn, { backgroundColor: '#7C3AED', height: 46 }]}
+                >
+                  <Text style={styles.gradePrimaryBtnTxt}>إعادة المجموعة بترتيب اختيارات جديد 🔄</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        );
+      })()}
 
       {/* ==================== VIEW B: PART MASTERY EXAM OR FINAL OFFICIAL END-OF-TERM SIMULATOR EXAM ==================== */}
       {isExamMode && currentExamObj && (

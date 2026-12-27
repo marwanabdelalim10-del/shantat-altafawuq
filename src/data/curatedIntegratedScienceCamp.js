@@ -54,6 +54,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 1.1 --------------------
         {
           id: 'p1-m1',
+          diagramId: 'water_molecule_h2o',
           badge: 'المحور 1 • درسا 1-1 و 1-2',
           title: 'الغلاف المائي، قطبية الماء، وتميؤ الأملاح (pH)',
           lessonSlugs: [
@@ -242,6 +243,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 1.2 --------------------
         {
           id: 'p1-m2',
+          diagramId: 'water_density_curve',
+          secondaryDiagramId: 'heating_curve_q',
           badge: 'المحور 2 • درس 1-3',
           title: 'الخواص الفيزيائية للماء: الكثافة، شذوذ 4°C، والحرارة النوعية',
           lessonSlugs: ['th-g10-scie-u01-l03-physical-properties-of-water'],
@@ -417,6 +420,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 1.3 --------------------
         {
           id: 'p1-m3',
+          diagramId: 'colligative_properties_map',
           badge: 'المحور 3 • درس 1-4',
           title: 'المحاليل المائية والخواص الجمعية الأربعة وعدد مولات الأيونات',
           lessonSlugs: ['th-g10-scie-u01-l04-aqueous-solutions'],
@@ -566,8 +570,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
       partExam: {
         id: 'exam-part-1',
         title: 'امتحان تمكّن الجزء الأول (الدروس 1-1 إلى 1-4)',
-        durationMinutes: 15,
-        totalMarks: 12, // 8 MCQs (1 mark each) + 2 Essays (2 marks each)
+        durationMinutes: 18,
+        totalMarks: 14, // 10 MCQs (1 mark each) + 2 Essays (2 marks each)
         questions: [
           {
             id: 'p1-q1',
@@ -668,6 +672,28 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
             explanation: 'يغلي السائل حين يصل ضغطه البخاري إلى قيمة الضغط الجوي الخارجي؛ فإذا قل الضغط الجوي فوق الجبل غلى السائل عند حرارة أقل.',
           },
           {
+            id: 'p1-q9',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u01-l03-physical-properties-of-water',
+            conceptTag: 'الكثافة النسبية ووحدتها',
+            question: 'إذا كانت كثافة سائل 800 kg/m³ وكثافة الماء النقي عند 4°C تساوي 1000 kg/m³، فإن الكثافة النسبية لهذا السائل تساوي:',
+            options: ['0.8 (بدون وحدة قياس)', '0.8 kg/m³', '1.25 g/cm³', '800 Pa'],
+            correctIndex: 0,
+            explanation: 'الكثافة النسبية = كثافة السائل ÷ كثافة الماء = 800 ÷ 1000 = 0.8 وهي كمية بلا وحدة قياس.',
+          },
+          {
+            id: 'p1-q10',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u01-l03-physical-properties-of-water',
+            conceptTag: 'الاتزان الحراري عند الخلط',
+            question: 'عند خلط 1 kg من ماء ساخن (70°C) مع 1 kg من ماء بارد (30°C) في نظام معزول، تصبح درجة الحرارة النهائية للخليط:',
+            options: ['50°C', '40°C', '60°C', '100°C'],
+            correctIndex: 0,
+            explanation: 'لتساوي الكتلتين والحرارة النوعية في نظام معزول: t_f = (70 + 30) ÷ 2 = 50°C.',
+          },
+          {
             id: 'p1-e1',
             type: 'essay',
             marks: 2,
@@ -738,6 +764,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 2.1 --------------------
         {
           id: 'p2-m1',
+          diagramId: 'cells_and_tissues',
           badge: 'المحور 1 • درسا 1-5 و 1-6',
           title: 'الأيض والإنزيمات والتكيفات الأسموزية للكائنات المائية',
           lessonSlugs: [
@@ -926,6 +953,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 2.2 --------------------
         {
           id: 'p2-m2',
+          diagramId: 'solubility_gas_curve',
           badge: 'المحور 2 • درسا 1-7 و 1-8',
           title: 'ذوبانية الغازات وتحمّض المحيطات ونفاذ ألوان الطيف الضوئي',
           lessonSlugs: [
@@ -1102,6 +1130,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 2.3 --------------------
         {
           id: 'p2-m3',
+          diagramId: 'enzyme_ph_light',
           badge: 'المحور 3 • درسا 1-9 و 1-10',
           title: 'مسائل الضغط المائي (P = Pa + ρgh) والتوازن البيئي والاستدامة',
           lessonSlugs: [
@@ -1275,8 +1304,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
       partExam: {
         id: 'exam-part-2',
         title: 'امتحان تمكّن الجزء الثاني (الدروس 1-5 إلى 1-10)',
-        durationMinutes: 15,
-        totalMarks: 12,
+        durationMinutes: 18,
+        totalMarks: 14,
         questions: [
           {
             id: 'p2-q1',
@@ -1397,6 +1426,28 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
             explanation: 'المفترسات تنظم أعداد الفرائس وتمنع الرعي الجائر للغطاء النباتي والمرجاني البحري.',
           },
           {
+            id: 'p2-q9',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u01-l07-atmospheric-gases-aquatic',
+            conceptTag: 'حساب ذوبانية الغاز بوحدة mg/L',
+            question: 'إذا ذاب 0.024 g من غاز الأكسجين في 3 لترات من الماء العذب، فإن ذوبانيته بوحدة mg/L تساوي:',
+            options: ['8 mg/L', '0.008 mg/L', '24 mg/L', '72 mg/L'],
+            correctIndex: 0,
+            explanation: '0.024 g = 24 mg؛ إذن الذوبانية = 24 ÷ 3 = 8 mg/L.',
+          },
+          {
+            id: 'p2-q10',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u01-l05-biological-importance-of-water',
+            conceptTag: 'بدائيات النواة والببتيدوجليكان',
+            question: 'أي الكائنات التالية تنتمي إلى «بدائيات النواة» وتحتوي خلاياها على جدار خلوي من الببتيدوجليكان؟',
+            options: ['البكتيريا', 'الأميبا', 'نبات القمح', 'الأسماك العظمية'],
+            correctIndex: 0,
+            explanation: 'البكتيريا بدائية النواة (مادتها الوراثية غير محاطة بغشاء نووي) وجدارها الخلوي من الببتيدوجليكان.',
+          },
+          {
             id: 'p2-e1',
             type: 'essay',
             marks: 2,
@@ -1463,6 +1514,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 3.1 --------------------
         {
           id: 'p3-m1',
+          diagramId: 'atmosphere_temp_profile',
           badge: 'المحور 1 • درس 2-1',
           title: 'مكونات الغلاف الجوي، سرعة الإفلات، والطبقات الأربع ومسائل التروبوسفير',
           lessonSlugs: ['th-g10-scie-u02-l01-atmosphere-composition-layers'],
@@ -1629,6 +1681,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 3.2 --------------------
         {
           id: 'p3-m2',
+          diagramId: 'ozone_uv_diagram',
           badge: 'المحور 2 • درس 2-2',
           title: 'التفاعلات الكيميائية في الغلاف الجوي: الأوزون، الأشعة فوق البنفسجية، والضباب الدخاني',
           lessonSlugs: ['th-g10-scie-u02-l02-atmospheric-chemical-reactions'],
@@ -1799,8 +1852,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
       partExam: {
         id: 'exam-part-3',
         title: 'امتحان تمكّن الجزء الثالث (الدروس 2-1 و 2-2)',
-        durationMinutes: 15,
-        totalMarks: 12,
+        durationMinutes: 18,
+        totalMarks: 14,
         questions: [
           {
             id: 'p3-q1',
@@ -1906,6 +1959,28 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
             explanation: 'الجزء السفلي من الستراتوسفير مستقر وخالٍ من السحب والتيارات الرأسية العنيفة الموجودة بالتروبوسفير.',
           },
           {
+            id: 'p3-q9',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u02-l02-atmospheric-chemical-reactions',
+            conceptTag: 'غاز الهالون وتآكل الأوزون',
+            question: 'يُعد غاز الهالون المستخدم سابقًا في بعض طفايات الحريق من أقوى المواد المستنفدة لطبقة الأوزون لاحتوائه على عنصر:',
+            options: ['البروم', 'الأرجون', 'النيون', 'الصوديوم'],
+            correctIndex: 0,
+            explanation: 'ذرات البروم الناتجة عن تحلل الهالون تدمر جزيئات الأوزون بكفاءة عالية جدًا في الستراتوسفير.',
+          },
+          {
+            id: 'p3-q10',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u02-l01-atmosphere-composition-layers',
+            conceptTag: 'الأكسوسفير والأقمار الصناعية',
+            question: 'الطبقة الخارجية الفاصلة تدريجيًا بين الغلاف الجوي والفضاء وتدور فيها بعض الأقمار الصناعية هي:',
+            options: ['الأكسوسفير', 'التروبوبوز', 'الميزوسفير', 'التروبوسفير'],
+            correctIndex: 0,
+            explanation: 'الأكسوسفير هي الطبقة العليا الأوسع انتشارًا وتلي الثرموسفير مباشرةً نحو الفضاء الخارجي.',
+          },
+          {
             id: 'p3-e1',
             type: 'essay',
             marks: 2,
@@ -1972,6 +2047,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 4.1 --------------------
         {
           id: 'p4-m1',
+          diagramId: 'temp_scales_barometer',
           badge: 'المحور 1 • درس 2-3',
           title: 'مقاييس الحرارة الثلاثة (C / K / F)، طرق انتقال الحرارة، والضغط الجوي وضغط الدم',
           lessonSlugs: ['th-g10-scie-u02-l03-physical-factors-atmosphere'],
@@ -2142,6 +2218,7 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
         // -------------------- LESSON MODULE 4.2 --------------------
         {
           id: 'p4-m2',
+          diagramId: 'plant_tissues_greenhouse',
           badge: 'المحور 2 • درس 2-4',
           title: 'فيزياء الاحتباس الحراري، غاز أول أكسيد الكربون، والاستدامة المناخية',
           lessonSlugs: ['th-g10-scie-u02-l04-atmosphere-science-sustainability'],
@@ -2319,8 +2396,8 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
       partExam: {
         id: 'exam-part-4',
         title: 'امتحان تمكّن الجزء الرابع (الدروس 2-3 و 2-4)',
-        durationMinutes: 15,
-        totalMarks: 12,
+        durationMinutes: 18,
+        totalMarks: 14,
         questions: [
           {
             id: 'p4-q1',
@@ -2429,6 +2506,28 @@ export const INTEGRATED_SCIENCE_TERM1_CAMP = {
             ],
             correctIndex: 0,
             explanation: 'مصادر الطاقة النظيفة لا تطلق CO₂ عند تشغيلها فتحد من ظاهرة الاحتباس الحراري.',
+          },
+          {
+            id: 'p4-q9',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u02-l03-physical-factors-atmosphere',
+            conceptTag: 'الأنسجة النباتية ومقاومة الرياح',
+            question: 'النسيج النباتي الحي الذي يمنح السيقان النامية والأوراق مرونة وليونة لمقاومة التيارات الهوائية الشديدة هو:',
+            options: ['النسيج الكولنشيمي', 'النسيج الإسكلرنشيمي الصلب', 'الغشاء البلازمي', 'النسيج الطلائي'],
+            correctIndex: 0,
+            explanation: 'النسيج الكولنشيمي حي ويوفر المرونة والليونة، بينما الإسكلرنشيمي صلب باللجنين للقوة الميكانيكية.',
+          },
+          {
+            id: 'p4-q10',
+            type: 'mcq',
+            marks: 1,
+            lessonSlug: 'th-g10-scie-u02-l03-physical-factors-atmosphere',
+            conceptTag: 'الرطوبة النسبية والهيجرومتر',
+            question: 'عند قياس الرطوبة النسبية بجهاز الهيجرومتر وانخفاضها بشكل حاد في الجو، فإن معدل النتح في النبات:',
+            options: ['يرتفع ويزداد معدل سحب الماء والأملاح من الجذور', 'يتوقف نهائيًا عند الصفر', 'ينخفض للنصف فورًا', 'يتحول إلى بناء ضوئي فقط'],
+            correctIndex: 0,
+            explanation: 'الهواء الجاف (منخفض الرطوبة) يسرّع تبخر بخار الماء من الثغور فيرفع معدل النتح وسحب العصارة.',
           },
           {
             id: 'p4-e1',
