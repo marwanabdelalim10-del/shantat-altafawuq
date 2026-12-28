@@ -181,21 +181,30 @@ function collectCampClips(camp, modes, normalize) {
   return clips;
 }
 
-async function synthesizeAzureMp3({ key, region, ssml }) {
-  const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-    method: 'POST',
-    headers: {
-      'Ocp-Apim-Subscription-Key': key,
-      'Content-Type': 'application/ssml+xml',
-      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-      'User-Agent': 'shantat-altafawuq-batch-tts',
-    },
-    body: ssml,
-  });
-  if (!res.ok) {
+async function synthesizeAzureMp3({ key, region, ssml, retries = 5 }) {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'shantat-altafawuq-batch-tts',
+      },
+      body: ssml,
+    });
+    if (res.ok) {
+      return Buffer.from(await res.arrayBuffer());
+    }
+    if (res.status === 429 && attempt < retries) {
+      const waitMs = 15000 * attempt;
+      console.log(`  [429] Azure F0 rate limit — waiting ${waitMs / 1000}s before retry (${attempt}/${retries})...`);
+      await new Promise((r) => setTimeout(r, waitMs));
+      continue;
+    }
     throw new Error(`Azure TTS HTTP ${res.status}: ${await res.text()}`);
   }
-  return Buffer.from(await res.arrayBuffer());
+  throw new Error('Azure TTS exceeded retry limit');
 }
 
 async function main() {
@@ -258,8 +267,11 @@ async function main() {
     const buf = await synthesizeAzureMp3({ key: apiKey, region, ssml });
     fs.writeFileSync(filePath, buf);
     manifest[hashKey] = publicUrl;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
     generated += 1;
     console.log(`  [${generated + skipped}/${clips.length}] Saved ${publicUrl} (${Math.round(buf.length / 1024)} KB)`);
+    // Pace at ~18 req/min to stay comfortably inside Azure Free F0 rate limit (20 req/min)
+    await new Promise((r) => setTimeout(r, 3400));
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');

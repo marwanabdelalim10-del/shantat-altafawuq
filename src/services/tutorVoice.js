@@ -29,6 +29,52 @@ let cloudTtsCooldownUntil = 0;
 let lastTtsFailureReason = null;
 let voicesWaitDone = false;
 
+// Static Pre-Generated Azure Neural MP3 Manifest (0ms, $0 per student, zero 429!)
+let staticManifestPromise = null;
+let staticManifestMap = null;
+
+async function sha1HexWeb(input) {
+  if (typeof globalThis === 'undefined' || !globalThis.crypto?.subtle || typeof TextEncoder === 'undefined') {
+    return null;
+  }
+  const bytes = new TextEncoder().encode(input);
+  const hashBuf = await globalThis.crypto.subtle.digest('SHA-1', bytes);
+  return Array.from(new Uint8Array(hashBuf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function ensureStaticAudioManifest() {
+  if (staticManifestMap) return staticManifestMap;
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+  if (!staticManifestPromise) {
+    staticManifestPromise = fetch(`${PUBLIC_APP_URL}/audio/integrated_science/manifest.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        staticManifestMap = json && typeof json === 'object' ? json : {};
+        return staticManifestMap;
+      })
+      .catch(() => {
+        staticManifestMap = {};
+        return staticManifestMap;
+      });
+  }
+  return staticManifestPromise;
+}
+
+export async function resolveStaticAudioUrl(rawText, { voice = 'shakir', tutorMode = 'calm' } = {}) {
+  const manifest = await ensureStaticAudioManifest();
+  if (!manifest) return null;
+  const clamped = clampTtsPayloadText(normalizeArabicMathSpeech(rawText), 480);
+  if (!clamped) return null;
+  const safeMode = tutorMode === 'fun' || tutorMode === 'strict' ? tutorMode : 'calm';
+  const hash = await sha1HexWeb(`${voice || 'shakir'}|${safeMode}|${clamped}`);
+  if (!hash) return null;
+  const relPath = manifest[hash];
+  if (!relPath) return null;
+  return relPath.startsWith('http') ? relPath : `${PUBLIC_APP_URL}${relPath}`;
+}
+
 // Persona-aware 0ms filler bridges (played instantly when student releases Spacebar Push-to-Talk!)
 export const PERSONA_FILLER_BRIDGES = {
   calm: [
@@ -417,6 +463,63 @@ export async function speakTutorText(
   if (!cleanText) {
     if (onEnd) onEnd();
     return;
+  }
+
+  // 0. Static Pre-Generated Azure Egyptian MP3 Manifest (0ms, $0 per student, zero 429!)
+  if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
+    try {
+      const staticUrl = await resolveStaticAudioUrl(cleanText, { voice, tutorMode: safeMode });
+      if (mySession !== activeSessionId) return;
+      if (staticUrl) {
+        const audio = sharedAudioEl || new window.Audio();
+        sharedAudioEl = audio;
+        audio.muted = false;
+        audio.volume = 1;
+        audio.src = staticUrl;
+        audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+        activeAudioEl = audio;
+        if (onProvider) onProvider('static-azure-ar-EG');
+
+        const pumpStatic = () => {
+          if (mySession !== activeSessionId || !activeAudioEl) return;
+          if (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) {
+            const p = Math.max(0, Math.min(1, audio.currentTime / audio.duration));
+            if (onProgress) onProgress(p);
+          }
+          if (!audio.paused && !audio.ended && typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpStatic);
+          }
+        };
+
+        audio.onplay = () => {
+          if (mySession !== activeSessionId) return;
+          if (onStart) onStart();
+          if (onProgress) onProgress(0.01);
+          if (typeof requestAnimationFrame === 'function') {
+            activeProgressRaf = requestAnimationFrame(pumpStatic);
+          }
+        };
+        audio.onended = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            if (onProgress) onProgress(1);
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        audio.onerror = () => {
+          stopProgressLoop();
+          if (mySession === activeSessionId) {
+            activeAudioEl = null;
+            if (onEnd) onEnd();
+          }
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fall through cleanly to live /api/tts
+    }
   }
 
   // 1. Human Neural Voice First (/api/tts — uses pre-fetched cache for 0ms latency, 12s live cap for Gemini TTS)
