@@ -10,7 +10,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { getMasteryCampForSubject } from '../data/curatedIntegratedScienceCamp';
+import { getMasteryCampForSubject } from '../data/masteryCampsRegistry';
 import AppIcon from '../components/AppIcon';
 import TutorMascot3D from '../components/TutorMascot3D';
 import { FEATURE_FLAGS } from '../config/featureFlags';
@@ -1331,7 +1331,7 @@ export default function HubScreen({
                     🏆 معسكر التمكّن الشامل — {currentSubjName} (ترم أول)
                   </Text>
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#C4B5FD', marginTop: 2 }}>
-                    4 أجزاء شاملة الـ 14 درسًا + أسئلة توأم وتصحيح المقالي + محاكي امتحان آخر الترم (24 درجة)
+                    4 أجزاء شاملة كل دروس الترم الأول + أسئلة توأم وتصحيح المقالي + محاكي امتحان آخر الترم (24 درجة)
                   </Text>
                 </View>
                 <View style={{ backgroundColor: '#059669', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}>

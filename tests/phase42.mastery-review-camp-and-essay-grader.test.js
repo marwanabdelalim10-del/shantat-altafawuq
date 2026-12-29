@@ -347,3 +347,45 @@ test('Phase 42: Rayan smart Q&A reactions classify repeated, exam-important, wel
   assert.ok(!tutorSrc.includes('سَند'));
   assert.ok(!tutorSrc.includes('معتز'));
 });
+
+test('Phase 42: History 1st Sec Term 1 Camp covers all 9 official U01+U02 lessons with zero Term 2 leakage & registers cleanly', async () => {
+  const {
+    HISTORY_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_HIST_SLUGS,
+    CURATED_HIST_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedHistory1SecCamp.js');
+  const {
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(OFFICIAL_TERM1_HIST_SLUGS.length, 9);
+  assert.ok(getMasteryCampForSubject('1sec', 'history'));
+  assert.ok(getMasteryCampForSubject('1bac', 'history'));
+  assert.ok(getMasteryCampForSubject('1sec', 'integrated_science'));
+  assert.equal(getMasteryCampForSubject('3sec', 'physics'), null);
+  assert.equal(getCuratedBankQuestionsForCamp(HISTORY_1SEC_TERM1_CAMP.campId).length, CURATED_HIST_1SEC_BANK_QUESTIONS.length);
+
+  const serialized = JSON.stringify(HISTORY_1SEC_TERM1_CAMP);
+  assert.ok(!/-u03-|-u04-/i.test(serialized), 'Zero Term 2 (U03/U04) leakage allowed in History Term 1 Camp');
+  assert.ok(!/(مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized), 'Zero third-party school/publisher names');
+
+  assert.equal(HISTORY_1SEC_TERM1_CAMP.parts.length, 4);
+  const covered = new Set();
+  for (const part of HISTORY_1SEC_TERM1_CAMP.parts) {
+    assert.ok(['U01', 'U02'].includes(part.unitCode));
+    part.lessonSlugs.forEach((s) => covered.add(s));
+    const pMcqs = part.partExam.questions.filter((q) => q.type === 'mcq');
+    const pEssays = part.partExam.questions.filter((q) => q.type === 'essay');
+    assert.equal(pMcqs.length, 10, `${part.id} must have 10 MCQs`);
+    assert.equal(pEssays.length, 2, `${part.id} must have 2 Essays`);
+    assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+  }
+  for (const slug of OFFICIAL_TERM1_HIST_SLUGS) {
+    assert.ok(covered.has(slug), `Missing History Term 1 slug: ${slug}`);
+  }
+  const fin = HISTORY_1SEC_TERM1_CAMP.finalTermExam;
+  assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+  assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+  assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+});

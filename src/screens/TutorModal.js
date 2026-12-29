@@ -32,7 +32,7 @@ import FocusTimerPill from '../components/tutor/FocusTimerPill';
 import StackedFlashcardsDeck from '../components/tutor/StackedFlashcardsDeck';
 import MathSymbolsBar from '../components/tutor/MathSymbolsBar';
 import MasteryReviewCampView from '../components/tutor/MasteryReviewCampView';
-import { getMasteryCampForSubject } from '../data/curatedIntegratedScienceCamp';
+import { getMasteryCampForSubject } from '../data/masteryCampsRegistry';
 import {
   fetchArrowMapFromSupabase,
   fetchSubjectArrowMaps,

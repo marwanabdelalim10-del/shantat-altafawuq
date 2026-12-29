@@ -430,7 +430,12 @@ export const CURATED_2027_BOOKLET_QUESTIONS = [
  * Strictly deduplicates and partitions Term 1 questions (U01 + U02 ONLY) into
  * 3 progressive groups of 50 unique questions each (total = up to 150 unique questions).
  */
-export function build3x50Term1Bank({ liveQuestions = [], campQuestions = [], shuffleSeed = 1 } = {}) {
+export function build3x50Term1Bank({
+  liveQuestions = [],
+  campQuestions = [],
+  curatedQuestions = CURATED_2027_BOOKLET_QUESTIONS,
+  shuffleSeed = 1,
+} = {}) {
   const seenIds = new Set();
   const seenStems = new Set();
   const pool = [];
@@ -471,8 +476,8 @@ export function build3x50Term1Bank({ liveQuestions = [], campQuestions = [], shu
     });
   };
 
-  // Priority 1: Fresh 2027 booklet-pattern questions
-  CURATED_2027_BOOKLET_QUESTIONS.forEach((q) => tryAdd(q, 'booklet2027'));
+  // Priority 1: Subject-matched curated Term 1 high-yield questions
+  (Array.isArray(curatedQuestions) ? curatedQuestions : []).forEach((q) => tryAdd(q, 'booklet2027'));
   // Priority 2: Live Supabase verified Term 1 question_bank rows (420+ unique MCQs!)
   liveQuestions.forEach((q) => tryAdd(q, 'supabase'));
   // Priority 3: Camp exam MCQs (for offline safety / fallback)

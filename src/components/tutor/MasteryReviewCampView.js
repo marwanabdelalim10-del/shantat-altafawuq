@@ -19,6 +19,7 @@ import { formatFormulaText } from '../../utils/formulaText';
 import { fetchQuestionsFromSupabase } from '../../services/supabaseContentClient';
 import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfExportService';
 import { build3x50Term1Bank } from '../../data/scie150BankHelper';
+import { getCuratedBankQuestionsForCamp } from '../../data/masteryCampsRegistry';
 import { pickMoatazFeedbackReaction } from '../../data/moatazVoiceReactions';
 import { playStaticClipUrl } from '../../services/tutorVoice';
 
@@ -265,10 +266,17 @@ export default function MasteryReviewCampView({
       build3x50Term1Bank({
         liveQuestions: bank150LivePool,
         campQuestions: campExamMcqs,
+        curatedQuestions: getCuratedBankQuestionsForCamp(camp?.campId),
         shuffleSeed: bank150ShuffleSeed,
       }),
-    [bank150LivePool, campExamMcqs, bank150ShuffleSeed]
+    [bank150LivePool, campExamMcqs, camp?.campId, bank150ShuffleSeed]
   );
+
+  const totalCoveredLessonsCount = useMemo(() => {
+    const slugSet = new Set();
+    (camp?.parts || []).forEach((pt) => (pt.lessonSlugs || []).forEach((s) => slugSet.add(s)));
+    return slugSet.size || (camp?.parts || []).reduce((acc, pt) => acc + (pt.lessons?.length || 0), 0);
+  }, [camp]);
 
   const loadBank150Questions = async () => {
     if (bank150Loaded || bank150Loading) return;
@@ -688,7 +696,7 @@ export default function MasteryReviewCampView({
               </View>
               <View style={[styles.pillBadge, { backgroundColor: p.emeraldSoft, borderColor: p.emeraldBorder }]}>
                 <Text style={[styles.pillBadgeTxt, { color: p.emerald }]}>
-                  شامل الـ 14 درسًا (اختياري + مقالي مصحّح)
+                  شامل الـ {totalCoveredLessonsCount} دروس (اختياري + مقالي مصحّح)
                 </Text>
               </View>
               <TouchableOpacity
