@@ -19,6 +19,10 @@ import {
   ARABIC_1SEC_TERM1_CAMP,
   CURATED_ARAB_1SEC_BANK_QUESTIONS,
 } from './curatedArabic1SecCamp.js';
+import {
+  ENGLISH_1SEC_TERM1_CAMP,
+  CURATED_ENGL_1SEC_BANK_QUESTIONS,
+} from './curatedEnglish1SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -26,6 +30,7 @@ export const ALL_MASTERY_CAMPS = [
   PHILOSOPHY_1SEC_TERM1_CAMP,
   MATH_1SEC_TERM1_CAMP,
   ARABIC_1SEC_TERM1_CAMP,
+  ENGLISH_1SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -39,6 +44,8 @@ const NORMALIZE_SUBJ_MAP = {
   math: 'math',
   arabic: 'arabic',
   arab: 'arabic',
+  english: 'english',
+  engl: 'english',
 };
 
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
@@ -68,6 +75,9 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === ARABIC_1SEC_TERM1_CAMP.campId) {
     return CURATED_ARAB_1SEC_BANK_QUESTIONS;
+  }
+  if (campId === ENGLISH_1SEC_TERM1_CAMP.campId) {
+    return CURATED_ENGL_1SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;
