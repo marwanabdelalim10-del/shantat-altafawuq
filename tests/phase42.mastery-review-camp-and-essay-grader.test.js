@@ -468,3 +468,47 @@ test('Phase 42: Math 1st Sec Term 1 Camp covers all 17 official U01-U04 lessons 
   assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
   assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
 });
+
+test('Phase 42: Arabic 1st Sec Term 1 Camp covers all 12 official U01-U03+PASS slugs, zero third-party names & registers cleanly', async () => {
+  const {
+    ARABIC_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_ARAB_SLUGS,
+    CURATED_ARAB_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedArabic1SecCamp.js');
+  const {
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(OFFICIAL_TERM1_ARAB_SLUGS.length, 12);
+  assert.ok(getMasteryCampForSubject('1sec', 'arabic'));
+  assert.ok(getMasteryCampForSubject('1bac', 'arabic'));
+  assert.ok(getMasteryCampForSubject('1sec', 'ARAB'));
+  assert.equal(getCuratedBankQuestionsForCamp(ARABIC_1SEC_TERM1_CAMP.campId).length, CURATED_ARAB_1SEC_BANK_QUESTIONS.length);
+  assert.ok(CURATED_ARAB_1SEC_BANK_QUESTIONS.length >= 30);
+
+  const serialized = JSON.stringify(ARABIC_1SEC_TERM1_CAMP);
+  assert.ok(
+    !/(ألو أستاذ|aloostaz|رضا نصار|مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized),
+    'Zero third-party brand/teacher/school names allowed in Arabic Camp'
+  );
+
+  assert.equal(ARABIC_1SEC_TERM1_CAMP.parts.length, 4);
+  const covered = new Set();
+  for (const part of ARABIC_1SEC_TERM1_CAMP.parts) {
+    assert.ok(['U01', 'U02', 'U03', 'PASS'].includes(part.unitCode));
+    part.lessonSlugs.forEach((s) => covered.add(s));
+    const pMcqs = part.partExam.questions.filter((q) => q.type === 'mcq');
+    const pEssays = part.partExam.questions.filter((q) => q.type === 'essay');
+    assert.equal(pMcqs.length, 10, `${part.id} must have 10 MCQs`);
+    assert.equal(pEssays.length, 2, `${part.id} must have 2 Essays`);
+    assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+  }
+  for (const slug of OFFICIAL_TERM1_ARAB_SLUGS) {
+    assert.ok(covered.has(slug), `Missing Arabic Term 1 slug: ${slug}`);
+  }
+  const fin = ARABIC_1SEC_TERM1_CAMP.finalTermExam;
+  assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+  assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+  assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+});
