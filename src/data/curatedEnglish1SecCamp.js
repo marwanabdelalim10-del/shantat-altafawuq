@@ -98,13 +98,13 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
               chalkboard: [
                 'While / As / Just as + Past Continuous (حدث طويل)، Past Simple (حدث قاطع): While I was visiting the museum, I met my teacher.',
                 'حدثان مستمران معًا دون تقاطع: While I was reading, my sister was cooking.',
-                'فخ بدون فاعل: While + V-ing (بشرط توحيد الفاعل!) | During + Noun (During my stay / During the match) | On + V-ing / Noun (On seeing the Pyramids, we cheered).',
+                'تريكة بدون فاعل: While + V-ing (بشرط توحيد الفاعل!) | During + Noun (During my stay / During the match) | On + V-ing / Noun (On seeing the Pyramids, we cheered).',
                 'أفعال الحالة (Stative Verbs: be, have=own, know, believe, seem) لا تأتي في المستمر: While I was in Luxor (وليس was being)!',
                 'Used to + inf. (عادة في الماضي وانتهت) vs. be/get used to + V-ing/noun (معتاد على شيء الآن): He used to live in Aswan / He is used to waking up early.',
                 'Unit 1 High-Yield Vocab: heritage (تراث), civilization (حضارة), pride (فخر), monuments (آثار), preserve/protect (يحافظ على), ancestors (أجداد), identity (هوية), inspire (يلهم).',
               ],
               beatExplanations: [
-                'أشهر فخ في اللجنة: يجيبلك "____ the film, I fell asleep"؛ أوعى تختار While لأن "the film" اسم مش جملة ⬅️ الصح "During"!',
+                'أشهر تريكة في اللجنة: يجيبلك "____ the film, I fell asleep"؛ أوعى تختار While لأن "the film" اسم مش جملة ⬅️ الصح "During"!',
                 'تريكة تانية: "While ____ to school, a car hit him" — هنا الفاعل مش واحد (هو اللي ماشي، والعربية اللي خبطت) يبقى مينفعش While walking؛ لازم جملة كاملة "While he was walking"!',
                 'في ترجمة Unit 1 احفظ تعبير "take pride in = يفتخر بـ" و"preserve our cultural heritage = الحفاظ على تراثنا الثقافي".',
               ],
@@ -122,7 +122,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
           },
           mcqDrill: {
             workedExample: {
-              tag: 'سؤال محلول — فخ During vs. While',
+              tag: 'سؤال محلول — تريكة During vs. While',
               question: '_______ my visit to the Grand Egyptian Museum, I took amazing photos of Tutankhamun\'s treasures.',
               options: ['During', 'While', 'When', 'As'],
               correctIndex: 0,
@@ -146,7 +146,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
             workedExample: {
               tag: 'ترجمة محلولة (درجتان)',
               question: 'Translate into Arabic: Preserving our ancient heritage helps young generations feel proud of their Egyptian identity.',
-              modelAnswer: 'إن الحفاظ على تراثنا العريق يساعد الأجيال الشابة على الشعور بالفخر بهويتهم المصرية.',
+              modelAnswer: 'إن الحفاظ على تراثنا العريق يساعد الأجيال الشابة على الشعور بالتريكةر بهويتهم المصرية.',
               markingSplit: 'درجة لدقة المفردات (Preserving / ancient heritage / identity) + درجة لسلامة الصياغة العربية.',
             },
             twinQuestion: {
@@ -186,7 +186,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
                 'Unit 2 High-Yield Vocab: voluntary work (عمل تطوعي), community (مجتمع), charity (مؤسسة خيرية), donate (يتبرع), compassion/empathy (تعاطف), support (يدعم), generous (كريم), emergency (طوارئ).',
               ],
               beatExplanations: [
-                'فخ امتحان تالتة وأولى ثانوي: "I bought bread, but there was plenty at home. I ____ bought any." — طالما اشترى خلاص ومكانش فيه داعي ⬅️ "needn\'t have bought"!',
+                'تريكة امتحان تالتة وأولى ثانوي: "I bought bread, but there was plenty at home. I ____ bought any." — طالما اشترى خلاص ومكانش فيه داعي ⬅️ "needn\'t have bought"!',
                 'تريكة النصيحة في الماضي: "You failed because you didn\'t revise. You ____ revised well." ⬅️ ندم/لوم على الماضي = "should have revised"!',
                 'خلي بالك: "had better" بيجي وراها مصدر بدون to (You had better help your neighbors)، ونفيها "had better not"!',
               ],
@@ -424,12 +424,12 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
                 'Second Conditional: If I were you, I would verify the facts first. (تريكة: "read" أو "cut" بدون s مع he/she يبقى ماضي بسيط ⬅️ حالة تانية!).',
                 'Third Conditional: If he had checked the link, he wouldn\'t have been scammed.',
                 'بدائل If الذهبية: Unless (= If not + جملة مثبتة) | In case of + V-ing/Noun | Without / But for + V-ing/Noun | Should + فاعل + inf. (بديل 1st & 2nd) | Were + فاعل + (to + inf. / noun / adj.) (بديل 2nd) | Had + فاعل + P.P. (بديل 3rd)!',
-                'Unit 3 High-Yield Vocab: fake (مزيف), rumor (شائعة), verify (يتحقق من), deceive/deception (يخدع/خداع), trap (فخ), trustworthy (جدير بالثقة), appearance (مظهر), critical thinking (تفكير نقدي).',
+                'Unit 3 High-Yield Vocab: fake (مزيف), rumor (شائعة), verify (يتحقق من), deceive/deception (يخدع/خداع), trap (حيلة), trustworthy (جدير بالثقة), appearance (مظهر), critical thinking (تفكير نقدي).',
               ],
               beatExplanations: [
-                'فخ امتحان مشهور: "____ he to work harder, he would succeed." ⬅️ طالما فيه "فاعل + to + inf." في الحالة الثانية نستخدم "Were"!',
-                'فخ "Had" في الحالة الثانية vs الثالثة: "Had I enough money, I would buy..." (حالة تانية لأن مفيش P.P.) vs "Had I had enough money, I would have bought..." (حالة تالتة)!',
-                'فخ "In case of" vs "Without": "In case of emergency, call 123" (في حالة)، لكن "Without your help, I wouldn\'t have passed" (بدون)!',
+                'تريكة امتحان مشهور: "____ he to work harder, he would succeed." ⬅️ طالما فيه "فاعل + to + inf." في الحالة الثانية نستخدم "Were"!',
+                'تريكة "Had" في الحالة الثانية vs الثالثة: "Had I enough money, I would buy..." (حالة تانية لأن مفيش P.P.) vs "Had I had enough money, I would have bought..." (حالة تالتة)!',
+                'تريكة "In case of" vs "Without": "In case of emergency, call 123" (في حالة)، لكن "Without your help, I wouldn\'t have passed" (بدون)!',
               ],
               speechText:
                 'في Unit 3 قاعدة If وبدائلها مضمونة جدًا لو بصّيت على نص الجملة الكامل الأول! لو لقيت will يبقى مضارع بسيط، لو would والمصدر يبقى ماضي بسيط، لو would have والتصريف التالت يبقى ماضي تام! وافتكر بدائل If التلاتة اللي بتيجي في الامتحان: Should وراها فاعل ومصدر، Were وراها فاعل وto والمصدر، وHad وراها فاعل وتصريف تالت، وما تنساش إن Without وIn case of وراهم اسم أو V-ing مش جملة!',
@@ -456,7 +456,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
               question: '_______ his wise advice, I would have fallen into that online trap.',
               options: ['Without', 'Unless', 'If', 'In case'],
               correctIndex: 0,
-              errorAnalysis: '«his wise advice» اسم (Noun Phrase) والمعنى «لولا/بدون نصيحته الحكيمة لوقعت في الفخ»، فنستخدم «Without» (أو But for).',
+              errorAnalysis: '«his wise advice» اسم (Noun Phrase) والمعنى «لولا/بدون نصيحته الحكيمة لوقعت في التريكة»، فنستخدم «Without» (أو But for).',
               rescueQuestion: {
                 question: 'If you _______ careful, you won\'t be deceived by fake appearances.',
                 options: ['are', 'were', 'had been', 'will be'],
@@ -504,10 +504,10 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
               chalkboard: [
                 'أفعال يتبعها V-ing دائمًا: enjoy, avoid, finish, suggest, recommend, admit, deny, mind, keep, practice, look forward to, be used to, object to, it\'s no use, can\'t help.',
                 'أفعال يتبعها to + inf. دائمًا: decide, plan, hope, promise, refuse, offer, agree, manage, expect, afford, would like / would love / would prefer.',
-                'فخ «stop»: He stopped smoking (أقلع عن التدخين) vs. He stopped to buy a reusable bag (توقف في الطريق لكي يشتري).',
-                'فخ «remember / forget»: I remember meeting him in 2023 (حصل خلاص!) vs. Remember to turn off the lights before leaving (لسه هتعمله!).',
-                'فخ «regret»: I regret wasting time (ندم على ماضٍ) vs. We regret to inform you that... (يؤسفنا أن نبلغك الآن — لغة رسمية!).',
-                'فخ «try»: try + to + inf. (يحاول بمجهود) vs. try + V-ing (يجرب كحل بديل: Try recycling plastic bags!).',
+                'تريكة «stop»: He stopped smoking (أقلع عن التدخين) vs. He stopped to buy a reusable bag (توقف في الطريق لكي يشتري).',
+                'تريكة «remember / forget»: I remember meeting him in 2023 (حصل خلاص!) vs. Remember to turn off the lights before leaving (لسه هتعمله!).',
+                'تريكة «regret»: I regret wasting time (ندم على ماضٍ) vs. We regret to inform you that... (يؤسفنا أن نبلغك الآن — لغة رسمية!).',
+                'تريكة «try»: try + to + inf. (يحاول بمجهود) vs. try + V-ing (يجرب كحل بديل: Try recycling plastic bags!).',
                 'Formal Email Rules (Unit 4): Dear Sir/Madam أو Dear Mr/Ms [Surname] | لغة رسمية بلا اختصارات (I am writing to... لا تكتب I\'m / gonna) | خاتمة رسمية: Yours faithfully (لو مفيش اسم) أو Yours sincerely (لو فيه اسم)!',
                 'Unit 4 Vocab: go green (يصير صديقًا للبيئة), recycle (يعيد التدوير), reusable (قابل لإعادة الاستخدام), sustainable (مستدام), reduce waste (يقلل النفايات), eco-friendly (صديق للبيئة).',
               ],
@@ -517,7 +517,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
                 'في سؤال الـ Formal Email احفظ الفرق: لو بدأت بـ Dear Sir/Madam اختم بـ Yours faithfully؛ لو بدأت بـ Dear Mr. Ali اختم بـ Yours sincerely!',
               ],
               speechText:
-                'في Unit 4 قاعدتنا النهارده ممتعة وسهلة جدًا! لو لقيت remember أو forget أو regret اسأل نفسك: الحاجة دي حصلت خلاص في الماضي؟ تبقى V-ing! لسه هتتعمل؟ تبقى to والمصدر! ومع stop: لو بطّلت عادة تبقى V-ing، لو وقفت في الطريق عشان تعمل حاجة تبقى to والمصدر! وما تنساش فخ look forward to بيجي وراها V-ing، وفي الإيميل الرسمي ممنوع الاختصارات وبنختم بـ Yours faithfully أو Yours sincerely!',
+                'في Unit 4 قاعدتنا النهارده ممتعة وسهلة جدًا! لو لقيت remember أو forget أو regret اسأل نفسك: الحاجة دي حصلت خلاص في الماضي؟ تبقى V-ing! لسه هتتعمل؟ تبقى to والمصدر! ومع stop: لو بطّلت عادة تبقى V-ing، لو وقفت في الطريق عشان تعمل حاجة تبقى to والمصدر! وما تنساش تريكة look forward to بيجي وراها V-ing، وفي الإيميل الرسمي ممنوع الاختصارات وبنختم بـ Yours faithfully أو Yours sincerely!',
             },
           ],
           examThinkingGuide: {
@@ -738,7 +738,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
           title: 'Unit 5: Countable & Uncountable Nouns + Quantifiers & Informal Email',
           badge: 'Unit 5 • Tech & Languages',
           openingText: {
-            kind: 'أشهر فخاخ الأسماء التي لا تُعد في الامتحان',
+            kind: 'أشهر تريكات الأسماء التي لا تُعد في الامتحان',
             title: 'information / advice / news / equipment / luggage / furniture = مفرد دائمًا بلا a/an ولا s!',
             body: 'في اللغة العربية بنقول «معلومات» و«أخبار» و«نصائح» جمع، لكن في الإنجليزية (information, news, advice, equipment, furniture, money, progress, homework) أسماء غير معدودة (Uncountable) تأخذ فعل مفرد (is/was) ولا تأخذ a/an ولا تجمع بـ s! ولو عايز تعدّها استخدم «a piece of advice / two pieces of information»!',
           },
@@ -749,14 +749,14 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
                 'Countable Plural (معدود جمع): many, a few (قليل يكفي ✅), few (قليل لا يكفي ❌), a number of.',
                 'Uncountable (غير معدود — فعل مفرد دائمًا): much, a little (قليل يكفي ✅), little (قليل لا يكفي ❌), a great deal of.',
                 'يصلح للاثنين (Countable & Uncountable): a lot of / lots of (مثبت)، some (مثبت + عرض وطلب: Would you like some tea?)، any (نفي وسؤال).',
-                'فخ «a few vs. few» و«a little vs. little»: وجود حرف «a» = إيجابي (يكفي) | غياب «a» = سلبي (لا يكفي)! مثال: We have little time; hurry up! vs. We have a little time; let\'s grab coffee.',
-                'فخ الكلمات ذات المعنيين: paper (ورق — غير معدود) vs. a paper (جريدة — معدود) | experience (خبرة — غير معدود) vs. an experience (تجربة حياتية — معدود) | glass (زجاج) vs. a glass (كوب).',
+                'تريكة «a few vs. few» و«a little vs. little»: وجود حرف «a» = إيجابي (يكفي) | غياب «a» = سلبي (لا يكفي)! مثال: We have little time; hurry up! vs. We have a little time; let\'s grab coffee.',
+                'تريكة الكلمات ذات المعنيين: paper (ورق — غير معدود) vs. a paper (جريدة — معدود) | experience (خبرة — غير معدود) vs. an experience (تجربة حياتية — معدود) | glass (زجاج) vs. a glass (كوب).',
                 'Informal Email (Unit 5 — لصديق أو قريب): Hi / Dear Omar, لغة ودودة واستخدام الاختصارات عادي (I\'m / can\'t / How\'s it going?), خاتمة: Best wishes / See you soon / Love.',
                 'Unit 5 Vocab: multilingual (متعدد اللغات), fluent (طلق اللسان), digital tools (أدوات رقمية), interactive (تفاعلي), communication (تواصل), pronunciation (نطق).',
               ],
               beatExplanations: [
                 'أوعى تنخدع بحرف s في كلمة «news / physics / mathematics / athletics»: دي كلها أسماء «مفردة» تاخد «is / was»! مثال: The news IS very exciting!',
-                'فخ «police / people / cattle»: دي أسماء «جمع» دائمًا بدون s وتاخد «are / were»! مثال: The police ARE investigating.',
+                'تريكة «police / people / cattle»: دي أسماء «جمع» دائمًا بدون s وتاخد «are / were»! مثال: The police ARE investigating.',
                 'في سؤال العرض والطلب (Would you like... / Could I have...?) نستخدم «some» وليس «any» رغم وجود علامة استفهام!',
               ],
               speechText:
@@ -837,9 +837,9 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
                 'Unit 6 Vocab: job hunt (البحث عن وظيفة), applicant/candidate (متقدم للوظيفة), qualifications (مؤهلات), interview (مقابلة عمل), resume/CV (سيرة ذاتية), skills (مهارات), employer (صاحب العمل), employee (موظف).',
               ],
               beatExplanations: [
-                'فخ امتحان متكرر جدًا: "He went to ____ prison to visit his cousin" — هنا رايح «زيارة» مش مسجون يبقى "the prison"! أما لو مسجون تبقى "prison" من غير أداة!',
-                'فخ تاني: "I love ____ English" (بلا أداة لأنها لغة) vs "____ English language is global" (نضع "The" لوجود كلمة language)!',
-                'فخ المقارنة: "The more you practice, the better you speak" — في قاعدة «كلما... كلما...» نستخدم «The + مقارنة» في الطرفين!',
+                'تريكة امتحان متكرر جدًا: "He went to ____ prison to visit his cousin" — هنا رايح «زيارة» مش مسجون يبقى "the prison"! أما لو مسجون تبقى "prison" من غير أداة!',
+                'تريكة تاني: "I love ____ English" (بلا أداة لأنها لغة) vs "____ English language is global" (نضع "The" لوجود كلمة language)!',
+                'تريكة المقارنة: "The more you practice, the better you speak" — في قاعدة «كلما... كلما...» نستخدم «The + مقارنة» في الطرفين!',
               ],
               speechText:
                 'في Unit 6 ركّز على تلات تريكات في a وan وthe بتتكرر في كل امتحان! أولًا a وan بالصوت مش بالحرف: بنقول a university وa European لكن an hour وan honest man! ثانيًا الأماكن زي school وhospital وprison: لو رايح للغرض الأساسي بتاعها تبقى بدون أداة، لو رايح زيارة تاخد the! ثالثًا اللغات والمواد والوجبات بدون أداة، إلا لو جت كلمة language بعدها زي The English language! وفي الـ CV احفظ أقسامها الأساسية عشان أسئلة الكتابة!',

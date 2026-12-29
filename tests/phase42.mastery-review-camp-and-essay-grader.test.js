@@ -554,3 +554,53 @@ test('Phase 42: English 1st Sec Term 1 Camp covers all 35 official U01-U06+PASS+
   assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
   assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
 });
+
+test('Phase 42: Non-added 1st Sec Term 1 Camps (Programming & AI + Islamic Religion) cover official specs, register cleanly & use تريكات phrasing', async () => {
+  const {
+    PROGRAMMING_AI_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_PROG_SLUGS,
+    CURATED_PROG_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedProgrammingAI1SecCamp.js');
+  const {
+    ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_RELI_SLUGS,
+    CURATED_RELI_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedIslamicReligion1SecCamp.js');
+  const {
+    ALL_MASTERY_CAMPS,
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(ALL_MASTERY_CAMPS.length, 8);
+  assert.ok(getMasteryCampForSubject('1sec', 'programming_ai'));
+  assert.ok(getMasteryCampForSubject('1bac', 'programming_ai'));
+  assert.ok(getMasteryCampForSubject('1sec', 'islamic_religion'));
+  assert.ok(getMasteryCampForSubject('1bac', 'islamic_religion'));
+  assert.equal(getCuratedBankQuestionsForCamp(PROGRAMMING_AI_1SEC_TERM1_CAMP.campId).length, CURATED_PROG_1SEC_BANK_QUESTIONS.length);
+  assert.equal(getCuratedBankQuestionsForCamp(ISLAMIC_RELIGION_1SEC_TERM1_CAMP.campId).length, CURATED_RELI_1SEC_BANK_QUESTIONS.length);
+
+  for (const [camp, slugs] of [
+    [PROGRAMMING_AI_1SEC_TERM1_CAMP, OFFICIAL_TERM1_PROG_SLUGS],
+    [ISLAMIC_RELIGION_1SEC_TERM1_CAMP, OFFICIAL_TERM1_RELI_SLUGS],
+  ]) {
+    const serialized = JSON.stringify(camp);
+    assert.ok(!/(ألو أستاذ|aloostaz|رضا نصار|مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized), `Zero third-party names in ${camp.campId}`);
+    assert.ok(!/فخاخ/.test(serialized), `Zero فخاخ wording in ${camp.campId}`);
+    assert.equal(camp.parts.length, 4);
+    const covered = new Set();
+    for (const part of camp.parts) {
+      part.lessonSlugs.forEach((s) => covered.add(s));
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'mcq').length, 10);
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'essay').length, 2);
+      assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+    }
+    for (const slug of slugs) {
+      assert.ok(covered.has(slug), `Missing slug ${slug} in ${camp.campId}`);
+    }
+    const fin = camp.finalTermExam;
+    assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+    assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+    assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+  }
+});

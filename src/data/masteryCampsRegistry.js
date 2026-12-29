@@ -23,6 +23,14 @@ import {
   ENGLISH_1SEC_TERM1_CAMP,
   CURATED_ENGL_1SEC_BANK_QUESTIONS,
 } from './curatedEnglish1SecCamp.js';
+import {
+  PROGRAMMING_AI_1SEC_TERM1_CAMP,
+  CURATED_PROG_1SEC_BANK_QUESTIONS,
+} from './curatedProgrammingAI1SecCamp.js';
+import {
+  ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
+  CURATED_RELI_1SEC_BANK_QUESTIONS,
+} from './curatedIslamicReligion1SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -31,6 +39,8 @@ export const ALL_MASTERY_CAMPS = [
   MATH_1SEC_TERM1_CAMP,
   ARABIC_1SEC_TERM1_CAMP,
   ENGLISH_1SEC_TERM1_CAMP,
+  PROGRAMMING_AI_1SEC_TERM1_CAMP,
+  ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -46,6 +56,12 @@ const NORMALIZE_SUBJ_MAP = {
   arab: 'arabic',
   english: 'english',
   engl: 'english',
+  programming_ai: 'programming_ai',
+  prog: 'programming_ai',
+  cs: 'programming_ai',
+  islamic_religion: 'islamic_religion',
+  religion: 'islamic_religion',
+  reli: 'islamic_religion',
 };
 
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
@@ -78,6 +94,12 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === ENGLISH_1SEC_TERM1_CAMP.campId) {
     return CURATED_ENGL_1SEC_BANK_QUESTIONS;
+  }
+  if (campId === PROGRAMMING_AI_1SEC_TERM1_CAMP.campId) {
+    return CURATED_PROG_1SEC_BANK_QUESTIONS;
+  }
+  if (campId === ISLAMIC_RELIGION_1SEC_TERM1_CAMP.campId) {
+    return CURATED_RELI_1SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;
