@@ -389,3 +389,43 @@ test('Phase 42: History 1st Sec Term 1 Camp covers all 9 official U01+U02 lesson
   assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
   assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
 });
+
+test('Phase 42: Philosophy & Logic 1st Sec Term 1 Camp covers all 8 official U01+U02 lessons with zero Term 2 leakage & registers cleanly', async () => {
+  const {
+    PHILOSOPHY_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_PHIL_SLUGS,
+    CURATED_PHIL_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedPhilosophy1SecCamp.js');
+  const {
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(OFFICIAL_TERM1_PHIL_SLUGS.length, 8);
+  assert.ok(getMasteryCampForSubject('1sec', 'philosophy'));
+  assert.ok(getMasteryCampForSubject('1bac', 'philosophy'));
+  assert.equal(getCuratedBankQuestionsForCamp(PHILOSOPHY_1SEC_TERM1_CAMP.campId).length, CURATED_PHIL_1SEC_BANK_QUESTIONS.length);
+
+  const serialized = JSON.stringify(PHILOSOPHY_1SEC_TERM1_CAMP);
+  assert.ok(!/-u03-|-u04-/i.test(serialized), 'Zero Term 2 (U03/U04) leakage allowed in Philosophy Term 1 Camp');
+  assert.ok(!/(مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized), 'Zero third-party school/publisher names');
+
+  assert.equal(PHILOSOPHY_1SEC_TERM1_CAMP.parts.length, 4);
+  const covered = new Set();
+  for (const part of PHILOSOPHY_1SEC_TERM1_CAMP.parts) {
+    assert.ok(['U01', 'U02'].includes(part.unitCode));
+    part.lessonSlugs.forEach((s) => covered.add(s));
+    const pMcqs = part.partExam.questions.filter((q) => q.type === 'mcq');
+    const pEssays = part.partExam.questions.filter((q) => q.type === 'essay');
+    assert.equal(pMcqs.length, 10, `${part.id} must have 10 MCQs`);
+    assert.equal(pEssays.length, 2, `${part.id} must have 2 Essays`);
+    assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+  }
+  for (const slug of OFFICIAL_TERM1_PHIL_SLUGS) {
+    assert.ok(covered.has(slug), `Missing Philosophy Term 1 slug: ${slug}`);
+  }
+  const fin = PHILOSOPHY_1SEC_TERM1_CAMP.finalTermExam;
+  assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+  assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+  assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+});
