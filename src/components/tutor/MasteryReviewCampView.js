@@ -194,7 +194,7 @@ export default function MasteryReviewCampView({
   const [dictatingTarget, setDictatingTarget] = useState(null);
   const dictationRecRef = useRef(null);
 
-  // Riyad milestone voice reaction banner (welcome_camp, rescue_cheer, essay_full_mark, part_complete_cheer)
+  // Rayan milestone voice reaction banner (welcome_camp, rescue_cheer, essay_full_mark, part_complete_cheer)
   const [milestoneToast, setMilestoneToast] = useState(null);
   const welcomedCampRef = useRef(false);
 
@@ -697,7 +697,7 @@ export default function MasteryReviewCampView({
                 style={[styles.pillBadge, { backgroundColor: p.cyanSoft, borderColor: p.cyanBorder }]}
               >
                 <Text style={[styles.pillBadgeTxt, { color: p.cyan }]}>
-                  🎙️ ترحيب رياد
+                  🎙️ ترحيب ريان
                 </Text>
               </TouchableOpacity>
             </View>
@@ -717,7 +717,7 @@ export default function MasteryReviewCampView({
                 }}
               >
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.emerald, textAlign: 'right' }}>
-                  🎙️ رياد • {milestoneToast.badge}
+                  🎙️ ريان • {milestoneToast.badge}
                 </Text>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, textAlign: 'right', lineHeight: 20 }}>
                   {milestoneToast.text}

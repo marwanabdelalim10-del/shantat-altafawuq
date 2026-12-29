@@ -311,7 +311,7 @@ test('Phase 42: Azure SSML persona prosody (calm/fun/strict) and filler bridges 
   assert.ok(voiceSrc.includes('tutorMode: safeMode'));
 });
 
-test('Phase 42: Riyad smart Q&A reactions classify repeated, exam-important, welcome, and milestone clips + Rayan branding', async () => {
+test('Phase 42: Rayan smart Q&A reactions classify repeated, exam-important, welcome, and milestone clips + Rayan branding', async () => {
   const {
     pickMoatazQaReaction,
     pickMoatazFeedbackReaction,
@@ -341,7 +341,7 @@ test('Phase 42: Riyad smart Q&A reactions classify repeated, exam-important, wel
   assert.ok(MOATAZ_REACTIONS.part_complete_cheer.length >= 1);
 
   const tutorSrc = fs.readFileSync(path.join(ROOT, 'src/screens/TutorModal.js'), 'utf8');
-  assert.ok(tutorSrc.includes('بصوت «رياد»'));
+  assert.ok(tutorSrc.includes('بصوت «ريان»'));
   assert.ok(tutorSrc.includes('ريان AI'));
   assert.ok(tutorSrc.includes('حفظتلك مكانك بالظبط يا بطل'));
   assert.ok(!tutorSrc.includes('سَند'));

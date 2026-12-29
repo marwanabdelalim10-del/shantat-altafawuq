@@ -1687,7 +1687,7 @@ export default function TutorModal({
               </View>
 
               <View style={{ flex: isTabletSplit ? 1 : 0, width: isTabletSplit ? undefined : '100%', gap: 9 }}>
-                {/* Unified Official Teacher Voice Badge ("رياد") — Zero 3-mode clutter! */}
+                {/* Unified Official Teacher Voice Badge ("ريان") — Zero 3-mode clutter! */}
                 <View
                   style={{
                     flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
@@ -1703,7 +1703,7 @@ export default function TutorModal({
                   }}
                 >
                   <Text style={{ fontSize: 12.5, fontWeight: '900', color: theme.brand || '#A78BFA' }}>
-                    🎙️ المعلّم الرسمي: بصوت «رياد»
+                    🎙️ المعلّم الرسمي: بصوت «ريان»
                   </Text>
                 </View>
 
