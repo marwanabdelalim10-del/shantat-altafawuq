@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>مقارنة أصوات سَند AI — شنطة التفوق</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 28px 16px;
+      font-family: "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
+      background: #0B1020;
+      color: #F8FAFC;
+      display: flex;
+      justify-content: center;
+    }
+    .wrap {
+      max-width: 720px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      color: #A78BFA;
+    }
+    .sub {
+      margin: 0;
+      font-size: 14px;
+      color: #94A3B8;
+      line-height: 1.7;
+    }
+    .card {
+      background: #131B33;
+      border: 1.5px solid rgba(167, 139, 250, 0.35);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card.salma { border-color: rgba(52, 211, 153, 0.55); }
+    .card.shakir { border-color: rgba(251, 146, 60, 0.55); }
+    .title {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(124, 58, 237, 0.25);
+      color: #EDE9FE;
+    }
+    .text {
+      font-size: 14px;
+      color: #CBD5E1;
+      background: #0B1020;
+      padding: 10px 12px;
+      border-radius: 10px;
+      line-height: 1.7;
+    }
+    audio {
+      width: 100%;
+      height: 44px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🎧 مقارنة أصوات سَند AI — اختار بأذنك قبل التوليد الكامل</h1>
+    <p class="sub">اسمع العيّنات دي جنب بعض وقولي أي صوت أدفى وأقرب لمدرس مصري حقيقي بيشرح للطلاب:</p>
+
+    <div class="card salma">
+      <div class="title">
+        <span>1) Azure المصري — <code>ar-EG-SalmaNeural</code> (سلمى)</span>
+        <span class="badge" style="background: rgba(52,211,153,0.22); color: #34D399;">عيّنة جاهزة الآن</span>
+      </div>
+      <div class="text">
+        «أهلاً بيك يا بطل! تعال نفهم مع بعض ليه الماء بيغلي عند مئة درجة مئوية؟ السبب بسيط جدًا: جزيئات الماء بتكون بينها روابط هيدروجينية قوية، فبتحتاج طاقة حرارية كبيرة عشان تتكسر. ركّز في النقطة دي كويس عشان بتيجي في الامتحان!»
+      </div>
+      <audio controls preload="metadata" src="./azure_salma_sample.mp3"></audio>
+    </div>
+
+    <div class="card shakir">
+      <div class="title">
+        <span>2) Azure المصري — <code>ar-EG-ShakirNeural</code> (شاكر — المستخدم حاليًا)</span>
+        <span class="badge" style="background: rgba(251,146,60,0.22); color: #FB923C;">للمقارنة</span>
+      </div>
+      <div class="text">
+        مقطع فعلي من المحور الأول في معسكر العلوم المتكاملة.
+      </div>
+      <audio controls preload="metadata" src="../integrated_science/calm/p1-m1-s1-speech.mp3"></audio>
+    </div>
+
+    <div class="card">
+      <div class="title">
+        <span>3) Google Gemini 2.5 Flash TTS — <code>Puck</code> (التمثيلي الدافئ)</span>
+        <span class="badge">يحتاج توليد مباشر بدون حد 12 ثانية</span>
+      </div>
+      <div class="text">
+        على رابط Vercel القديم استغرق Gemini أكثر من 12 ثانية فقط (`AbortError`) — تقدر تسمعه محليًا في ثوانٍ لو شغّلت أمر واحد بمفتاح Gemini، ولو عجبك أكتر نولّد بيه كل ملفات الـ <code>MP3</code> مرة واحدة ونرفعها على CDN!
+      </div>
+    </div>
+  </div>
+</body>
+</html>
