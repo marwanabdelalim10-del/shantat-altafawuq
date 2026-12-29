@@ -183,7 +183,7 @@ export function analyzeAssessmentGaps({
   let nextStepTip =
     mode === 'homework'
       ? 'الخطوة الجاية: ادخل امتحان الانتقال (10 أسئلة) لفتح المستوى التالي.'
-      : 'تقدر تتدرّب على أخطائك فورًا أو تطلب من سَند AI يشرحلك أي نقطة.';
+      : 'تقدر تتدرّب على أخطائك فورًا أو تطلب من ريان AI يشرحلك أي نقطة.';
 
   if (mode === 'exam') {
     if (passed) {
@@ -196,7 +196,7 @@ export function analyzeAssessmentGaps({
     } else {
       headline = 'قريب جدًا يا بطل — خطوة كمان وتفتح المستوى التالي 💪';
       supportiveNote = `جبت ${scorePercent}% والمطلوب ${passPercent}% للانتقال. ده طبيعي جدًا — ركّز على الثغرات المحددة تحت وهتعدّي المرة الجاية بسهولة.`;
-      nextStepTip = 'اضغط «اتدرّب على أخطائي» أو «اشرحلي النقطة دي مع سَند AI» ثم أعد الامتحان.';
+      nextStepTip = 'اضغط «اتدرّب على أخطائي» أو «اشرحلي النقطة دي مع ريان AI» ثم أعد الامتحان.';
     }
   } else if (mode === 'gap_retry') {
     headline =

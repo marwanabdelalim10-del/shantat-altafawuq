@@ -244,7 +244,7 @@ function CinemaWhiteboardModal({
                         ? '✓ اكتمل المشهد'
                         : pausedBeatIdx > 0
                           ? '⏸ متوقف مؤقتًا'
-                          : 'سبورة سَند AI'}
+                          : 'سبورة ريان AI'}
               </Text>
             </View>
           </View>
@@ -296,7 +296,7 @@ function CinemaWhiteboardModal({
                 <View style={styles.blankCenterWrap}>
                   <View style={styles.introVoicePill}>
                     <Text style={styles.introVoiceTxt}>
-                      🎙️ سَند يمهّد لفكرة الدرس بمثال من الواقع... ستبدأ كتابة العنوان والرسم فور انتهاء المقدمة
+                      🎙️ ريان يمهّد لفكرة الدرس بمثال من الواقع... ستبدأ كتابة العنوان والرسم فور انتهاء المقدمة
                     </Text>
                   </View>
                 </View>
@@ -445,12 +445,12 @@ function CinemaWhiteboardModal({
                                       marginTop: 4,
                                     }}
                                   >
-                                    توضيح سَند: {formatFormulaText(segment.beatExplanations[i])}
+                                    توضيح ريان: {formatFormulaText(segment.beatExplanations[i])}
                                   </Text>
                                 ) : null}
                                 {isCurrentLine && isPlaying && finishedWritingThisLine && (
                                   <Text style={styles.explainingNowTag}>
-                                    🎙️ سَند يشرح الفكرة والمثال صوتيًا الآن...
+                                    🎙️ ريان يشرح الفكرة والمثال صوتيًا الآن...
                                   </Text>
                                 )}
                               </View>
@@ -474,7 +474,7 @@ function CinemaWhiteboardModal({
                       {boardQaNote && boardQaNote.answer && boardQaNote.writeOnBoard ? (
                         <View style={styles.qaChalkNoteBox}>
                           <Text style={styles.qaChalkNoteHeader}>
-                            📌 توضيح سَند لسؤالك: «{boardQaNote.question}»
+                            📌 توضيح ريان لسؤالك: «{boardQaNote.question}»
                           </Text>
                           <Text style={styles.qaChalkNoteBody}>
                             {formatFormulaText(boardQaNote.answer)}
@@ -558,8 +558,8 @@ function CinemaWhiteboardModal({
               <View style={styles.verbalQaBanner}>
                 <Text style={styles.verbalQaText}>
                   {boardQaNote.status === 'thinking'
-                    ? `🎙️ سؤالك: «${boardQaNote.question}» — سَند يجهّز الرد وهيكمّل الشرح تلقائيًا...`
-                    : `🎙️ رد سَند الشفهي: ${formatFormulaText(boardQaNote.answer)}`}
+                    ? `🎙️ سؤالك: «${boardQaNote.question}» — ريان يجهّز الرد وهيكمّل الشرح تلقائيًا...`
+                    : `🎙️ رد ريان الشفهي: ${formatFormulaText(boardQaNote.answer)}`}
                 </Text>
                 {pausedBeatIdx > 0 && onResumeLesson ? (
                   <TouchableOpacity onPress={onResumeLesson} style={styles.resumeNowPill}>
@@ -582,7 +582,7 @@ function CinemaWhiteboardModal({
                   value={quickQuestion}
                   onChangeText={setQuickQuestion}
                   onSubmitEditing={handleQuickSend}
-                  placeholder="اكتب سؤالك لسَند هنا... هيرد عليك ويكمّل الشرح من نفس النقطة"
+                  placeholder="اكتب سؤالك لريان هنا... هيرد عليك ويكمّل الشرح من نفس النقطة"
                   placeholderTextColor="#94A3B8"
                   style={styles.quickTextInput}
                   autoFocus
@@ -659,7 +659,7 @@ function CinemaWhiteboardModal({
             ]}
           >
             <Text style={styles.askBtnText}>
-              {isHoldingTalk ? '🎙️ اتكلم... وشيل إيدك للإرسال' : '🎙️ وقّف واسأل سَند (أو المسطرة)'}
+              {isHoldingTalk ? '🎙️ اتكلم... وشيل إيدك للإرسال' : '🎙️ وقّف واسأل ريان (أو المسطرة)'}
             </Text>
           </TouchableOpacity>
 

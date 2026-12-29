@@ -129,7 +129,7 @@ export function BoardLiveCheckCard({
 
           {status === 'timeout_alert' && !confirmedFocus && onConfirmFocused ? (
             <TouchableOpacity onPress={onConfirmFocused} style={styles.focusConfirmBtn}>
-              <Text style={styles.focusConfirmTxt}>أنا مركز معاك يا سَند!</Text>
+              <Text style={styles.focusConfirmTxt}>أنا مركز معاك يا ريان!</Text>
             </TouchableOpacity>
           ) : null}
         </View>

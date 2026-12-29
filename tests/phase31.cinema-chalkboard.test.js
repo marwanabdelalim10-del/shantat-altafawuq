@@ -37,7 +37,7 @@ test('phase31: CinemaWhiteboardModal & SmartWhiteboard fill large screen area, s
   assert.match(cinemaSrc, /const isIntroPhase = activeBeatKind === 'welcome'/);
   assert.match(cinemaSrc, /chalkTitleWrap/);
   assert.match(cinemaSrc, /chalkLineRow/);
-  assert.match(cinemaSrc, /وقّف واسأل سَند/);
+  assert.match(cinemaSrc, /وقّف واسأل ريان/);
 
   assert.match(smartSrc, /const isIntroWelcome = activeBeatKind === 'welcome'/);
   assert.match(smartSrc, /chalkBoardTitleBlock/);

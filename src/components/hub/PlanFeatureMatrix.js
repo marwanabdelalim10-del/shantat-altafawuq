@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 
 const MATRIX_ROWS = [
   {
-    feature: 'سَند AI (سبورة ذكية + صوت مصري بشري)',
+    feature: 'ريان AI (سبورة ذكية + صوت مصري بشري)',
     ai: true,
     vals: ['3–5 أسئلة يوميًا', 'حصة عالية', 'حصة أعلى + أولوية', 'أعلى حصة عادلة'],
   },

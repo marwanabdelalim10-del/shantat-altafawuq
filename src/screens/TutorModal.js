@@ -137,6 +137,33 @@ export default function TutorModal({
   const [boardTheme, setBoardTheme] = useState('dark');
   const [revealAllBoard, setRevealAllBoard] = useState(false);
   const [inputNotice, setInputNotice] = useState('');
+  const [exitResumeToast, setExitResumeToast] = useState(false);
+  const exitCloseTimerRef = useRef(null);
+
+  const handleFriendlyClose = () => {
+    stopTutorSpeech();
+    if (exitResumeToast) {
+      if (exitCloseTimerRef.current) clearTimeout(exitCloseTimerRef.current);
+      setExitResumeToast(false);
+      onClose();
+      return;
+    }
+    if (!segmentCompleted || contentMode === 'review') {
+      setExitResumeToast(true);
+      exitCloseTimerRef.current = setTimeout(() => {
+        setExitResumeToast(false);
+        onClose();
+      }, 1100);
+    } else {
+      onClose();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (exitCloseTimerRef.current) clearTimeout(exitCloseTimerRef.current);
+    };
+  }, []);
 
   const handleChangeBoardTheme = (nextTheme) => {
     const val = nextTheme === 'white' ? 'white' : 'dark';
@@ -1449,10 +1476,7 @@ export default function TutorModal({
             {/* Left: Icon-First Utility Controls */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TouchableOpacity
-                onPress={() => {
-                  stopTutorSpeech();
-                  onClose();
-                }}
+                onPress={handleFriendlyClose}
                 style={styles.closeBtn}
                 accessibilityLabel="إغلاق"
               >
@@ -1530,7 +1554,7 @@ export default function TutorModal({
                   {contentMode === 'review' ? `مراجعة: ${unitTitle || lessonTitle}` : lessonTitle}
                 </Text>
                 <Text style={styles.headerSub} numberOfLines={1}>
-                  {subjObj.name} • سَند AI
+                  {subjObj.name} • ريان AI
                 </Text>
               </View>
             </TouchableOpacity>
@@ -1611,6 +1635,23 @@ export default function TutorModal({
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          {exitResumeToast && (
+            <View
+              style={{
+                marginBottom: 10,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                borderRadius: 14,
+                backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                borderWidth: 1.5,
+                borderColor: '#34D399',
+              }}
+            >
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#34D399', textAlign: 'right' }}>
+                💾 حفظتلك مكانك بالظبط يا بطل — أول ما ترجع هنكمّل من نفس النقطة!
+              </Text>
+            </View>
+          )}
           <View style={[styles.studioSplit, { flexDirection: isWide ? 'row' : 'column' }]}>
             {/* SIDE SPEAKER PANEL: Sticky on Wide Desktop, Sleek Responsive Grid on Tablet & Phone! */}
             <View
@@ -1646,7 +1687,7 @@ export default function TutorModal({
               </View>
 
               <View style={{ flex: isTabletSplit ? 1 : 0, width: isTabletSplit ? undefined : '100%', gap: 9 }}>
-                {/* Unified Official Teacher Voice Badge ("معتز") — Zero 3-mode clutter! */}
+                {/* Unified Official Teacher Voice Badge ("رياد") — Zero 3-mode clutter! */}
                 <View
                   style={{
                     flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
@@ -1662,7 +1703,7 @@ export default function TutorModal({
                   }}
                 >
                   <Text style={{ fontSize: 12.5, fontWeight: '900', color: theme.brand || '#A78BFA' }}>
-                    🎙️ المعلّم الرسمي: بصوت «معتز»
+                    🎙️ المعلّم الرسمي: بصوت «رياد»
                   </Text>
                 </View>
 
@@ -1716,7 +1757,7 @@ export default function TutorModal({
                 >
                   <AppIcon name="pulse" size={14} color={isHoldingTalk ? '#FFFFFF' : (theme.teal || theme.primary)} />
                   <Text style={{ fontSize: 12.5, fontWeight: '700', color: isHoldingTalk ? '#FFFFFF' : theme.text }}>
-                    {isHoldingTalk ? 'اتكلم الآن... اترك للإرسال' : 'اضغط المسطرة أو هنا لسؤال سَند'}
+                    {isHoldingTalk ? 'اتكلم الآن... اترك للإرسال' : 'اضغط المسطرة أو هنا لسؤال ريان'}
                   </Text>
                 </TouchableOpacity>
 
@@ -1810,7 +1851,7 @@ export default function TutorModal({
                       color: boardQaNote.status === 'understood' ? '#10B981' : '#A78BFA',
                     }}
                   >
-                    {boardQaNote.badge || 'رد سَند على السبورة 💡'}
+                    {boardQaNote.badge || 'رد ريان على السبورة 💡'}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setBoardQaNote(null)} style={{ padding: 4 }}>
@@ -2135,7 +2176,7 @@ export default function TutorModal({
                         onSubmitEditing={() => {
                           if (inlineBoardDraft.trim()) handleInlineBoardQuestion(inlineBoardDraft);
                         }}
-                        placeholder="اسأل سَند هنا... هيرد عليك (شفهيًا أو على السبورة) ويكمّل الشرح من نفس النقطة"
+                        placeholder="اسأل ريان هنا... هيرد عليك (شفهيًا أو على السبورة) ويكمّل الشرح من نفس النقطة"
                         placeholderTextColor="#94A3B8"
                         style={{
                           flex: 1,

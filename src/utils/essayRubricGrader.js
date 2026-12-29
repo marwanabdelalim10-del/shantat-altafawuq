@@ -230,7 +230,7 @@ export function gradeEssayAgainstRubric({
       matchedPoints: [],
       missingPoints: pillars.map((p) => p.label).filter(Boolean),
       modelAnswer: String(modelAnswer || ''),
-      coachFeedback: 'اكتب إجابتك العلمية بهدوء (السبب العلمي + النتيجة أو القانون والوحدة) عشان سَند يصححهالك بدرجات اللجنة.',
+      coachFeedback: 'اكتب إجابتك العلمية بهدوء (السبب العلمي + النتيجة أو القانون والوحدة) عشان ريان يصححهالك بدرجات اللجنة.',
     };
   }
 

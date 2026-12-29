@@ -52,7 +52,7 @@ function LessonActionSheetModal({
             >
               <AppIcon name="chevronLeft" size={16} color={theme.primary} />
               <View style={styles.stepTextCol}>
-                <Text style={[styles.stepTitle, { color: theme.text }]}>1. شرح الدرس مع سَند AI</Text>
+                <Text style={[styles.stepTitle, { color: theme.text }]}>1. شرح الدرس مع ريان AI</Text>
                 <Text style={[styles.stepSub, { color: theme.muted }]}>سبورة ذكية + صوت + 3 مودات شرح</Text>
               </View>
               <View style={[styles.numBadge, { backgroundColor: '#7C3AED' }]}>

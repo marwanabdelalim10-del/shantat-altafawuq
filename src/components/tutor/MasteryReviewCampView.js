@@ -19,6 +19,8 @@ import { formatFormulaText } from '../../utils/formulaText';
 import { fetchQuestionsFromSupabase } from '../../services/supabaseContentClient';
 import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfExportService';
 import { build3x50Term1Bank } from '../../data/scie150BankHelper';
+import { pickMoatazFeedbackReaction } from '../../data/moatazVoiceReactions';
+import { playStaticClipUrl } from '../../services/tutorVoice';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
@@ -191,6 +193,33 @@ export default function MasteryReviewCampView({
   // Voice dictation for Essay inputs (Web Speech API)
   const [dictatingTarget, setDictatingTarget] = useState(null);
   const dictationRecRef = useRef(null);
+
+  // Riyad milestone voice reaction banner (welcome_camp, rescue_cheer, essay_full_mark, part_complete_cheer)
+  const [milestoneToast, setMilestoneToast] = useState(null);
+  const welcomedCampRef = useRef(false);
+
+  const triggerMilestoneReaction = (kind) => {
+    const clip = pickMoatazFeedbackReaction(kind, 0);
+    if (!clip) return;
+    setMilestoneToast({ badge: clip.badge, text: clip.text, kind, ts: Date.now() });
+    playStaticClipUrl(clip.audioPath, { rate: 1 }).catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!milestoneToast) return undefined;
+    const t = setTimeout(() => setMilestoneToast(null), 5200);
+    return () => clearTimeout(t);
+  }, [milestoneToast]);
+
+  useEffect(() => {
+    if (!camp?.campId || welcomedCampRef.current) return undefined;
+    welcomedCampRef.current = true;
+    const clip = pickMoatazFeedbackReaction('welcome_camp', 0);
+    if (clip) {
+      playStaticClipUrl(clip.audioPath, { rate: 1 }).catch(() => {});
+    }
+    return undefined;
+  }, [camp?.campId]);
 
   // Exam state (shared engine for Part Mastery Exams & Final Official Simulator Exam)
   const [examMcqAnswers, setExamMcqAnswers] = useState({});
@@ -457,10 +486,12 @@ export default function MasteryReviewCampView({
           markLessonMastered(lid);
         }
       }
-      if (grading.status !== 'full') {
+      if (grading.status === 'full') {
+        triggerMilestoneReaction('essay_full_mark');
+      } else {
         recordMissedTrick(twin.conceptTag || lesson.title);
       }
-      if (onSpeakFeedback && grading.coachFeedback) {
+      if (onSpeakFeedback && grading.coachFeedback && grading.status !== 'full') {
         onSpeakFeedback(grading.coachFeedback);
       }
     } finally {
@@ -602,6 +633,9 @@ export default function MasteryReviewCampView({
         };
         setPartExamScores(nextPartScores);
         persistProgress({ partExamScores: nextPartScores, missedTricks: trimmedMissed });
+        if (pct >= 50) {
+          triggerMilestoneReaction('part_complete_cheer');
+        }
       }
 
       if (onSpeakFeedback) {
@@ -657,9 +691,39 @@ export default function MasteryReviewCampView({
                   شامل الـ 14 درسًا (اختياري + مقالي مصحّح)
                 </Text>
               </View>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => triggerMilestoneReaction('welcome_camp')}
+                style={[styles.pillBadge, { backgroundColor: p.cyanSoft, borderColor: p.cyanBorder }]}
+              >
+                <Text style={[styles.pillBadgeTxt, { color: p.cyan }]}>
+                  🎙️ ترحيب رياد
+                </Text>
+              </TouchableOpacity>
             </View>
             <Text style={[styles.campTitle, { color: p.ink }]}>{camp.title}</Text>
             <Text style={[styles.campSub, { color: p.muted }]}>{camp.subtitle}</Text>
+            {milestoneToast && (
+              <View
+                style={{
+                  marginTop: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  backgroundColor: p.emeraldSoft,
+                  borderWidth: 1,
+                  borderColor: p.emeraldBorder,
+                  gap: 3,
+                }}
+              >
+                <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.emerald, textAlign: 'right' }}>
+                  🎙️ رياد • {milestoneToast.badge}
+                </Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, textAlign: 'right', lineHeight: 20 }}>
+                  {milestoneToast.text}
+                </Text>
+              </View>
+            )}
           </View>
 
           <View style={[styles.masteryMeterBox, { backgroundColor: p.bg, borderColor: p.lavenderBorder }]}>
@@ -1088,8 +1152,11 @@ export default function MasteryReviewCampView({
                                     activeOpacity={0.85}
                                     onPress={() => {
                                       setRescueMcqPicked((prev) => ({ ...prev, [activeLesson.id]: ri }));
-                                      if (ri === twin.rescueQuestion.correctIndex && twinEssayGradings[activeLesson.id]?.earnedMarks > 0) {
-                                        markLessonMastered(activeLesson.id);
+                                      if (ri === twin.rescueQuestion.correctIndex) {
+                                        triggerMilestoneReaction('rescue_cheer');
+                                        if (twinEssayGradings[activeLesson.id]?.earnedMarks > 0) {
+                                          markLessonMastered(activeLesson.id);
+                                        }
                                       }
                                     }}
                                     style={[
@@ -1136,7 +1203,7 @@ export default function MasteryReviewCampView({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sectionTitle, { color: p.orange }]}>
-                      محطة التمكّن (2): المقالي التوأم وتصحيح سَند بمعايير اللجنة
+                      محطة التمكّن (2): المقالي التوأم وتصحيح ريان بمعايير اللجنة
                     </Text>
                     <Text style={[styles.sectionSub, { color: p.muted }]}>
                       شوف إزاي المصحح بيوزع الدرجتين، وبعدين اكتب أو أملي إجابتك بالصوت وخُد تشريح درجتك فورًا!

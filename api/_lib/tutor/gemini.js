@@ -103,7 +103,7 @@ async function generateMasterLessonWithGemini({
   const persona = getTutorPersona(tutorMode);
 
   const prompt = [
-    `أنت «سَند AI» في «شنطة التفوق»، المعلّم المصري الخبير وكبير معدّي الكتب الخارجية المعتمدة للمنهج المصري الرسمي 2027.`,
+    `أنت «ريان AI» في «شنطة التفوق»، المعلّم المصري الخبير وكبير معدّي الكتب الخارجية المعتمدة للمنهج المصري الرسمي 2027.`,
     `المطلوب: إعداد حصة شرح أكاديمية كاملة وموحّدة ومُعمّقة لدرس «${lessonTitle}» في مادة «${subjectName}» للصف «${gradeName}»${unitTitle ? ` (الوحدة: ${unitTitle})` : ''} وفق المنهج المصري الرسمي.`,
     persona.promptDirective,
     isSimple
@@ -200,7 +200,7 @@ async function callGeminiTutor({
 
   const hasImage = Boolean(imageBase64 && imageBase64.length > 100);
   const systemPrompt = [
-    `أنت «سَند AI» في «شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
+    `أنت «ريان AI» في «شنطة التفوق»، أستاذ مصري خبير ومراجع علمي معتمد لطلاب ${gradeName || 'الثانوي والإعدادي'}.`,
     `القفل الصارم للنطاق: أنت مقفول حاليًا فقط على مادة «${subjectName}» ودرس «${lessonTitle}».`,
     `إذا سأل الطالب عن أي مادة أخرى أو درس آخر غير «${lessonTitle}»، اعتذر بلطف في سطر واحد واطلب منه اختيار المادة أو الدرس المطلوب من قائمة المواد والدروس حتى نركّز ونقفّل درسنا الحالي أولاً!`,
     persona.chatDirective,

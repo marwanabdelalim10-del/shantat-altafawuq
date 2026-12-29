@@ -96,7 +96,7 @@ function GapAnalysisView({
                     style={[styles.explainBtn, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright || theme.border }]}
                   >
                     <Text style={[styles.explainBtnText, { color: theme.primary }]}>
-                      اشرحلي النقطة دي تاني مع سَند AI
+                      اشرحلي النقطة دي تاني مع ريان AI
                     </Text>
                   </TouchableOpacity>
                 )}

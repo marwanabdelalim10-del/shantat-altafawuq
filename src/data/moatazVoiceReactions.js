@@ -1,4 +1,4 @@
-// Smart Pre-Recorded Voice Reaction Library for Official Unified Voice ("معتز" — Egyptian Motivating Teacher)
+// Smart Pre-Recorded Voice Reaction Library for Official Unified Voice ("رياد" — Egyptian Motivating Teacher)
 // Pure JS (Zero JSX) so Node unit tests can import directly.
 // Audio files live under `/audio/moataz/reactions/<id>.mp3` (or `.wav`) once downloaded from lahajati.ai.
 
@@ -95,7 +95,15 @@ export const MOATAZ_REACTIONS = {
     },
   ],
 
-  // 6) Bonus motivational milestone clips (Rescue, Essay 2/2, Part Complete)
+  // 6) Bonus motivational milestone clips (Welcome, Rescue, Essay 2/2, Part Complete)
+  welcome_camp: [
+    {
+      id: 'welcome_camp_1',
+      badge: 'أهلاً بيك في المعسكر! 🚀',
+      text: 'أهلاً بيك يا بطل في معسكر العلوم المتكاملة! جهّز ورقتك وقلمك عشان نقفّل المادة سوا!',
+      audioPath: '/audio/moataz/reactions/welcome_camp_1.mp3',
+    },
+  ],
   rescue_cheer: [
     {
       id: 'rescue_cheer_1',

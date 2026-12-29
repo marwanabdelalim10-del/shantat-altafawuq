@@ -35,7 +35,7 @@ export function LoginRequiredModal({ theme, visible, onGoToLogin, onClose }) {
           </View>
           <Text style={[styles.title, { color: theme.text }]}>سجّل دخولك لاستخدام المنصة بالكامل</Text>
           <Text style={[styles.sub, { color: theme.muted }]}>
-            أنت تتصفّح «شنطة التفوق» الآن كزائر للمعاينة فقط. لفتح «سَند AI» والسبورة التفاعلية والدروس والأسئلة والغرف الخاصة، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
+            أنت تتصفّح «شنطة التفوق» الآن كزائر للمعاينة فقط. لفتح «ريان AI» والسبورة التفاعلية والدروس والأسئلة والغرف الخاصة، سجّل دخولك أو أنشئ حسابك المجاني في ثوانٍ.
           </Text>
 
           <TouchableOpacity

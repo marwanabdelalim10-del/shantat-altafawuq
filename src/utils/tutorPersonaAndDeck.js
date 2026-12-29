@@ -186,7 +186,7 @@ export function extractDeckCards(segments = [], lessonTitle = '') {
           front: `وضّح المقصود بـ: ${heading}`,
           back:
             sanadExplain && sanadExplain.length <= 220
-              ? `${ruleText}\n\n💡 توضيح سَند: ${sanadExplain}`
+              ? `${ruleText}\n\n💡 توضيح ريان: ${sanadExplain}`
               : ruleText,
           accent: '#34D399',
         });

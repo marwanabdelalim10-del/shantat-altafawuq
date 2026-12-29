@@ -1215,14 +1215,14 @@ export default function ContinuousMasterBoard({
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={[styles.narrationStatus, { color: palette.accent }]}>
               {activeBeatKind === 'welcome'
-                ? 'سَند يرحّب بك ويمهّد للدرس'
+                ? 'ريان يرحّب بك ويمهّد للدرس'
                 : activeBeatKind === 'opening'
-                  ? 'سَند يقرأ النص الأصلي للدرس الآن'
+                  ? 'ريان يقرأ النص الأصلي للدرس الآن'
                   : activeBeatKind === 'diagram'
-                    ? 'سَند يرسم ويشرح اللوحة التوضيحية الآن'
+                    ? 'ريان يرسم ويشرح اللوحة التوضيحية الآن'
                     : activeBeatKind === 'step'
-                      ? `سَند يكتب ويخطّط النقطة ${(activeStepIndex || 0) + 1} الآن`
-                      : 'سَند يوضّح لك الآن'}
+                      ? `ريان يكتب ويخطّط النقطة ${(activeStepIndex || 0) + 1} الآن`
+                      : 'ريان يوضّح لك الآن'}
             </Text>
             <Text style={[styles.narrationTxt, { color: palette.ink }]} numberOfLines={3}>
               {formatFormulaText(activeSpokenText)}
@@ -1251,11 +1251,11 @@ export default function ContinuousMasterBoard({
             </View>
             <Text style={[styles.emptyTitle, isCompact && { fontSize: 17.5 }, { color: palette.ink }]}>
               {activeBeatKind === 'welcome'
-                ? 'اسمع المقدمة أولاً... ثم يبدأ قلم سَند الكتابة!'
+                ? 'اسمع المقدمة أولاً... ثم يبدأ قلم ريان الكتابة!'
                 : `سبورة «${lessonTitle}» الشاملة جاهزة تمامًا`}
             </Text>
             <Text style={[styles.emptySub, { color: palette.muted }]}>
-              اضغط رمز التشغيل (▶) ليبدأ سَند بالكتابة على نفس السطر والتظليل والتحديد المتزامن مع صوته وتتحرك الصفحة معك تلقائيًا.
+              اضغط رمز التشغيل (▶) ليبدأ ريان بالكتابة على نفس السطر والتظليل والتحديد المتزامن مع صوته وتتحرك الصفحة معك تلقائيًا.
             </Text>
           </View>
         ) : (
@@ -1492,7 +1492,7 @@ export default function ContinuousMasterBoard({
                                   <View style={[styles.sanadNoteHeader, { flexDirection: contentRowDir }]}>
                                     <MaterialCommunityIcons name="creation" size={15} color={palette.noteAccent} />
                                     <Text style={[styles.sanadNoteLabel, { color: palette.noteAccent, textAlign: contentTextAlign }]}>
-                                      توضيح سَند ببساطة:
+                                      توضيح ريان ببساطة:
                                     </Text>
                                   </View>
                                   <Text

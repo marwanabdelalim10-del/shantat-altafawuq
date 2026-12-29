@@ -39,7 +39,7 @@ const PLANS = [
     featured: false,
     features: [
       'بنك الأسئلة الأساسي لصفّك',
-      'تجربة سَند AI (مود هادي)',
+      'تجربة ريان AI (مود هادي)',
       'غرف التحدّي والألعاب التعليمية',
     ],
   },
@@ -80,7 +80,7 @@ const PLANS = [
     featured: false,
     features: [
       'تغطية كاملة حتى نهاية السنة الدراسية',
-      'أعلى حصة عادلة من سَند AI والصوت البشري',
+      'أعلى حصة عادلة من ريان AI والصوت البشري',
       'أكبر توفير مقارنة بالاشتراك الشهري',
       'كل التحديثات والمذكّرات الفاخرة مجانًا',
     ],
@@ -179,13 +179,13 @@ function SubscriptionPlansModal({ visible, theme, user, onClose }) {
           {/* Flagship AI Hero Showcase */}
           <View style={[styles.hero, heroWebStyle]}>
             <View style={styles.heroBadge}>
-              <Text style={styles.heroBadgeTxt}>مدعوم بالذكاء الاصطناعي • سَند AI ✨</Text>
+              <Text style={styles.heroBadgeTxt}>مدعوم بالذكاء الاصطناعي • ريان AI ✨</Text>
             </View>
             <Text style={styles.heroTitle}>
               ذاكر بذكاء اصطناعي يفهمك 24/7 — مش مجرد فيديوهات مسجّلة!
             </Text>
             <Text style={styles.heroSub}>
-              بدل ما تتفرج وتنسى، «سَند AI» بيشرحلك على سبورة تفاعلية بصوت مصري بشري، يختبر تركيزك، يحلّ صور أسئلتك، ويطلعلك تحليل ثغراتك وملف PDF فاخر جاهز للطباعة.
+              بدل ما تتفرج وتنسى، «ريان AI» بيشرحلك على سبورة تفاعلية بصوت مصري بشري، يختبر تركيزك، يحلّ صور أسئلتك، ويطلعلك تحليل ثغراتك وملف PDF فاخر جاهز للطباعة.
             </Text>
             <View style={styles.chipsWrap}>
               {AI_HIGHLIGHTS.map((chip) => (

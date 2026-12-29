@@ -38,7 +38,7 @@ test('Phase 36: ContinuousMasterBoard implements Dark/White board switcher, Slee
     'SleekStylusPen',
     'CalloutCurvedArrow',
     'openingText',
-    'توضيح سَند ببساطة',
+    'توضيح ريان ببساطة',
     "textDecorationStyle: 'wavy'",
     'تحميل السبورة PDF',
     'isStatic={isStaticDiagram}',
@@ -72,7 +72,7 @@ test('Phase 36: Branded PDF export renders openingText (passage & two-hemistich 
     ],
   });
   assert.ok(passageHtml.includes('قطعة من إرادة التغيير'));
-  assert.ok(passageHtml.includes('توضيح سَند:'));
+  assert.ok(passageHtml.includes('توضيح ريان:'));
   assert.ok(passageHtml.includes('استوديو اللافندر الفاخر'));
 
   const poetryHtml = buildLessonPdfHtml({

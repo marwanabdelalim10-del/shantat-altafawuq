@@ -208,9 +208,9 @@ function wrapDocument({ title, badgeA, badgeB, heroTitle, heroSub, mascotCaption
 <body>
   <div class="sheet">
     <div class="watermark">
-      <span>شنطة التفوق • سَند AI</span><span>شنطة التفوق • سَند AI</span>
-      <span>شنطة التفوق • سَند AI</span><span>شنطة التفوق • سَند AI</span>
-      <span>شنطة التفوق • سَند AI</span><span>شنطة التفوق • سَند AI</span>
+      <span>شنطة التفوق • ريان AI</span><span>شنطة التفوق • ريان AI</span>
+      <span>شنطة التفوق • ريان AI</span><span>شنطة التفوق • ريان AI</span>
+      <span>شنطة التفوق • ريان AI</span><span>شنطة التفوق • ريان AI</span>
     </div>
     <div class="content">
       <header class="mag-hero">
@@ -282,7 +282,7 @@ export function buildLessonPdfHtml({
       const points = (Array.isArray(seg?.boardPoints) ? seg.boardPoints : [])
         .map((p, pi) => {
           const note = beats[pi]
-            ? `<div style="margin-top:4px;padding:5px 9px;border-radius:8px;background:rgba(251,146,60,0.14);border-right:3px solid #FB923C;font-size:11.5px;color:#FEF3C7;line-height:1.65;"><strong>توضيح سَند:</strong> ${escapeHtml(beats[pi])}</div>`
+            ? `<div style="margin-top:4px;padding:5px 9px;border-radius:8px;background:rgba(251,146,60,0.14);border-right:3px solid #FB923C;font-size:11.5px;color:#FEF3C7;line-height:1.65;"><strong>توضيح ريان:</strong> ${escapeHtml(beats[pi])}</div>`
             : '';
           return `<li style="margin-bottom:8px;">${escapeHtml(p)}${note}</li>`;
         })
@@ -318,7 +318,7 @@ export function buildLessonPdfHtml({
     mascotCaption: 'السبورة الكاملة معك!',
     mascotSrc,
     bodyHtml: (openingHtml + segsHtml) || `<div class="card card-soft">لم يتم تحميل فقرات الدرس بعد.</div>`,
-    footerRight: 'نسخة الطالب المعتمدة • سَند AI',
+    footerRight: 'نسخة الطالب المعتمدة • ريان AI',
   });
 }
 
@@ -581,7 +581,7 @@ export function buildCampReadinessPdfHtml({
     badgeA: 'تقرير معسكر المراجعة وتصحيح الاختياري والمقالي',
     badgeB: `${subjectName} • ${gradeName}`,
     heroTitle: examTitle,
-    heroSub: 'تصحيح مزدوج (اختياري + مقالي بتوزيعة درجات اللجنة الرسمية) — شنطة التفوق • سَند AI',
+    heroSub: 'تصحيح مزدوج (اختياري + مقالي بتوزيعة درجات اللجنة الرسمية) — شنطة التفوق • ريان AI',
     mascotCaption: pct >= 80 ? 'بطل اللجنة!' : 'معاك للدرجة النهائية!',
     mascotSrc,
     rightExtraHtml: scoreBadge,

@@ -76,7 +76,7 @@ test('phase33: TutorModal, SmartWhiteboard, and CinemaWhiteboardModal wire 5s co
   assert.match(cinemaSrc, /BoardSmartInsightCard/);
   assert.match(smartSrc, /BoardLiveCheckCard/);
   assert.match(smartSrc, /BoardSmartInsightCard/);
-  assert.match(cardSrc, /أنا مركز معاك يا سَند/);
+  assert.match(cardSrc, /أنا مركز معاك يا ريان/);
 
   const apiFiles = fs
     .readdirSync(path.join(ROOT, 'api'))

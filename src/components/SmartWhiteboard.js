@@ -390,7 +390,7 @@ function SmartWhiteboard({
               <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end', gap: 3 }}>
                 <Text style={styles.freshStartTitle}>ابدأ الرسم والشرح التفاعلي على السبورة</Text>
                 <Text style={styles.freshStartSub}>
-                  سَند AI هيرسم المخطط ويكتب القوانين ويشرحها بالصوت خطوة بخطوة قدام عينك
+                  ريان AI هيرسم المخطط ويكتب القوانين ويشرحها بالصوت خطوة بخطوة قدام عينك
                 </Text>
               </View>
             </TouchableOpacity>
@@ -406,7 +406,7 @@ function SmartWhiteboard({
           <View style={styles.openingWaveStage}>
             <View style={styles.openingPulseBadge}>
               <Text style={styles.openingPulseTxt}>
-                🎙️ سَند يمهّد للدرس صوتيًا... سيبدأ كتابة العنوان والشرح المنظّم على السبورة فور انتهاء المقدمة
+                🎙️ ريان يمهّد للدرس صوتيًا... سيبدأ كتابة العنوان والشرح المنظّم على السبورة فور انتهاء المقدمة
               </Text>
             </View>
           </View>
@@ -595,10 +595,10 @@ function SmartWhiteboard({
             <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text style={styles.boardQaHeader}>
                 {boardQaNote.status === 'thinking'
-                  ? `🎙️ سؤالك: «${boardQaNote.question}» — سَند يجهّز الرد...`
+                  ? `🎙️ سؤالك: «${boardQaNote.question}» — ريان يجهّز الرد...`
                   : boardQaNote.writeOnBoard
-                    ? `📌 شرح سَند على السبورة لسؤالك: «${boardQaNote.question}»`
-                    : `🎙️ رد سَند الشفهي (سيُكمل الشرح تلقائيًا):`}
+                    ? `📌 شرح ريان على السبورة لسؤالك: «${boardQaNote.question}»`
+                    : `🎙️ رد ريان الشفهي (سيُكمل الشرح تلقائيًا):`}
               </Text>
               {onResumeLesson ? (
                 <TouchableOpacity onPress={onResumeLesson} style={styles.boardQaResumeBtn}>

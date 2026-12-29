@@ -66,7 +66,7 @@ function PlacementBannerCard({
             onPress={() => onOpenRecommendedLesson && onOpenRecommendedLesson(placementResult.recommendedLesson)}
             style={[styles.primaryBtn, { backgroundColor: theme.brand || '#7C3AED' }]}
           >
-            <Text style={styles.primaryBtnText}>ابدأ الدرس المقترح مع سَند AI</Text>
+            <Text style={styles.primaryBtnText}>ابدأ الدرس المقترح مع ريان AI</Text>
           </TouchableOpacity>
         </View>
       </View>

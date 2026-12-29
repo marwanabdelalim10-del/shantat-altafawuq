@@ -863,7 +863,7 @@ export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onCl
   const [copied, setCopied] = useState(false);
   const url = shareUrl || 'https://shantat-altafawuq.vercel.app';
   const shareText =
-    `جرّب منصة «شنطة التفوق» لطلاب الثانوية العامة والبكالوريا — شرح تفاعلي بالذكاء الاصطناعي مع سَند AI وسبورة ذكية وأسئلة المنهج المصري المعتمد:\n${url}`;
+    `جرّب منصة «شنطة التفوق» لطلاب الثانوية العامة والبكالوريا — شرح تفاعلي بالذكاء الاصطناعي مع ريان AI وسبورة ذكية وأسئلة المنهج المصري المعتمد:\n${url}`;
 
   const openLink = (targetUrl) => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -903,7 +903,7 @@ export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onCl
       onPress: () =>
         openLink(
           `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(
-            'جرّب منصة «شنطة التفوق» — شرح تفاعلي مع سَند AI للمنهج المصري!'
+            'جرّب منصة «شنطة التفوق» — شرح تفاعلي مع ريان AI للمنهج المصري!'
           )}`
         ),
     },
@@ -927,7 +927,7 @@ export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onCl
       onPress: () =>
         openLink(
           `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-            'جرّب منصة «شنطة التفوق» لطلاب الثانوي والبكالوريا مع سَند AI:'
+            'جرّب منصة «شنطة التفوق» لطلاب الثانوي والبكالوريا مع ريان AI:'
           )}&url=${encodeURIComponent(url)}`
         ),
     },
@@ -938,7 +938,7 @@ export function ShareInviteModal({ theme, visible, shareUrl, onNativeShare, onCl
       icon: 'mail',
       onPress: () =>
         openLink(
-          `mailto:?subject=${encodeURIComponent('دعوة لمنصة شنطة التفوق — سَند AI')}&body=${encodeURIComponent(shareText)}`
+          `mailto:?subject=${encodeURIComponent('دعوة لمنصة شنطة التفوق — ريان AI')}&body=${encodeURIComponent(shareText)}`
         ),
     },
     {

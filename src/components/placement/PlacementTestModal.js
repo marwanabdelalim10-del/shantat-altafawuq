@@ -107,7 +107,7 @@ function PlacementTestModal({
               <View style={[styles.tipsBox, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
                 <Text style={[styles.tipLine, { color: theme.text }]}>• الأسئلة موزّعة على وحدات المنهج من السهل للمتقدم.</Text>
                 <Text style={[styles.tipLine, { color: theme.text }]}>• مفيش ضغط وقت — جاوب بهدوء عشان التشخيص يكون دقيق.</Text>
-                <Text style={[styles.tipLine, { color: theme.text }]}>• في الآخر هنرشّحلك الدرس الأنسب تبدأ بيه مع سَند AI.</Text>
+                <Text style={[styles.tipLine, { color: theme.text }]}>• في الآخر هنرشّحلك الدرس الأنسب تبدأ بيه مع ريان AI.</Text>
               </View>
 
               {questions.length > 0 ? (
@@ -268,7 +268,7 @@ function PlacementTestModal({
                 }}
                 style={[styles.primaryBtn, { backgroundColor: theme.brand || '#7C3AED' }]}
               >
-                <Text style={styles.primaryBtnText}>ابدأ شرح الدرس مع سَند AI 🚀</Text>
+                <Text style={styles.primaryBtnText}>ابدأ شرح الدرس مع ريان AI 🚀</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

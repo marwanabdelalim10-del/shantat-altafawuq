@@ -595,7 +595,7 @@ export default function HubScreen({
                   ]
                 : [
                     { key: 'home', label: 'مذاكرتي', icon: 'home' },
-                    { key: 'online', label: 'سَند AI', icon: 'teacher', special: true },
+                    { key: 'online', label: 'ريان AI', icon: 'teacher', special: true },
                     { key: 'ranks', label: 'التحدّي والترتيب', icon: 'trophy' },
                     { key: 'me', label: 'حسابي', icon: 'student' },
                   ]
@@ -682,7 +682,7 @@ export default function HubScreen({
             <View style={{ flex: 1, alignItems: 'flex-end', marginLeft: 10 }}>
               <Text style={{ fontSize: 13.5, fontWeight: '800', color: theme.text }}>وضع التصفح كزائر</Text>
               <Text style={{ fontSize: 12, fontWeight: '600', color: theme.teal || theme.primary, textAlign: 'right' }}>
-                تصفّح مجاني للمعاينة فقط — سجّل دخولك لفتح سَند AI والدروس والأسئلة والغرف
+                تصفّح مجاني للمعاينة فقط — سجّل دخولك لفتح ريان AI والدروس والأسئلة والغرف
               </Text>
             </View>
           </TouchableOpacity>
@@ -815,7 +815,7 @@ export default function HubScreen({
                       >
                         <AppIcon name="teacher" size={16} color="#C4B5FD" />
                         <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '700' }}>
-                          سَند AI • شرح تفاعلي
+                          ريان AI • شرح تفاعلي
                         </Text>
                       </TouchableOpacity>
                     ) : null}
@@ -996,7 +996,7 @@ export default function HubScreen({
                           onPress={() => onOpenTutor()}
                         >
                           <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.teal || theme.primary }}>
-                            اسأل سَند AI ‹
+                            اسأل ريان AI ‹
                           </Text>
                         </TouchableOpacity>
                       ) : null}
@@ -1349,7 +1349,7 @@ export default function HubScreen({
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={{ fontSize: 15, fontWeight: '800', color: '#F5F3FF' }}>
-                    حصة الأسبوع مع سَند AI ({currentSubjName})
+                    حصة الأسبوع مع ريان AI ({currentSubjName})
                   </Text>
                   <Text style={{ fontSize: 12, fontWeight: '600', color: '#C4B5FD' }}>
                     شرح صوتي + سبورة ذكية + مناقشة وحل أسئلة الدرس
@@ -1773,7 +1773,7 @@ export default function HubScreen({
                 ]
               : [
                   { key: 'home', label: 'مذاكرتي', icon: 'home' },
-                  { key: 'online', label: 'سَند AI', icon: 'teacher', special: true },
+                  { key: 'online', label: 'ريان AI', icon: 'teacher', special: true },
                   { key: 'ranks', label: 'التحدّي', icon: 'trophy' },
                   { key: 'me', label: 'حسابي', icon: 'student' },
                 ]
