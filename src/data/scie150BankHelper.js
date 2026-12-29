@@ -434,8 +434,14 @@ export function build3x50Term1Bank({
   liveQuestions = [],
   campQuestions = [],
   curatedQuestions = CURATED_2027_BOOKLET_QUESTIONS,
+  allowedUnits = ['U01', 'U02'],
   shuffleSeed = 1,
 } = {}) {
+  const allowedSet = new Set(
+    (Array.isArray(allowedUnits) && allowedUnits.length > 0 ? allowedUnits : ['U01', 'U02']).map((u) =>
+      String(u || '').toUpperCase()
+    )
+  );
   const seenIds = new Set();
   const seenStems = new Set();
   const pool = [];
@@ -445,9 +451,11 @@ export function build3x50Term1Bank({
     const type = String(q.type || q.questionType || 'mcq').toLowerCase();
     if (type !== 'mcq' && type !== 'choice') return;
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
-    const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
-    // STRICT Term 1 Gate: NEVER accept U03 or U04!
-    if (slug.includes('-u03-') || slug.includes('-u04-') || uCode === 'U03' || uCode === 'U04') return;
+    const uCodeRaw = String(q.unitCode || q.unit_code || '').toUpperCase();
+    const slugUnitMatch = slug.match(/-(u\d{2})-/i);
+    const inferredUnit = uCodeRaw || (slugUnitMatch ? slugUnitMatch[1].toUpperCase() : 'U01');
+    // STRICT Term 1 Gate: NEVER accept units outside `allowedUnits`!
+    if (!allowedSet.has(inferredUnit)) return;
     if (!Array.isArray(q.options) || q.options.length < 4) return;
     const qText = String(q.question || q.question_text || '').trim();
     if (qText.length < 12) return;
@@ -465,7 +473,7 @@ export function build3x50Term1Bank({
       origin,
       difficulty: String(q.difficulty || 'medium').toLowerCase(),
       groupHint: q.groupHint || null,
-      unitCode: uCode || (slug.includes('-u02-') ? 'U02' : 'U01'),
+      unitCode: inferredUnit,
       lessonSlug: slug,
       conceptTag: q.conceptTag || q.skillTag || '',
       question: qText,

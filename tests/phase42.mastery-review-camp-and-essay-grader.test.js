@@ -429,3 +429,42 @@ test('Phase 42: Philosophy & Logic 1st Sec Term 1 Camp covers all 8 official U01
   assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
   assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
 });
+
+test('Phase 42: Math 1st Sec Term 1 Camp covers all 17 official U01-U04 lessons with zero Term 2 (U05-U09) leakage & registers cleanly', async () => {
+  const {
+    MATH_1SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_MATH_SLUGS,
+    CURATED_MATH_1SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedMath1SecCamp.js');
+  const {
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(OFFICIAL_TERM1_MATH_SLUGS.length, 17);
+  assert.ok(getMasteryCampForSubject('1sec', 'math'));
+  assert.ok(getMasteryCampForSubject('1bac', 'math'));
+  assert.equal(getCuratedBankQuestionsForCamp(MATH_1SEC_TERM1_CAMP.campId).length, CURATED_MATH_1SEC_BANK_QUESTIONS.length);
+
+  const serialized = JSON.stringify(MATH_1SEC_TERM1_CAMP);
+  assert.ok(!/-u05-|-u06-|-u07-|-u08-|-u09-/i.test(serialized), 'Zero Term 2 (U05-U09) leakage allowed in Math Term 1 Camp');
+
+  assert.equal(MATH_1SEC_TERM1_CAMP.parts.length, 4);
+  const covered = new Set();
+  for (const part of MATH_1SEC_TERM1_CAMP.parts) {
+    assert.ok(['U01', 'U02', 'U03', 'U04'].includes(part.unitCode));
+    part.lessonSlugs.forEach((s) => covered.add(s));
+    const pMcqs = part.partExam.questions.filter((q) => q.type === 'mcq');
+    const pEssays = part.partExam.questions.filter((q) => q.type === 'essay');
+    assert.equal(pMcqs.length, 10, `${part.id} must have 10 MCQs`);
+    assert.equal(pEssays.length, 2, `${part.id} must have 2 Essays`);
+    assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+  }
+  for (const slug of OFFICIAL_TERM1_MATH_SLUGS) {
+    assert.ok(covered.has(slug), `Missing Math Term 1 slug: ${slug}`);
+  }
+  const fin = MATH_1SEC_TERM1_CAMP.finalTermExam;
+  assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+  assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+  assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+});

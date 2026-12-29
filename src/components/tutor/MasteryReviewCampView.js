@@ -261,15 +261,21 @@ export default function MasteryReviewCampView({
     return [...partMcqs, ...finMcqs];
   }, [camp]);
 
+  const allowedTermUnits = useMemo(
+    () => (Array.isArray(camp?.allowedTermUnits) && camp.allowedTermUnits.length > 0 ? camp.allowedTermUnits : ['U01', 'U02']),
+    [camp]
+  );
+
   const bank150Data = useMemo(
     () =>
       build3x50Term1Bank({
         liveQuestions: bank150LivePool,
         campQuestions: campExamMcqs,
         curatedQuestions: getCuratedBankQuestionsForCamp(camp?.campId),
+        allowedUnits: allowedTermUnits,
         shuffleSeed: bank150ShuffleSeed,
       }),
-    [bank150LivePool, campExamMcqs, camp?.campId, bank150ShuffleSeed]
+    [bank150LivePool, campExamMcqs, camp?.campId, allowedTermUnits, bank150ShuffleSeed]
   );
 
   const totalCoveredLessonsCount = useMemo(() => {
@@ -282,26 +288,19 @@ export default function MasteryReviewCampView({
     if (bank150Loaded || bank150Loading) return;
     setBank150Loading(true);
     try {
-      const [u1Res, u2Res] = await Promise.all([
-        fetchQuestionsFromSupabase({
-          unitCode: 'U01',
-          grade: 'g10',
-          subjectCode: camp?.subjectCode || 'SCIE',
-          questionType: 'mcq',
-          limit: 120,
-        }),
-        fetchQuestionsFromSupabase({
-          unitCode: 'U02',
-          grade: 'g10',
-          subjectCode: camp?.subjectCode || 'SCIE',
-          questionType: 'mcq',
-          limit: 100,
-        }),
-      ]);
-      const combined = [
-        ...(Array.isArray(u1Res?.questions) ? u1Res.questions : []),
-        ...(Array.isArray(u2Res?.questions) ? u2Res.questions : []),
-      ];
+      const perUnitLimit = allowedTermUnits.length > 2 ? 60 : 110;
+      const responses = await Promise.all(
+        allowedTermUnits.map((unitCode) =>
+          fetchQuestionsFromSupabase({
+            unitCode,
+            grade: 'g10',
+            subjectCode: camp?.subjectCode || 'SCIE',
+            questionType: 'mcq',
+            limit: perUnitLimit,
+          })
+        )
+      );
+      const combined = responses.flatMap((res) => (Array.isArray(res?.questions) ? res.questions : []));
       setBank150LivePool(combined);
       setBank150Loaded(true);
     } finally {
