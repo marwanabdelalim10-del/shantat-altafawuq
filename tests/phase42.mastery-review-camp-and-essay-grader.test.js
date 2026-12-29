@@ -310,3 +310,30 @@ test('Phase 42: Azure SSML persona prosody (calm/fun/strict) and filler bridges 
   assert.ok(voiceSrc.includes('export function getPersonaFillerBridge'));
   assert.ok(voiceSrc.includes('tutorMode: safeMode'));
 });
+
+test('Phase 42: Moataz smart Q&A reactions classify repeated, exam-important, and normal questions + comprehension feedback', async () => {
+  const {
+    pickMoatazQaReaction,
+    pickMoatazFeedbackReaction,
+    MOATAZ_REACTIONS,
+  } = await import('../src/data/moatazVoiceReactions.js');
+
+  const rep = pickMoatazQaReaction({ question: 'ليه الماء يغلي عند 100؟', qaCached: true });
+  assert.equal(rep.bucket, 'qa_repeated');
+  assert.ok(rep.audioPath.includes('/audio/moataz/reactions/'));
+
+  const imp = pickMoatazQaReaction({ question: 'احسب قيمة pH في الامتحان', qaCached: false });
+  assert.equal(imp.bucket, 'qa_exam_important');
+
+  const norm = pickMoatazQaReaction({ question: 'ممكن توضح الكلمة دي؟', qaCached: false });
+  assert.equal(norm.bucket, 'qa_normal');
+
+  const yes = pickMoatazFeedbackReaction('understood_yes', 1);
+  assert.equal(yes.bucket, 'understood_yes');
+  assert.ok(yes.text.length > 10);
+
+  const no = pickMoatazFeedbackReaction('understood_no', 0);
+  assert.equal(no.bucket, 'understood_no');
+  assert.ok(!/(فاشل|غبي|متأخر)/.test(no.text));
+  assert.ok(MOATAZ_REACTIONS.rescue_cheer.length >= 1);
+});

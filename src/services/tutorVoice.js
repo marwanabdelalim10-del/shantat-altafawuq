@@ -75,6 +75,49 @@ export async function resolveStaticAudioUrl(rawText, { voice = 'shakir', tutorMo
   return relPath.startsWith('http') ? relPath : `${PUBLIC_APP_URL}${relPath}`;
 }
 
+/**
+ * Plays a short pre-recorded static reaction MP3 (e.g. `/audio/moataz/reactions/qa_normal_1.mp3`)
+ * at 0ms with ZERO live TTS API calls and ZERO robotic browser fallback!
+ */
+export async function playStaticClipUrl(relPath, { rate = 1, onStart, onEnd } = {}) {
+  if (!relPath || typeof window === 'undefined' || typeof window.Audio !== 'function') {
+    if (onEnd) onEnd(false);
+    return false;
+  }
+  stopTutorSpeech();
+  const mySession = activeSessionId;
+  const fullUrl = relPath.startsWith('http') ? relPath : `${PUBLIC_APP_URL}${relPath}`;
+  try {
+    const audio = sharedAudioEl || new window.Audio();
+    sharedAudioEl = audio;
+    audio.muted = false;
+    audio.volume = 1;
+    audio.src = fullUrl;
+    audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
+    activeAudioEl = audio;
+    audio.onplay = () => {
+      if (mySession === activeSessionId && onStart) onStart();
+    };
+    audio.onended = () => {
+      if (mySession === activeSessionId) {
+        activeAudioEl = null;
+        if (onEnd) onEnd(true);
+      }
+    };
+    audio.onerror = () => {
+      if (mySession === activeSessionId) {
+        activeAudioEl = null;
+        if (onEnd) onEnd(false);
+      }
+    };
+    await audio.play();
+    return true;
+  } catch {
+    if (mySession === activeSessionId && onEnd) onEnd(false);
+    return false;
+  }
+}
+
 // Persona-aware 0ms filler bridges (played instantly when student releases Spacebar Push-to-Talk!)
 export const PERSONA_FILLER_BRIDGES = {
   calm: [

@@ -1,0 +1,151 @@
+// Smart Pre-Recorded Voice Reaction Library for Official Unified Voice ("معتز" — Egyptian Motivating Teacher)
+// Pure JS (Zero JSX) so Node unit tests can import directly.
+// Audio files live under `/audio/moataz/reactions/<id>.mp3` (or `.wav`) once downloaded from lahajati.ai.
+
+export const MOATAZ_REACTIONS = {
+  // 1) Student asked a regular question -> reply appears on smart whiteboard
+  qa_normal: [
+    {
+      id: 'qa_normal_1',
+      badge: 'سؤال ممتاز 💡',
+      text: 'سؤال ممتاز! بص على الحل قدامك على السبورة.',
+      audioPath: '/audio/moataz/reactions/qa_normal_1.mp3',
+    },
+    {
+      id: 'qa_normal_2',
+      badge: 'سؤال ذكي 💡',
+      text: 'سؤال ذكي جدًا! خلينا نشوف الحل خطوة بخطوة قدامك.',
+      audioPath: '/audio/moataz/reactions/qa_normal_2.mp3',
+    },
+    {
+      id: 'qa_normal_3',
+      badge: 'تفكير ممتاز 💡',
+      text: 'أيوة كده، بحب الأسئلة اللي بتشغّل الدماغ! بص على الشرح على السبورة.',
+      audioPath: '/audio/moataz/reactions/qa_normal_3.mp3',
+    },
+  ],
+
+  // 2) Student asked a frequently asked / cached question
+  qa_repeated: [
+    {
+      id: 'qa_repeated_1',
+      badge: 'سؤال شائع بين الطلاب ⭐',
+      text: 'السؤال ده سأله طلاب كتير قبل كده وهو من أكتر النقاط اللي بتلخبط — بص على الخلاصة المضمونة قدامك على السبورة!',
+      audioPath: '/audio/moataz/reactions/qa_repeated_1.mp3',
+    },
+    {
+      id: 'qa_repeated_2',
+      badge: 'سؤال متكرر ومهم ⭐',
+      text: 'جميل إنك سألت السؤال ده! طلاب كتير بيقفوا عنده — اقرا الخلاصة الواضحة دي قدامك على السبورة.',
+      audioPath: '/audio/moataz/reactions/qa_repeated_2.mp3',
+    },
+  ],
+
+  // 3) Student asked about a high-yield exam trap, formula, or "علل/قارن/احسب"
+  qa_exam_important: [
+    {
+      id: 'qa_exam_important_1',
+      badge: 'سؤال امتحاني مهم جدًا 🎯',
+      text: 'إيدك على الكنز! السؤال ده مهم جدًا وبيتكرر في امتحانات آخر الترم — ركّز في الحل اللي قدامك على السبورة!',
+      audioPath: '/audio/moataz/reactions/qa_exam_important_1.mp3',
+    },
+    {
+      id: 'qa_exam_important_2',
+      badge: 'نقطة امتحان مضمونة 🎯',
+      text: 'برافو عليك لقطت تريكة امتحان حقيقية! شوف خطوات الحل المضمونة قدامك على السبورة.',
+      audioPath: '/audio/moataz/reactions/qa_exam_important_2.mp3',
+    },
+  ],
+
+  // 4) Student clicked "✔ أيوة فهمت — كمّل الشرح"
+  understood_yes: [
+    {
+      id: 'understood_yes_1',
+      badge: 'عاش يا بطل! 🚀',
+      text: 'عاش يا بطل! هو ده الكلام — يلا نكمّل من مكان ما وقفنا!',
+      audioPath: '/audio/moataz/reactions/understood_yes_1.mp3',
+    },
+    {
+      id: 'understood_yes_2',
+      badge: 'ثبتت الفكرة! 🌟',
+      text: 'الله ينور عليك! ثبتت الفكرة مية في المية، يلا نكمّل الدرس!',
+      audioPath: '/audio/moataz/reactions/understood_yes_2.mp3',
+    },
+    {
+      id: 'understood_yes_3',
+      badge: 'ممتاز جدًا! 🏆',
+      text: 'برافو عليك! طول ما أنت مركز كده الدرجة النهائية في جيبك — نكمّل!',
+      audioPath: '/audio/moataz/reactions/understood_yes_3.mp3',
+    },
+  ],
+
+  // 5) Student clicked "🔄 لسه مش واضحة — بسّطهالي أكتر" (ALWAYS supportive, zero negative tone!)
+  understood_no: [
+    {
+      id: 'understood_no_1',
+      badge: 'ولا يهمك، هنبسّطها سوا 🤝',
+      text: 'ولا يهمك خالص يا بطل، ده طبيعي جدًا! خليني أشرحهالك بمثال تاني أسهل بكتير من حياتنا اليومية.',
+      audioPath: '/audio/moataz/reactions/understood_no_1.mp3',
+    },
+    {
+      id: 'understood_no_2',
+      badge: 'بسيطة جدًا، نعيدها بأسلوب أسهل 🤝',
+      text: 'بسيطة جدًا، ما تشيلش هم! هعيدهالك بطريقة تانية أبسط خطوة بخطوة على السبورة.',
+      audioPath: '/audio/moataz/reactions/understood_no_2.mp3',
+    },
+  ],
+
+  // 6) Bonus motivational milestone clips (Rescue, Essay 2/2, Part Complete)
+  rescue_cheer: [
+    {
+      id: 'rescue_cheer_1',
+      badge: 'مسكت الفخ! 🛡️',
+      text: 'شفت إزاي؟ وقعت في الفخ مرة ومسكته المرة التانية — عمرك ما هتغلط فيه في اللجنة!',
+      audioPath: '/audio/moataz/reactions/rescue_cheer_1.mp3',
+    },
+  ],
+  essay_full_mark: [
+    {
+      id: 'essay_full_mark_1',
+      badge: 'درجة نهائية في المقالي 🏆',
+      text: 'إجابة نموذجية تستاهل الدرجة النهائية في اللجنة! استمر يا بطل!',
+      audioPath: '/audio/moataz/reactions/essay_full_mark_1.mp3',
+    },
+  ],
+  part_complete_cheer: [
+    {
+      id: 'part_complete_cheer_1',
+      badge: 'أتممت الجزء بنجاح 🎉',
+      text: 'وحش! قفّلت الجزء ده بامتياز — جاهز تدخل الجزء اللي بعده وتكسّر الدنيا؟',
+      audioPath: '/audio/moataz/reactions/part_complete_cheer_1.mp3',
+    },
+  ],
+};
+
+const EXAM_IMPORTANT_RE =
+  /(امتحان|علل|فسر|قارن|احسب|قانون|معادل|تريك|فخ|درجة|pH|كثاف|حرار|ضغط|أوزون|احتباس|أسموز|تروبوسفير|ستراتوسفير)/i;
+
+/**
+ * Picks the smartest Moataz reaction clip based on whether the question is:
+ *  - High-yield exam/formula question -> `qa_exam_important`
+ *  - Frequently asked (cached in Q&A bank) -> `qa_repeated`
+ *  - Normal student question -> `qa_normal`
+ */
+export function pickMoatazQaReaction({ question = '', reply = '', qaCached = false, seed = 0 } = {}) {
+  const combined = `${question} ${reply}`;
+  let bucket = 'qa_normal';
+  if (qaCached) {
+    bucket = 'qa_repeated';
+  } else if (EXAM_IMPORTANT_RE.test(combined)) {
+    bucket = 'qa_exam_important';
+  }
+  const list = MOATAZ_REACTIONS[bucket] || MOATAZ_REACTIONS.qa_normal;
+  const idx = Math.abs(Number(seed) || 0) % list.length;
+  return { bucket, ...list[idx] };
+}
+
+export function pickMoatazFeedbackReaction(kind = 'understood_yes', seed = 0) {
+  const list = MOATAZ_REACTIONS[kind] || MOATAZ_REACTIONS.understood_yes;
+  const idx = Math.abs(Number(seed) || 0) % list.length;
+  return { bucket: kind, ...list[idx] };
+}

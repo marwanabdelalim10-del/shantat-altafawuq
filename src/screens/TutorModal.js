@@ -15,11 +15,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppIcon from '../components/AppIcon';
 import TutorMascot from '../components/TutorMascot';
 import SmartWhiteboard from '../components/SmartWhiteboard';
-import TutorModePicker, {
+import {
   getPersonaWelcomeText,
   adaptSpokenBeatToPersona,
   getPersonaSpeechRateMultiplier,
 } from '../components/tutor/TutorModePicker';
+import {
+  pickMoatazQaReaction,
+  pickMoatazFeedbackReaction,
+} from '../data/moatazVoiceReactions';
 import LessonCheckpointCard from '../components/tutor/LessonCheckpointCard';
 import LessonArrowMapCard from '../components/tutor/LessonArrowMapCard';
 import CinemaWhiteboardModal from '../components/tutor/CinemaWhiteboardModal';
@@ -41,6 +45,7 @@ import {
   stopTutorSpeech,
   unlockTutorAudio,
   prefetchTutorAudio,
+  playStaticClipUrl,
   normalizeArabicMathSpeech,
 } from '../services/tutorVoice';
 import {
@@ -369,24 +374,6 @@ export default function TutorModal({
     const correct = vals.filter((v) => v?.isCorrect).length;
     return { answered, correct };
   }, [checkpointResults]);
-
-  const handleChangeTutorMode = (nextMode) => {
-    if (nextMode === tutorMode) return;
-    beatSessionRef.current += 1;
-    hasStartedInteractingRef.current = false;
-    stopTutorSpeech();
-    setIsLessonPlaying(false);
-    setIsPreparingVoice(false);
-    setMascotState('idle');
-    setSegmentCompleted(false);
-    setRevealedCount(0);
-    setPausedBeatIdx(0);
-    setLiveInteraction(null);
-    setCheckpointResults({});
-    setStepTab('explain');
-    setTutorMode(nextMode);
-    AsyncStorage.setItem('@shantat_tutor_mode_v1', nextMode).catch(() => {});
-  };
 
   const handleCheckpointAnswer = (idx, resObj) => {
     setCheckpointResults((prev) => ({ ...prev, [idx]: resObj }));
@@ -1184,8 +1171,9 @@ export default function TutorModal({
     playBeatAt(beats, startIdx, myId);
   };
 
-  // Answer student interruption RIGHT on the chalkboard (verbal-only OR chalk note on board), then auto-resume!
-  const handleInlineBoardQuestion = async (rawQuestion) => {
+  // Answer student voice/text interruption RIGHT on the smart whiteboard as structured text,
+  // play a short pre-recorded Moataz voice reaction (0ms, $0 live TTS), and ask "هل فهمت الإجابة؟"
+  const handleInlineBoardQuestion = async (rawQuestion, { isSimplification = false } = {}) => {
     const qText = String(rawQuestion || '').trim();
     if (!qText || sendingChat) return;
     const shouldResume = shouldAutoResumeAfterQaRef.current || pausedBeatIdx > 0;
@@ -1201,7 +1189,10 @@ export default function TutorModal({
       status: 'thinking',
       question: qText,
       answer: '',
-      writeOnBoard: false,
+      badge: isSimplification ? 'جاري التبسيط بمثال حياتي سهل…' : 'جاري تجهيز الحل على السبورة…',
+      reactionText: '',
+      shouldResume,
+      writeOnBoard: true,
     });
 
     const nextHistory = [...chatHistory, { role: 'user', text: qText, imageUri: null }];
@@ -1213,7 +1204,7 @@ export default function TutorModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'chat',
-          tutorMode,
+          tutorMode: 'calm',
           userId: user?.id || user?.identifier || '',
           gradeId: gradeObj.id,
           subjectId: subjObj.id,
@@ -1231,58 +1222,107 @@ export default function TutorModal({
         setDailyRemaining(data.dailyQuota.remaining);
       }
       const reply =
-        data?.reply || 'سؤال ممتاز يا بطل! الفكرة ببساطة مرتبطة بالعلاقة الأساسية للدرس، ويلا نكمّل الشرح مع بعض.';
+        data?.reply || 'سؤال ممتاز يا بطل! الفكرة ببساطة مرتبطة بالعلاقة الأساسية للدرس، اقرا الخطوات دي وقولي لو واضحة.';
+      const reaction = pickMoatazQaReaction({
+        question: qText,
+        reply,
+        qaCached: Boolean(data?.qaCached),
+        seed: nextHistory.length,
+      });
+
       const needsBoardWriting =
         /(سبورة|اكتب|مثال|قانون|معادلة|رسم|وضح|خطوات|فرق|قارن|برهان|استنتاج)/.test(qText) ||
-        /[=→←∝÷×]/.test(reply);
+        /[=→←∝÷×]/.test(reply) ||
+        true;
 
       setChatHistory((prev) => [...prev, { role: 'tutor', text: reply, qaCached: Boolean(data?.qaCached) }]);
       setBoardQaNote({
         status: 'answering',
         question: qText,
         answer: reply,
+        badge: isSimplification ? 'شرح أبسط بمثال حياتي 💡' : reaction.badge,
+        reactionText: isSimplification ? '' : reaction.text,
+        reactionAudioPath: reaction.audioPath,
+        shouldResume,
         writeOnBoard: needsBoardWriting,
       });
       setSendingChat(false);
 
-      const autoContinue = () => {
-        setMascotState('idle');
-        if (shouldResume) {
-          setTimeout(() => {
-            resumeLessonFromCurrentSpot();
-          }, 650);
-        }
-      };
-
-      if (voiceEnabled) {
-        const talkEmotion = resolveTalkingEmotion(reply);
-        speakTutorText(reply, {
-          voice: voicePersona,
+      // Play ONLY the short pre-recorded Moataz voice reaction (zero live TTS cost, zero robot voice!)
+      if (voiceEnabled && !isSimplification && reaction?.audioPath) {
+        playStaticClipUrl(reaction.audioPath, {
           rate: speechRate,
-          onProvider: () => {},
-          onStart: () => setMascotState(talkEmotion),
-          onEnd: autoContinue,
+          onStart: () => setMascotState('talking_fun'),
+          onEnd: () => setMascotState('idle'),
         });
       } else {
         setMascotState('idle');
-        if (shouldResume) {
-          setTimeout(autoContinue, 3200);
-        }
       }
     } catch {
-      const fallback = 'تعذر الاتصال اللحظي — هنكمّل الشرح دلوقتي وتقدر تسألني تاني في أي لحظة.';
+      const fallback = 'تعذر الاتصال اللحظي — تقدر تكمّل الشرح دلوقتي أو تسألني تاني في أي لحظة.';
       setBoardQaNote({
         status: 'answering',
         question: qText,
         answer: fallback,
+        badge: 'تنبيه اتصال',
+        reactionText: '',
+        shouldResume,
         writeOnBoard: false,
       });
       setSendingChat(false);
       setMascotState('idle');
-      if (shouldResume) {
-        setTimeout(() => resumeLessonFromCurrentSpot(), 1200);
-      }
     }
+  };
+
+  // Interactive Comprehension Loop ("هل فهمت الإجابة؟")
+  const handleQaUnderstood = () => {
+    const resumeFlag = Boolean(boardQaNote?.shouldResume || pausedBeatIdx > 0);
+    const cheer = pickMoatazFeedbackReaction('understood_yes', chatHistory.length);
+    setMascotState('celebrating');
+    setBoardQaNote((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'understood',
+            badge: cheer.badge,
+            reactionText: cheer.text,
+          }
+        : null
+    );
+    const finishResume = () => {
+      setMascotState('idle');
+      setBoardQaNote(null);
+      if (resumeFlag) {
+        setTimeout(() => resumeLessonFromCurrentSpot(), 350);
+      }
+    };
+    if (voiceEnabled && cheer?.audioPath) {
+      playStaticClipUrl(cheer.audioPath, {
+        rate: speechRate,
+        onStart: () => setMascotState('celebrating'),
+        onEnd: (played) => {
+          setTimeout(finishResume, played ? 350 : 1200);
+        },
+      });
+    } else {
+      setTimeout(finishResume, 1100);
+    }
+  };
+
+  const handleQaNeedsSimpler = () => {
+    const prevQuestion = boardQaNote?.question || lessonTitle;
+    const support = pickMoatazFeedbackReaction('understood_no', chatHistory.length);
+    if (voiceEnabled && support?.audioPath) {
+      playStaticClipUrl(support.audioPath, {
+        rate: speechRate,
+        onStart: () => setMascotState('talking'),
+        onEnd: () => setMascotState('idle'),
+      });
+    }
+    handleInlineBoardQuestion(
+      `أنا لسه مش فاهم النقطة دي كويس: «${prevQuestion}» — بسّطهالي جدًا بمثال سهل من حياتنا اليومية وفي 3 نقط قصيرة واضحة جدًا.`,
+      { isSimplification: true }
+    );
   };
 
   // Auto-open initialQuestion (from "اشرحلي غلطتي على السبورة")
@@ -1606,7 +1646,25 @@ export default function TutorModal({
               </View>
 
               <View style={{ flex: isTabletSplit ? 1 : 0, width: isTabletSplit ? undefined : '100%', gap: 9 }}>
-                <TutorModePicker theme={theme} mode={tutorMode} onChange={handleChangeTutorMode} />
+                {/* Unified Official Teacher Voice Badge ("معتز") — Zero 3-mode clutter! */}
+                <View
+                  style={{
+                    flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 7,
+                    paddingHorizontal: 10,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(124, 58, 237, 0.14)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(167, 139, 250, 0.45)',
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '900', color: theme.brand || '#A78BFA' }}>
+                    🎙️ المعلّم الرسمي: بصوت «معتز»
+                  </Text>
+                </View>
 
                 {/* Control 1: Unified Primary Button — ابدأ الدرس / إيقاف / كمّل الدرس */}
                 <TouchableOpacity
@@ -1713,6 +1771,167 @@ export default function TutorModal({
 
             {/* RIGHT 65%: Live Synced SmartWhiteboard + Discussion / Practice */}
             <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+
+          {/* INTERACTIVE VOICE-TO-BOARD Q&A CARD + COMPREHENSION CHECK ("هل فهمت الإجابة؟") */}
+          {boardQaNote && (
+            <View
+              style={{
+                borderRadius: 18,
+                borderWidth: 1.5,
+                borderColor: boardQaNote.status === 'understood' ? '#34D399' : '#A78BFA',
+                backgroundColor: boardTheme === 'white' ? '#F8FAFC' : '#131B33',
+                padding: 15,
+                gap: 10,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor:
+                      boardQaNote.status === 'understood'
+                        ? 'rgba(52, 211, 153, 0.18)'
+                        : 'rgba(167, 139, 250, 0.2)',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: '900',
+                      color: boardQaNote.status === 'understood' ? '#10B981' : '#A78BFA',
+                    }}
+                  >
+                    {boardQaNote.badge || 'رد سَند على السبورة 💡'}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setBoardQaNote(null)} style={{ padding: 4 }}>
+                  <AppIcon name="close" size={15} color={boardTheme === 'white' ? '#475569' : '#94A3B8'} />
+                </TouchableOpacity>
+              </View>
+
+              {boardQaNote.question ? (
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '800',
+                    color: boardTheme === 'white' ? '#475569' : '#CBD5E1',
+                    textAlign: 'right',
+                  }}
+                >
+                  سؤالك: «{boardQaNote.question}»
+                </Text>
+              ) : null}
+
+              {boardQaNote.reactionText ? (
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: '900',
+                    color: boardQaNote.status === 'understood' ? '#10B981' : '#38BDF8',
+                    textAlign: 'right',
+                  }}
+                >
+                  🎙️ {boardQaNote.reactionText}
+                </Text>
+              ) : null}
+
+              {boardQaNote.status === 'thinking' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#94A3B8' }}>
+                    جاري كتابة الإجابة المنظمة على السبورة...
+                  </Text>
+                  <ActivityIndicator size="small" color="#A78BFA" />
+                </View>
+              ) : boardQaNote.answer ? (
+                <Text
+                  style={{
+                    fontSize: 14.5,
+                    fontWeight: '700',
+                    lineHeight: 24,
+                    color: boardTheme === 'white' ? '#0F172A' : '#F8FAFC',
+                    textAlign: 'right',
+                  }}
+                >
+                  {formatFormulaText(boardQaNote.answer)}
+                </Text>
+              ) : null}
+
+              {boardQaNote.status === 'answering' && (
+                <View
+                  style={{
+                    borderTopWidth: 1,
+                    borderTopColor: 'rgba(148, 163, 184, 0.22)',
+                    paddingTop: 10,
+                    gap: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '900',
+                      color: boardTheme === 'white' ? '#334155' : '#E2E8F0',
+                      textAlign: 'right',
+                    }}
+                  >
+                    هل فهمت الإجابة؟
+                  </Text>
+                  <View
+                    style={{
+                      flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={handleQaUnderstood}
+                      style={{
+                        flex: 1,
+                        minWidth: 160,
+                        backgroundColor: '#059669',
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>
+                        ✔ أيوة فهمت — كمّل الشرح
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={handleQaNeedsSimpler}
+                      style={{
+                        flex: 1,
+                        minWidth: 160,
+                        backgroundColor: 'rgba(249, 115, 22, 0.16)',
+                        borderWidth: 1.5,
+                        borderColor: '#FB923C',
+                        paddingVertical: 10,
+                        paddingHorizontal: 14,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '900', color: '#FB923C' }}>
+                        🔄 لسه مش واضحة — بسّطهالي أكتر
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
 
           {/* TAB 1: EXPLAIN + CHALKBOARD (OR 4-PART MASTERY REVIEW CAMP WHEN ACTIVE) */}
           {stepTab === 'explain' && isCampModeActive && masteryCamp && (
