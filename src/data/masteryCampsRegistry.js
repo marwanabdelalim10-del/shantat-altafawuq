@@ -55,6 +55,18 @@ import {
   BIOLOGY_2SEC_TERM1_CAMP,
   CURATED_BIOL_2SEC_BANK_QUESTIONS,
 } from './curatedBiology2SecCamp.js';
+import {
+  HISTORY_2SEC_TERM1_CAMP,
+  CURATED_HIST_2SEC_BANK_QUESTIONS,
+} from './curatedHistory2SecCamp.js';
+import {
+  GEOGRAPHY_2SEC_TERM1_CAMP,
+  CURATED_GEOG_2SEC_BANK_QUESTIONS,
+} from './curatedGeography2SecCamp.js';
+import {
+  PSYCHOLOGY_2SEC_TERM1_CAMP,
+  CURATED_PSYC_2SEC_BANK_QUESTIONS,
+} from './curatedPsychology2SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -71,6 +83,9 @@ export const ALL_MASTERY_CAMPS = [
   ARABIC_2SEC_TERM1_CAMP,
   ENGLISH_2SEC_TERM1_CAMP,
   BIOLOGY_2SEC_TERM1_CAMP,
+  HISTORY_2SEC_TERM1_CAMP,
+  GEOGRAPHY_2SEC_TERM1_CAMP,
+  PSYCHOLOGY_2SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -98,6 +113,10 @@ const NORMALIZE_SUBJ_MAP = {
   chem: 'chemistry',
   biology: 'biology',
   biol: 'biology',
+  geography: 'geography',
+  geog: 'geography',
+  psychology: 'psychology',
+  psyc: 'psychology',
 };
 
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
@@ -154,6 +173,15 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === BIOLOGY_2SEC_TERM1_CAMP.campId) {
     return CURATED_BIOL_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === HISTORY_2SEC_TERM1_CAMP.campId) {
+    return CURATED_HIST_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === GEOGRAPHY_2SEC_TERM1_CAMP.campId) {
+    return CURATED_GEOG_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === PSYCHOLOGY_2SEC_TERM1_CAMP.campId) {
+    return CURATED_PSYC_2SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;

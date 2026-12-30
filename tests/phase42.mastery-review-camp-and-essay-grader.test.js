@@ -818,3 +818,66 @@ test('Phase 42: 2nd Sec General & Baccalaureate (2sec/2bac) English & Biology Te
     assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
   }
 });
+
+
+test('Phase 42: 2nd Sec Arts & Baccalaureate (2sec/2bac) History, Geography & Psychology Term 1 Camps register cleanly with g11 slugs & zero Term 2 leakage', async () => {
+  const {
+    HISTORY_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_HIST_2SEC_SLUGS,
+    CURATED_HIST_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedHistory2SecCamp.js');
+  const {
+    GEOGRAPHY_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_GEOG_2SEC_SLUGS,
+    CURATED_GEOG_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedGeography2SecCamp.js');
+  const {
+    PSYCHOLOGY_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_PSYC_2SEC_SLUGS,
+    CURATED_PSYC_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedPsychology2SecCamp.js');
+  const {
+    ALL_MASTERY_CAMPS,
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.ok(ALL_MASTERY_CAMPS.length >= 17);
+  assert.ok(getMasteryCampForSubject('2sec', 'history'));
+  assert.ok(getMasteryCampForSubject('2bac', 'history'));
+  assert.ok(getMasteryCampForSubject('2sec', 'geography'));
+  assert.ok(getMasteryCampForSubject('2sec', 'psychology'));
+  assert.equal(getCuratedBankQuestionsForCamp(HISTORY_2SEC_TERM1_CAMP.campId).length, CURATED_HIST_2SEC_BANK_QUESTIONS.length);
+  assert.equal(getCuratedBankQuestionsForCamp(GEOGRAPHY_2SEC_TERM1_CAMP.campId).length, CURATED_GEOG_2SEC_BANK_QUESTIONS.length);
+  assert.equal(getCuratedBankQuestionsForCamp(PSYCHOLOGY_2SEC_TERM1_CAMP.campId).length, CURATED_PSYC_2SEC_BANK_QUESTIONS.length);
+
+  assert.ok(!/-u03-|-u04-/i.test(JSON.stringify(HISTORY_2SEC_TERM1_CAMP)), 'Zero Term 2 leakage in 2sec History Camp');
+  assert.ok(!/-u03-|-u04-/i.test(JSON.stringify(GEOGRAPHY_2SEC_TERM1_CAMP)), 'Zero Term 2 leakage in 2sec Geography Camp');
+  assert.ok(!/-u03-|-u04-|-u07-|-u08-/i.test(JSON.stringify(PSYCHOLOGY_2SEC_TERM1_CAMP)), 'Zero Term 2 leakage in 2sec Psychology Camp');
+
+  for (const [camp, slugs] of [
+    [HISTORY_2SEC_TERM1_CAMP, OFFICIAL_TERM1_HIST_2SEC_SLUGS],
+    [GEOGRAPHY_2SEC_TERM1_CAMP, OFFICIAL_TERM1_GEOG_2SEC_SLUGS],
+    [PSYCHOLOGY_2SEC_TERM1_CAMP, OFFICIAL_TERM1_PSYC_2SEC_SLUGS],
+  ]) {
+    assert.equal(camp.gradeCode, 'g11');
+    const serialized = JSON.stringify(camp);
+    assert.ok(!/(ألو أستاذ|رضا نصار|مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized));
+    assert.ok(!/فخاخ/.test(serialized));
+    assert.equal(camp.parts.length, 4);
+    const covered = new Set();
+    for (const part of camp.parts) {
+      part.lessonSlugs.forEach((s) => covered.add(s));
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'mcq').length, 10);
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'essay').length, 2);
+      assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+    }
+    for (const slug of slugs) {
+      assert.ok(covered.has(slug), `Missing g11 slug ${slug} in ${camp.campId}`);
+    }
+    const fin = camp.finalTermExam;
+    assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+    assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+    assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+  }
+});
