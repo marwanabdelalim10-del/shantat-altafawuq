@@ -360,16 +360,16 @@ async function handler(req, res) {
       }
     }
 
-    const dailyQuota = await consumeDailyQuota(actorKey, DAILY_CHAT_LIMIT);
+    const peekedQuota = await peekQuota(dailyQuotaKey, DAILY_CHAT_LIMIT);
 
-    if (!dailyQuota.allowed) {
+    if (!peekedQuota.allowed || peekedQuota.remaining <= 0) {
       const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts, tutorMode });
       return res.status(200).json({
         ok: true,
         engine: 'daily-quota-pilot',
         quotaExhausted: true,
         tutorMode,
-        dailyQuota,
+        dailyQuota: peekedQuota,
         reply: `استفدت بـ ${DAILY_CHAT_LIMIT} سؤالًا مباشرًا اليوم يا بطل 🌟 تتجدد حصتك تلقائيًا غدًا! وإليك مساعدة سريعة من مرجع الدرس: ${pilot.reply}`,
         boardHighlight: pilot.boardHighlight,
       });
@@ -397,6 +397,7 @@ async function handler(req, res) {
     });
 
     if (aiRes?.text) {
+      const dailyQuota = await consumeDailyQuota(actorKey, DAILY_CHAT_LIMIT);
       recordUsageMetric('ai_calls').catch(() => {});
       // Persist scrubbed text/voice Q&A permanently in cache/Supabase (NEVER store student images for minors' privacy!)
       if (!hasImage && normalizedQ.length >= 4) {
@@ -431,12 +432,13 @@ async function handler(req, res) {
       });
     }
 
+    // Fallback when AI is unavailable: DO NOT deduct student's daily quota!
     const pilot = buildPilotReply({ message, lessonTitle, subjectName, lessonFacts, tutorMode });
     return res.status(200).json({
       ok: true,
       engine: 'curriculum-pilot',
       tutorMode,
-      dailyQuota,
+      dailyQuota: peekedQuota,
       aiStatus: aiRes?.status || 'fallback',
       reply: pilot.reply,
       boardHighlight: pilot.boardHighlight,

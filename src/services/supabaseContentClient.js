@@ -84,9 +84,9 @@ export function normalizeSupabaseQuestion(row) {
  */
 export function mapGradeToSupabase(gradeId = '') {
   const g = String(gradeId || '').toLowerCase();
-  if (g === '1sec' || g === 'g10') return 'g10';
-  if (g === '2sec' || g === 'g11') return 'g11';
-  if (g === '3sec' || g === 'g12') return 'g12';
+  if (g === '1sec' || g === '1bac' || g === 'g10') return 'g10';
+  if (g === '2sec' || g === '2bac' || g === 'g11') return 'g11';
+  if (g === '3sec' || g === '3bac' || g === 'g12') return 'g12';
   return g;
 }
 
@@ -110,6 +110,8 @@ const SUBJECT_TO_CODE = {
   integrated_science: 'SCIE',
   science: 'SCIE',
   ict: 'PROG',
+  programming_ai: 'PROG',
+  islamic_religion: 'RELI',
 };
 
 const CODE_TO_SUBJECT_AR = {

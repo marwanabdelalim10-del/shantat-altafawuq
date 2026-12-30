@@ -120,7 +120,7 @@ function HubRanksTab({
                 صح ولا فخ؟ ↕️
               </Text>
               <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
-                اقلب المسار واكشف أفخاخ الامتحان في 60 ثانية
+                اقلب المسار واكشف تريكات الامتحان في 60 ثانية
               </Text>
             </TouchableOpacity>
 

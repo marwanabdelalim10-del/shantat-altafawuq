@@ -12,6 +12,7 @@ import {
   Cairo_800ExtraBold,
 } from '@expo-google-fonts/cairo';
 import { LIGHT_THEME, DARK_THEME } from './src/theme';
+import AppErrorBoundary from './src/components/shared/AppErrorBoundary';
 import { getTracksForGrade } from './src/data/curriculum';
 import LandingScreen from './src/screens/LandingScreen';
 import AuthScreen from './src/screens/AuthScreen';
@@ -811,8 +812,15 @@ export default function App() {
           }}
           initialLesson={tutorInitialLesson}
           initialQuestion={tutorInitialQuestion}
-          onRecordCampActivity={({ questionsCount = 0, xpDelta = 0 } = {}) => {
+          onRecordCampActivity={({ questionsCount = 0, xpDelta = 0, wrongQuestions = [] } = {}) => {
             if (xpDelta > 0) addXp(xpDelta);
+            if (Array.isArray(wrongQuestions) && wrongQuestions.length > 0) {
+              setMistakes((prev) => {
+                const seen = new Set(prev.map((m) => m.q));
+                const additions = wrongQuestions.filter((w) => w && w.q && !seen.has(w.q));
+                return additions.length > 0 ? [...additions, ...prev].slice(0, 120) : prev;
+              });
+            }
             if (questionsCount > 0) {
               if (selectedSubject) {
                 setSubjectQuestions((prev) => ({
@@ -1019,5 +1027,14 @@ export default function App() {
     </SafeAreaView>
   );
 
-  return <SafeAreaProvider>{content}</SafeAreaProvider>;
+  return (
+    <AppErrorBoundary
+      onReset={() => {
+        setShowTutor(false);
+        setScreen(user ? 'hub' : 'landing');
+      }}
+    >
+      <SafeAreaProvider>{content}</SafeAreaProvider>
+    </AppErrorBoundary>
+  );
 }

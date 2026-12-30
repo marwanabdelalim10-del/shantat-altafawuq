@@ -40,6 +40,22 @@ const SYNONYM_GROUPS = [
   ['اول اكسيد الكربون', 'co', 'هيموجلوبين', 'كربوكسي هيموجلوبين'],
   ['اليوريا', 'بولينا', 'تركيز عال من اليوريا'],
   ['البروتينات المضاده للتجمد', 'مضادات التجمد', 'بروتينات ضد التجمد'],
+  // Multi-subject semantic synonym groups (Physics, Chemistry, Biology, Math, History, Arabic)
+  ['ضغط', 'القوه علي المساحه', 'f/a', 'باسكال', 'نيوتن لكل متر مربع'],
+  ['كثافه', 'الكتله علي الحجم', 'm/v', 'كتله وحده الحجوم'],
+  ['انكسار', 'تغير اتجاه الضوء', 'انحراف الشعاع', 'اختلاف سرعه الضوء'],
+  ['انعكاس كلي', 'زاويه حرجه', 'اكبر من الزاويه الحرجه', 'الياف ضوئيه'],
+  ['مول', 'عدد افوجادرو', '6.02', 'الكتله الموليه'],
+  ['رابطه ايونيه', 'فقد واكتساب الكترونات', 'فلز ولافلز', 'تجاذب كهربي'],
+  ['رابطه تساهميه', 'مشاركه بالالكترونات', 'مساهمه بالالكترونات', 'لا فلزات'],
+  ['بناء ضوئي', 'البلاستيدات الخضراء', 'كلوروفيل', 'تحويل الطاقه الضوئيه'],
+  ['تنفس خلوي', 'الميتوكوندريا', 'انتاج atp', 'اكسده الجلوكوز'],
+  ['هندسه', 'مثلث', 'جيب الزاويه', 'جيب التمام', 'قانون الجيب'],
+  ['استعاره', 'تشبيه بليغ', 'حذف المشبه', 'حذف المشبه به', 'تصوير', 'خيال'],
+  ['طباق', 'تضاد', 'يوضح المعني ويؤكده', 'يبرز المعني'],
+  ['هجره', 'انتقال القبائل', 'ترحيل', 'تركوا اليمن'],
+  ['حريه', 'استقلال', 'تحرر', 'عدم التبعيه'],
+  ['تعليم', 'المعرفه', 'العلم', 'الثقافه', 'بناء العقيده'],
 ];
 
 // Direct scientific contradiction pairs (if target expects side A and student explicitly writes side B without A)
@@ -300,8 +316,25 @@ export function gradeEssayAgainstRubric({
       const threshold = pillar.requiredRatio || 0.5;
       if (ratio >= threshold) {
         pillarScore = 1;
-      } else if (hits >= 1 && pillar.keywords.length >= 3) {
+      } else if (hits >= 1 && pillar.keywords.length >= 2) {
         pillarScore = 0.5;
+      }
+    }
+
+    // Fallback semantic stem overlap against pillar.label (catches valid student paraphrases across all subjects)
+    if (pillarScore === 0 && pillar.label) {
+      const labelTokens = normalizeScientificArabic(pillar.label)
+        .split(' ')
+        .filter((t) => (t.length >= 3 || /\d/.test(t)) && !STOP_WORDS.has(t));
+      if (labelTokens.length >= 2) {
+        const labelHits = labelTokens.filter((tok) => {
+          if (studentNorm.includes(tok)) return true;
+          const st = stripArabicAffixes(tok);
+          return st.length >= 3 && studentStems.has(st);
+        }).length;
+        const labelRatio = labelHits / labelTokens.length;
+        if (labelRatio >= 0.55) pillarScore = 1;
+        else if (labelRatio >= 0.35 && labelHits >= 2) pillarScore = 0.5;
       }
     }
 

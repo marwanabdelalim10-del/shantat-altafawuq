@@ -9,13 +9,21 @@
 const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
 
 const ORPHAN_PASSAGE_RE =
-  /(?:according to (?:the )?(?:passage|text)|in the (?:passage|text|previous question)|from the (?:passage|text)|the (?:above|previous) (?:passage|text|question)|the (?:author|writer) (?:states|says|suggests|implies|mentions)|the underlined word|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط)/i;
+  /(?:according to (?:the )?(?:passage|text|article|story|poem)|in the (?:passage|text|previous question|paragraph|article|story|poem)|from the (?:passage|text|article)|the (?:above|previous) (?:passage|text|question|paragraph)|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال)/i;
 
-export function isOrphanPassageQuestion(qText = '', options = []) {
+const ORPHAN_FIGURE_RE =
+  /(?:في الشكل المقابل|من الشكل المقابل|الشكل البياني المقابل|في الرسم المقابل|الشكل المجاور|بالشكل المقابل|في الشكل التالي|من الشكل التالي|in the opposite figure|in the given figure|from the figure below|in the diagram below)/i;
+
+export function isOrphanPassageQuestion(qText = '', options = [], hasVisual = false, meta = {}) {
   const text = String(qText || '').trim();
   if (text.length < 12) return true;
+  const slug = String(meta?.lessonSlug || meta?.lesson_slug || '').toLowerCase();
+  // Reject reading-comprehension passage slugs that don't embed the passage text
+  if (slug.includes('-pass-') && text.length < 420 && !meta?.passage) return true;
   // Reject passage-dependent questions that don't actually embed the passage itself
-  if (ORPHAN_PASSAGE_RE.test(text) && text.length < 360) return true;
+  if (ORPHAN_PASSAGE_RE.test(text) && text.length < 380 && !meta?.passage) return true;
+  // Reject figure-dependent questions that lack an attached diagram/image
+  if (!hasVisual && !meta?.svgCode && !meta?.diagramId && !meta?.imageUrl && ORPHAN_FIGURE_RE.test(text)) return true;
   // Reject broken/duplicate/empty MCQ options
   if (!Array.isArray(options) || options.length < 4) return true;
   const cleanedOpts = options.slice(0, 4).map((o) => String(o || '').trim().toLowerCase());
@@ -479,6 +487,7 @@ export function build3x50Term1Bank({
   campQuestions = [],
   curatedQuestions = CURATED_2027_BOOKLET_QUESTIONS,
   allowedUnits = ['U01', 'U02'],
+  allowedSlugs = [],
   groupCap = 50,
   shuffleSeed = 1,
 } = {}) {
@@ -487,6 +496,9 @@ export function build3x50Term1Bank({
     (Array.isArray(allowedUnits) && allowedUnits.length > 0 ? allowedUnits : ['U01', 'U02']).map((u) =>
       String(u || '').toUpperCase()
     )
+  );
+  const allowedSlugSet = new Set(
+    (Array.isArray(allowedSlugs) ? allowedSlugs : []).map((s) => String(s || '').toLowerCase()).filter(Boolean)
   );
   const seenIds = new Set();
   const seenStems = new Set();
@@ -497,6 +509,9 @@ export function build3x50Term1Bank({
     const type = String(q.type || q.questionType || 'mcq').toLowerCase();
     if (type !== 'mcq' && type !== 'choice') return;
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
+    // STRICT Track/Grade Gate: NEVER leak Baccalaureate/3rd-Sec `bc-*` slugs into standard `th-*` Term 1 banks!
+    if (origin === 'supabase' && slug.startsWith('bc-')) return;
+    if (origin === 'supabase' && allowedSlugSet.size > 0 && slug && !allowedSlugSet.has(slug)) return;
     const uCodeRaw = String(q.unitCode || q.unit_code || '').toUpperCase();
     const slugUnitMatch = slug.match(/-(u\d{2})-/i);
     const inferredUnit = uCodeRaw || (slugUnitMatch ? slugUnitMatch[1].toUpperCase() : 'U01');
@@ -504,7 +519,7 @@ export function build3x50Term1Bank({
     if (!allowedSet.has(inferredUnit)) return;
     if (!Array.isArray(q.options) || q.options.length < 4) return;
     const qText = String(q.question || q.question_text || '').trim();
-    if (isOrphanPassageQuestion(qText, q.options)) return;
+    if (isOrphanPassageQuestion(qText, q.options, Boolean(q.svgCode || q.diagramId), q)) return;
 
     const idKey = String(q.id || q.questionCode || '').trim();
     const stemKey = normalizeQuestionStem(qText);
@@ -534,8 +549,10 @@ export function build3x50Term1Bank({
   (Array.isArray(curatedQuestions) ? curatedQuestions : []).forEach((q) => tryAdd(q, 'booklet2027'));
   // Priority 2: Live Supabase verified Term 1 question_bank rows (420+ unique MCQs!)
   liveQuestions.forEach((q) => tryAdd(q, 'supabase'));
-  // Priority 3: Camp exam MCQs (for offline safety / fallback)
-  campQuestions.forEach((q) => tryAdd(q, 'camp'));
+  // Priority 3: Camp exam MCQs ONLY as offline fallback when pool is sparse (< 45), avoiding verbatim repeats!
+  if (pool.length < 45) {
+    campQuestions.forEach((q) => tryAdd(q, 'camp'));
+  }
 
   // Sort pool by exam-committee rigor (hard/high-yield exam questions prioritized first)
   pool.sort((a, b) => scoreExamGradeQuestion(b) - scoreExamGradeQuestion(a));
@@ -561,6 +578,33 @@ export function build3x50Term1Bank({
     else if (g2.length < cap) g2.push(item);
     else if (g3.length < cap) g3.push(item);
     else break;
+  }
+
+  // Balanced Guarantee: NEVER leave Group 1, 2, or 3 empty when pool has >= 3 questions (e.g. Biology)!
+  if (pool.length >= 3 && (g1.length === 0 || g2.length === 0 || g3.length === 0)) {
+    const combined = [...g1, ...g2, ...g3];
+    g1.length = 0;
+    g2.length = 0;
+    g3.length = 0;
+    combined.forEach((item, idx) => {
+      if (idx % 3 === 0 && g1.length < cap) g1.push(item);
+      else if (idx % 3 === 1 && g2.length < cap) g2.push(item);
+      else if (g3.length < cap) g3.push(item);
+    });
+  }
+
+  // Rebalance groups if any group is severely underpopulated (e.g., Biology 0/56/6 -> ~21/21/20)
+  const buckets = [g1, g2, g3];
+  const totalInBuckets = g1.length + g2.length + g3.length;
+  if (totalInBuckets >= 3) {
+    const minTarget = Math.min(cap, Math.floor(totalInBuckets / 3));
+    for (let guard = 0; guard < totalInBuckets; guard += 1) {
+      buckets.sort((a, b) => a.length - b.length);
+      const smallest = buckets[0];
+      const largest = buckets[2];
+      if (smallest.length >= minTarget || largest.length - smallest.length <= 1) break;
+      smallest.push(largest.pop());
+    }
   }
 
   const finalize = (arr, groupNum) =>

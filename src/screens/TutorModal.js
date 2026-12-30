@@ -346,7 +346,7 @@ export default function TutorModal({
 
   const resolveTalkingEmotion = (text = '') => {
     const s = String(text || '');
-    if (tutorMode === 'strict' || /(ركّز|ركز|خلي بالك|ممنوع|انتبه|فخ الامتحان|اوعى|اوعي|غلطت|تحذير|بجدية|⚠️)/.test(s)) {
+    if (tutorMode === 'strict' || /(ركّز|ركز|خلي بالك|ممنوع|انتبه|تريكة الامتحان|اوعى|اوعي|غلطت|تحذير|بجدية|⚠️)/.test(s)) {
       return 'talking_strict';
     }
     if (tutorMode === 'fun' || /(ممتاز|برافو|عاش|شاطر|يا بطل|يا فنان|حكاية|هاها|ضحك|فرحان|أحسنت|احسنت|رائع|😂|😄|🎉)/.test(s)) {
@@ -2656,8 +2656,14 @@ export default function TutorModal({
                 {[
                   { label: 'الفكرة ببساطة', prompt: `اشرحلي فكرة «${lessonTitle}» ببساطة ومن الصفر` },
                   { label: 'مثال إضافي', prompt: `أعطني مثالًا تطبيقيًا إضافيًا محلولًا خطوة بخطوة من درس «${lessonTitle}»` },
-                  { label: 'القاعدة / البلاغة', prompt: `لخّصلي أهم القواعد أو الجماليات البلاغية في درس «${lessonTitle}»` },
-                  { label: 'الإعراب / خطوات الحل', prompt: `وضّحلي الإعراب الدقيق أو خطوات الحل النموذجية في درس «${lessonTitle}»` },
+                  subjObj.id === 'arabic'
+                    ? { label: 'القاعدة / البلاغة', prompt: `لخّصلي أهم القواعد أو الجماليات البلاغية في درس «${lessonTitle}»` }
+                    : subjObj.id === 'english'
+                      ? { label: 'قواعد Grammar', prompt: `لخّصلي أهم قواعد الـ Grammar والتعبيرات في درس «${lessonTitle}»` }
+                      : { label: 'القانون والتريكات', prompt: `لخّصلي أهم القوانين والمفاهيم وتريكات الامتحان في درس «${lessonTitle}»` },
+                  subjObj.id === 'arabic'
+                    ? { label: 'الإعراب الدقيق', prompt: `وضّحلي الإعراب الدقيق والشواهد النموذجية في درس «${lessonTitle}»` }
+                    : { label: 'خطوات الحل النموذجية', prompt: `وضّحلي خطوات الحل النموذجية المضمونة في الامتحان لدرس «${lessonTitle}»` },
                   { label: 'سؤال امتحان محلول', prompt: `حلّ معايا سؤال امتحان متوقع 2027 على درس «${lessonTitle}» مع سبب اختيار الإجابة` },
                 ].map((chip) => (
                   <TouchableOpacity

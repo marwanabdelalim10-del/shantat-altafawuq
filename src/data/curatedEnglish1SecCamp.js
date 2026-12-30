@@ -146,7 +146,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
             workedExample: {
               tag: 'ترجمة محلولة (درجتان)',
               question: 'Translate into Arabic: Preserving our ancient heritage helps young generations feel proud of their Egyptian identity.',
-              modelAnswer: 'إن الحفاظ على تراثنا العريق يساعد الأجيال الشابة على الشعور بالتريكةر بهويتهم المصرية.',
+              modelAnswer: 'إن الحفاظ على تراثنا العريق يساعد الأجيال الشابة على الشعور بالفخر بهويتهم المصرية.',
               markingSplit: 'درجة لدقة المفردات (Preserving / ancient heritage / identity) + درجة لسلامة الصياغة العربية.',
             },
             twinQuestion: {

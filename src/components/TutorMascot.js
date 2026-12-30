@@ -50,6 +50,18 @@ export const SUBJECT_PERSONAS = {
     accent: '#818CF8',
     icon: 'rocket',
   },
+  programming_ai: {
+    image: MASCOT_LANGUAGE,
+    title: 'مهندس البرمجة والذكاء الاصطناعي',
+    accent: '#818CF8',
+    icon: 'rocket',
+  },
+  islamic_religion: {
+    image: MASCOT_LANGUAGE,
+    title: 'معلّم التربية الدينية',
+    accent: '#10B981',
+    icon: 'book',
+  },
   arabic: {
     image: MASCOT_LANGUAGE,
     title: 'أديب اللغة العربية',

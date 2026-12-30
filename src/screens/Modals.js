@@ -695,6 +695,39 @@ export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDele
           </View>
 
           <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+            {/* Account Summary Banner: Name, Email, Grade, Subscription & Expiry */}
+            <View
+              style={{
+                backgroundColor: theme.cardSoft,
+                borderColor: theme.border,
+                borderWidth: 1,
+                borderRadius: 14,
+                padding: 12,
+                marginBottom: 12,
+                gap: 6,
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: theme.primary, textAlign: 'right' }}>
+                ملخص حسابي
+              </Text>
+              <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.text, textAlign: 'right' }}>
+                الاسم: {user?.name || 'طالب'}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+                البريد / الحساب: {user?.email || (user?.identifier && !String(user.identifier).startsWith('dev_') ? user.identifier : (user?.isGuest ? 'حساب ضيف (بدون بريد مسجّل)' : '—'))}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right' }}>
+                الصف: {activeSys.label} • {(activeSys.grades.find((g) => g.id === grade) || activeSys.grades[0])?.name || '—'}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text, textAlign: 'right' }}>
+                الباقة: {({ free: 'المجانية', monthly: 'الشهرية', term: 'الترم الكامل', yearly: 'السنة الكاملة' })[String(user?.planTier || 'free')] || 'المجانية'}
+                {' • '}
+                {user?.planExpiresAt
+                  ? `تنتهي في ${new Date(user.planExpiresAt).toLocaleDateString('ar-EG')}`
+                  : 'بدون تاريخ انتهاء حاليًا'}
+              </Text>
+            </View>
+
             <Text style={[styles.fieldLbl, { color: theme.text }]}>الاسم الكامل</Text>
             <TextInput
               style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}

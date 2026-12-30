@@ -282,6 +282,11 @@ export default function MasteryReviewCampView({
     [camp]
   );
 
+  const allowedTermSlugs = useMemo(
+    () => (camp?.parts || []).flatMap((pt) => pt.lessonSlugs || []).filter(Boolean),
+    [camp]
+  );
+
   const bank150Data = useMemo(
     () =>
       build3x50Term1Bank({
@@ -289,10 +294,11 @@ export default function MasteryReviewCampView({
         campQuestions: campExamMcqs,
         curatedQuestions: getCuratedBankQuestionsForCamp(camp?.campId),
         allowedUnits: allowedTermUnits,
+        allowedSlugs: allowedTermSlugs,
         groupCap: 70,
         shuffleSeed: bank150ShuffleSeed,
       }),
-    [bank150LivePool, campExamMcqs, camp?.campId, allowedTermUnits, bank150ShuffleSeed]
+    [bank150LivePool, campExamMcqs, camp?.campId, allowedTermUnits, allowedTermSlugs, bank150ShuffleSeed]
   );
 
   // Strict Gating: Part 1 is open; Part k opens after Part k-1 passes (>=60% or Mistake Correction Round);
@@ -370,7 +376,12 @@ export default function MasteryReviewCampView({
 
   const effectiveExamQuestions = useMemo(() => {
     if (isFinalStation) {
-      return Array.isArray(currentExamObj?.questions) ? currentExamObj.questions : [];
+      const rawFinal = Array.isArray(currentExamObj?.questions) ? currentExamObj.questions : [];
+      return rawFinal.map((q, idx) =>
+        q && q.type !== 'essay' && Array.isArray(q.options) && q.options.length >= 2
+          ? shuffleQuestionOptions(q, bank150ShuffleSeed * 97 + idx * 31 + 13)
+          : q
+      );
     }
     if (inPartExam && activePart) {
       const curated = getCuratedBankQuestionsForCamp(camp?.campId);
@@ -549,13 +560,18 @@ export default function MasteryReviewCampView({
 
   // Compute overall camp mastery percentage
   const campStats = useMemo(() => {
-    const allLessons = (camp?.parts || []).flatMap((pt) => pt.lessons || []);
-    const totalStations = allLessons.length + (camp?.parts?.length || 0) + 1;
-    const doneLessonsCount = allLessons.filter((l) => masteredLessons[l.id]).length;
-    const donePartsCount = (camp?.parts || []).filter((pt) => partExamScores[pt.id]?.pct >= 50).length;
+    const parts = camp?.parts || [];
+    const allLessons = parts.flatMap((pt) => (pt.lessons || []).map((l) => ({ ...l, _partId: pt.id })));
+    const totalStations = allLessons.length + parts.length + 1;
+    const doneLessonsCount = allLessons.filter(
+      (l) => masteredLessons[l.id] || partExamScores[l._partId]?.passed || (partExamScores[l._partId]?.pct || 0) >= PASS_THRESHOLD_PCT
+    ).length;
+    const donePartsCount = parts.filter(
+      (pt) => partExamScores[pt.id]?.passed || (partExamScores[pt.id]?.pct || 0) >= PASS_THRESHOLD_PCT
+    ).length;
     const doneFinal = finalExamBest ? 1 : 0;
     const pct = totalStations > 0 ? Math.min(100, Math.round(((doneLessonsCount + donePartsCount + doneFinal) / totalStations) * 100)) : 0;
-    return { doneLessonsCount, totalLessons: allLessons.length, donePartsCount, totalParts: camp?.parts?.length || 4, pct };
+    return { doneLessonsCount, totalLessons: allLessons.length, donePartsCount, totalParts: parts.length || 4, pct };
   }, [camp, masteredLessons, partExamScores, finalExamBest]);
 
   const handlePickTwinMcq = (lesson, optIdx) => {
@@ -566,7 +582,18 @@ export default function MasteryReviewCampView({
     if (!twin) return;
     if (!alreadyPicked && typeof onRecordCampActivity === 'function') {
       const ok = optIdx === twin.correctIndex;
-      onRecordCampActivity({ questionsCount: 1, correctCount: ok ? 1 : 0, xpDelta: ok ? 15 : 5 });
+      const wrongQuestions = !ok
+        ? [
+            {
+              q: twin.question,
+              opts: twin.options || [],
+              ans: twin.correctIndex ?? 0,
+              exp: twin.errorAnalysis || '',
+              tag: sanitizeConceptTag(twin.conceptTag || lesson.title || camp?.subjectName || '', camp?.subjectName || ''),
+            },
+          ]
+        : [];
+      onRecordCampActivity({ questionsCount: 1, correctCount: ok ? 1 : 0, xpDelta: ok ? 15 : 5, wrongQuestions });
     }
     if (optIdx === twin.correctIndex) {
       if (twinEssayGradings[lid]?.earnedMarks > 0) markLessonMastered(lid);
@@ -736,11 +763,21 @@ export default function MasteryReviewCampView({
       const answeredTotal = effectiveExamQuestions.filter((q) =>
         q.type === 'essay' ? Boolean(String(examEssayAnswers[q.id] || '').trim()) : q.id in examMcqAnswers
       ).length;
+      const wrongQuestions = effectiveExamQuestions
+        .filter((q) => q.type !== 'essay' && q.id in examMcqAnswers && examMcqAnswers[q.id] !== q.correctIndex)
+        .map((q) => ({
+          q: q.question,
+          opts: q.options || [],
+          ans: q.correctIndex ?? 0,
+          exp: q.explanation || '',
+          tag: sanitizeConceptTag(q.conceptTag || q.skillTag || camp?.subjectName || '', camp?.subjectName || ''),
+        }));
       if (answeredTotal > 0 && typeof onRecordCampActivity === 'function') {
         onRecordCampActivity({
           questionsCount: answeredTotal,
           correctCount: Math.round(mcqEarned),
           xpDelta: Math.max(10, Math.round((mcqEarned + essayEarned) * 8)),
+          wrongQuestions,
         });
       }
 
@@ -1704,10 +1741,10 @@ export default function MasteryReviewCampView({
               <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }]}>
                 <View style={{ flex: 1, minWidth: 220 }}>
                   <Text style={[styles.campTitle, { color: p.orange, fontSize: 17 }]}>
-                    🔥 بنك نهاية المراجعة الكبرى (3 مجموعات × 50 سؤال فريد)
+                    🔥 بنك نهاية المراجعة الكبرى ({bank150Data.totalCount} سؤال فريد في 3 مجموعات)
                   </Text>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: p.muted, marginTop: 2 }}>
-                    صفر تكرار (فلتر نصي + كود السؤال) • اختيارات مرتبة بذكاء • منهج الترم الأول فقط (U01 + U02)
+                    صفر تكرار (فلتر نصي + كود السؤال) • اختيارات مرتبة بذكاء • منهج الترم الأول فقط ({allowedTermUnits.join(' + ')})
                   </Text>
                 </View>
 
@@ -1875,11 +1912,21 @@ export default function MasteryReviewCampView({
                       .filter((q) => bank150Answers[q.id] !== q.correctIndex && q.conceptTag)
                       .map((q) => q.conceptTag);
                     wrongTags.slice(0, 6).forEach((t) => recordMissedTrick(t));
+                    const wrongBankQs = gQuestions
+                      .filter((q) => q.id in bank150Answers && bank150Answers[q.id] !== q.correctIndex)
+                      .map((q) => ({
+                        q: q.question,
+                        opts: q.options || [],
+                        ans: q.correctIndex ?? 0,
+                        exp: q.explanation || '',
+                        tag: sanitizeConceptTag(q.conceptTag || camp?.subjectName || '', camp?.subjectName || ''),
+                      }));
                     if (gAnsweredCount > 0 && typeof onRecordCampActivity === 'function') {
                       onRecordCampActivity({
                         questionsCount: gAnsweredCount,
                         correctCount: gCorrectCount,
                         xpDelta: Math.max(10, gCorrectCount * 5),
+                        wrongQuestions: wrongBankQs,
                       });
                     }
                     if (onSpeakFeedback) {
