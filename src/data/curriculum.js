@@ -120,8 +120,10 @@ export const SYSTEM_CONFIG = {
           subjects: [
             { id: 'physics', name: 'الفيزياء' },
             { id: 'chemistry', name: 'الكيمياء' },
+            { id: 'biology', name: 'الأحياء' },
             { id: 'math', name: 'الرياضيات' },
             { id: 'arabic', name: 'اللغة العربية' },
+            { id: 'english', name: 'اللغة الإنجليزية' },
           ],
         },
         {

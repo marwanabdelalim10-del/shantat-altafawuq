@@ -764,3 +764,57 @@ test('Phase 42: 2nd Sec General & Baccalaureate (2sec/2bac) Math & Arabic Term 1
     assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
   }
 });
+
+
+test('Phase 42: 2nd Sec General & Baccalaureate (2sec/2bac) English & Biology Term 1 Camps register cleanly with g11 slugs & zero Term 2 leakage', async () => {
+  const {
+    ENGLISH_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_ENGL_2SEC_SLUGS,
+    CURATED_ENGL_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedEnglish2SecCamp.js');
+  const {
+    BIOLOGY_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_BIOL_2SEC_SLUGS,
+    CURATED_BIOL_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedBiology2SecCamp.js');
+  const {
+    ALL_MASTERY_CAMPS,
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.ok(ALL_MASTERY_CAMPS.length >= 14);
+  assert.ok(getMasteryCampForSubject('2sec', 'english'));
+  assert.ok(getMasteryCampForSubject('2bac', 'english'));
+  assert.ok(getMasteryCampForSubject('2sec', 'biology'));
+  assert.ok(getMasteryCampForSubject('2bac', 'biology'));
+  assert.equal(getCuratedBankQuestionsForCamp(ENGLISH_2SEC_TERM1_CAMP.campId).length, CURATED_ENGL_2SEC_BANK_QUESTIONS.length);
+  assert.equal(getCuratedBankQuestionsForCamp(BIOLOGY_2SEC_TERM1_CAMP.campId).length, CURATED_BIOL_2SEC_BANK_QUESTIONS.length);
+
+  assert.ok(!/-u07-|-u08-|-u09-|-u10-|-u11-|-u12-/i.test(JSON.stringify(ENGLISH_2SEC_TERM1_CAMP)), 'Zero Term 2 leakage in 2sec English Camp');
+
+  for (const [camp, slugs] of [
+    [ENGLISH_2SEC_TERM1_CAMP, OFFICIAL_TERM1_ENGL_2SEC_SLUGS],
+    [BIOLOGY_2SEC_TERM1_CAMP, OFFICIAL_TERM1_BIOL_2SEC_SLUGS],
+  ]) {
+    assert.equal(camp.gradeCode, 'g11');
+    const serialized = JSON.stringify(camp);
+    assert.ok(!/(ألو أستاذ|رضا نصار|مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized));
+    assert.ok(!/فخاخ/.test(serialized));
+    assert.equal(camp.parts.length, 4);
+    const covered = new Set();
+    for (const part of camp.parts) {
+      part.lessonSlugs.forEach((s) => covered.add(s));
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'mcq').length, 10);
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'essay').length, 2);
+      assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+    }
+    for (const slug of slugs) {
+      assert.ok(covered.has(slug), `Missing g11 slug ${slug} in ${camp.campId}`);
+    }
+    const fin = camp.finalTermExam;
+    assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+    assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+    assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+  }
+});

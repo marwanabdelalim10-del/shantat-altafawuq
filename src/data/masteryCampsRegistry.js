@@ -47,6 +47,14 @@ import {
   ARABIC_2SEC_TERM1_CAMP,
   CURATED_ARAB_2SEC_BANK_QUESTIONS,
 } from './curatedArabic2SecCamp.js';
+import {
+  ENGLISH_2SEC_TERM1_CAMP,
+  CURATED_ENGL_2SEC_BANK_QUESTIONS,
+} from './curatedEnglish2SecCamp.js';
+import {
+  BIOLOGY_2SEC_TERM1_CAMP,
+  CURATED_BIOL_2SEC_BANK_QUESTIONS,
+} from './curatedBiology2SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -61,6 +69,8 @@ export const ALL_MASTERY_CAMPS = [
   CHEMISTRY_2SEC_TERM1_CAMP,
   MATH_2SEC_TERM1_CAMP,
   ARABIC_2SEC_TERM1_CAMP,
+  ENGLISH_2SEC_TERM1_CAMP,
+  BIOLOGY_2SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -86,6 +96,8 @@ const NORMALIZE_SUBJ_MAP = {
   phys: 'physics',
   chemistry: 'chemistry',
   chem: 'chemistry',
+  biology: 'biology',
+  biol: 'biology',
 };
 
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
@@ -136,6 +148,12 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === ARABIC_2SEC_TERM1_CAMP.campId) {
     return CURATED_ARAB_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === ENGLISH_2SEC_TERM1_CAMP.campId) {
+    return CURATED_ENGL_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === BIOLOGY_2SEC_TERM1_CAMP.campId) {
+    return CURATED_BIOL_2SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;
