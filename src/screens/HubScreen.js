@@ -867,7 +867,106 @@ export default function HubScreen({
                     </ScrollView>
                   </View>
 
-                  {/* Unit Heading + Progress */}
+                  {/* 1st Sec / 1st Bac: Clean Review-Only Dashboard (NO old Term 1 lessons shown!) */}
+                  {['1sec', '1bac'].includes(String(user?.grade || '').toLowerCase()) &&
+                  getMasteryCampForSubject(user?.grade, selectedSubject) ? (() => {
+                    const camp = getMasteryCampForSubject(user?.grade, selectedSubject);
+                    const totalLessonsInCamp = (camp.parts || []).reduce(
+                      (acc, pt) => acc + (pt.lessons?.length || 0),
+                      0
+                    );
+                    return (
+                      <View style={[styles.pathDivider, { borderTopColor: theme.border, gap: 14 }]}>
+                        <View style={styles.sectionHead}>
+                          <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#34D399' }}>
+                            {camp.parts.length} أجزاء + امتحان شامل (24 درجة)
+                          </Text>
+                          <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                            مراجعة {camp.subjectName} الشاملة — الترم الأول 2027
+                          </Text>
+                        </View>
+
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 21 }}>
+                          تشمل المراجعة {camp.parts.length} أجزاء متدرجة تغطي {totalLessonsInCamp} محاور رئيسية + ~20 سؤالًا امتحانيًا قويًا ومقاليًا لكل جزء + امتحان آخر الترم المطابق للمواصفات (يمكنك تخطي الشرح لكن يجب إتمام أسئلة كل جزء لفتح الجزء التالي).
+                        </Text>
+
+                        {/* Parts & Lessons Outline */}
+                        <View style={{ gap: 10 }}>
+                          {camp.parts.map((pt, pIdx) => {
+                            const pNum = pt.partNumber ?? pt.number ?? pIdx + 1;
+                            return (
+                              <TouchableOpacity
+                                key={pt.id}
+                                activeOpacity={0.86}
+                                onPress={() =>
+                                  onOpenTutor &&
+                                  onOpenTutor({
+                                    openReviewCamp: true,
+                                    lessonTitle: `معسكر مراجعة ${camp.subjectName}`,
+                                    title: `معسكر مراجعة ${camp.subjectName}`,
+                                  })
+                                }
+                                style={{
+                                  borderRadius: 14,
+                                  borderWidth: 1.2,
+                                  borderColor: pIdx === 0 ? (theme.tealBorder || '#7C3AED') : theme.border,
+                                  backgroundColor: pIdx === 0 ? (theme.tealSoft || theme.primarySoft) : theme.cardSoft,
+                                  padding: 13,
+                                  gap: 6,
+                                }}
+                              >
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '800', color: pIdx === 0 ? '#10B981' : theme.muted }}>
+                                    {pIdx === 0 ? '🔓 متاح للبدء الآن' : `🔒 يفتح بعد أسئلة الجزء ${pNum - 1}`}
+                                  </Text>
+                                  <Text style={{ fontSize: 14.5, fontWeight: '900', color: theme.text, textAlign: 'right', flex: 1 }}>
+                                    الجزء {pNum}: {pt.shortTitle}
+                                  </Text>
+                                </View>
+                                <View style={{ gap: 3 }}>
+                                  {(pt.lessons || []).map((les, lIdx) => (
+                                    <Text
+                                      key={les.id || lIdx}
+                                      style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 19 }}
+                                    >
+                                      • {les.title}
+                                    </Text>
+                                  ))}
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        {/* Primary Launch CTA */}
+                        {onOpenTutor ? (
+                          <TouchableOpacity
+                            activeOpacity={0.9}
+                            onPress={() =>
+                              onOpenTutor({
+                                openReviewCamp: true,
+                                lessonTitle: `معسكر مراجعة ${camp.subjectName}`,
+                                title: `معسكر مراجعة ${camp.subjectName}`,
+                              })
+                            }
+                            style={{
+                              backgroundColor: '#7C3AED',
+                              borderRadius: 14,
+                              paddingVertical: 14,
+                              paddingHorizontal: 18,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 14.5, fontWeight: '900' }}>
+                              🚀 ابدأ مراجعة {camp.subjectName} الآن (السبورة الحية + أسئلة الامتحان) ←
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    );
+                  })() : (
+                  /* Unit Heading + Progress (3sec / 2sec / 2bac / 3bac standard curriculum path) */
                   <View style={[styles.pathDivider, { borderTopColor: theme.border }]}>
                     <View style={styles.sectionHead}>
                       <Text style={{ fontSize: 12.5, fontWeight: '800', color: theme.teal || theme.primary }}>
@@ -1002,6 +1101,7 @@ export default function HubScreen({
                       ) : null}
                     </View>
                   </View>
+                  )}
                 </View>
 
                 {/* Clean Daily & Weekly Missions Card */}

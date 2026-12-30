@@ -13,17 +13,18 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AppIcon from '../AppIcon';
 import MathSymbolsBar from './MathSymbolsBar';
-import ScienceDiagramCard from './ScienceDiagramCard';
 import { gradeEssayHybrid } from '../../utils/essayRubricGrader';
 import { formatFormulaText } from '../../utils/formulaText';
 import { fetchQuestionsFromSupabase } from '../../services/supabaseContentClient';
 import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfExportService';
-import { build3x50Term1Bank } from '../../data/scie150BankHelper';
+import { build3x50Term1Bank, buildPartExamQuestionSet } from '../../data/scie150BankHelper';
 import { getCuratedBankQuestionsForCamp } from '../../data/masteryCampsRegistry';
 import { pickMoatazFeedbackReaction } from '../../data/moatazVoiceReactions';
 import { playStaticClipUrl } from '../../services/tutorVoice';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
+const PASS_THRESHOLD_PCT = 60;
+const getPartNum = (pt, fallbackIdx = 0) => pt?.partNumber ?? pt?.number ?? fallbackIdx + 1;
 
 function getCampPalette(boardTheme = 'dark') {
   if (boardTheme === 'white') {
@@ -157,6 +158,7 @@ export default function MasteryReviewCampView({
   studentName = '',
   boardTheme = 'dark',
   apiUrl = '',
+  isBoardCompleted = false,
   renderMasterBoard,
   onActiveLessonChange,
   onSpeakFeedback,
@@ -167,11 +169,17 @@ export default function MasteryReviewCampView({
   const rowDir = Platform.OS === 'web' ? 'row' : 'row-reverse';
   const webRtl = Platform.OS === 'web' ? { direction: 'rtl' } : null;
 
-  // Navigation state: station is 'part-1'..'part-4' or 'final-exam'
+  // Navigation state: station is 'part-1'..'part-4', 'final-exam', or 'bank-150'
   const [activeStation, setActiveStation] = useState(camp?.parts?.[0]?.id || 'part-1');
   // Sub-view inside a Part: lesson index (0..N-1) or 'part-exam'
   const [activeLessonIdx, setActiveLessonIdx] = useState(0);
   const [inPartExam, setInPartExam] = useState(false);
+  // Focused step-by-step stage inside each lesson: 'board' (whiteboard ONLY) -> 'drills' (questions ONLY)
+  const [lessonStage, setLessonStage] = useState('board');
+  // Friendly lock notice if student clicks a locked Part / Final Exam
+  const [lockNotice, setLockNotice] = useState('');
+  // Mistake Correction Round state when a Part Exam score is < 60%
+  const [correctionPicks, setCorrectionPicks] = useState({});
 
   // Persisted mastery state
   const storageKey = `@shantat_camp_v1:${userKey}:${camp?.campId || 'default'}`;
@@ -273,10 +281,48 @@ export default function MasteryReviewCampView({
         campQuestions: campExamMcqs,
         curatedQuestions: getCuratedBankQuestionsForCamp(camp?.campId),
         allowedUnits: allowedTermUnits,
+        groupCap: 70,
         shuffleSeed: bank150ShuffleSeed,
       }),
     [bank150LivePool, campExamMcqs, camp?.campId, allowedTermUnits, bank150ShuffleSeed]
   );
+
+  // Strict Gating: Part 1 is open; Part k opens after Part k-1 passes (>=60% or Mistake Correction Round);
+  // Final Official Exam & Open Exam-Committee Bank open ONLY after all 4 Parts pass!
+  const isPartPassed = (partId) => {
+    const rec = partExamScores?.[partId];
+    return Boolean(rec && (rec.passed || (Number(rec.pct) || 0) >= PASS_THRESHOLD_PCT));
+  };
+
+  const unlockedPartCount = useMemo(() => {
+    const parts = camp?.parts || [];
+    let count = 1; // Part 1 always open
+    for (let i = 0; i < parts.length; i += 1) {
+      const rec = partExamScores?.[parts[i].id];
+      const passed = Boolean(rec && (rec.passed || (Number(rec.pct) || 0) >= PASS_THRESHOLD_PCT));
+      if (passed) {
+        count = Math.min(parts.length, i + 2);
+      } else {
+        break;
+      }
+    }
+    return count;
+  }, [camp, partExamScores]);
+
+  const allPartsPassed = useMemo(() => {
+    const parts = camp?.parts || [];
+    if (parts.length === 0) return false;
+    return parts.every((pt) => {
+      const rec = partExamScores?.[pt.id];
+      return Boolean(rec && (rec.passed || (Number(rec.pct) || 0) >= PASS_THRESHOLD_PCT));
+    });
+  }, [camp, partExamScores]);
+
+  useEffect(() => {
+    if (!lockNotice) return undefined;
+    const t = setTimeout(() => setLockNotice(''), 4500);
+    return () => clearTimeout(t);
+  }, [lockNotice]);
 
   const totalCoveredLessonsCount = useMemo(() => {
     const slugSet = new Set();
@@ -315,10 +361,54 @@ export default function MasteryReviewCampView({
   }, [isFinalStation, inPartExam, activePart, camp]);
 
   const effectiveExamQuestions = useMemo(() => {
-    const base = Array.isArray(currentExamObj?.questions) ? currentExamObj.questions : [];
-    if (!inPartExam || extraBankQuestions.length === 0) return base;
-    return [...base, ...extraBankQuestions];
-  }, [currentExamObj, inPartExam, extraBankQuestions]);
+    if (isFinalStation) {
+      return Array.isArray(currentExamObj?.questions) ? currentExamObj.questions : [];
+    }
+    if (inPartExam && activePart) {
+      const curated = getCuratedBankQuestionsForCamp(camp?.campId);
+      const partBuilt = buildPartExamQuestionSet({
+        part: activePart,
+        liveQuestions: bank150LivePool,
+        curatedQuestions: curated,
+        targetMcqs: 20,
+        shuffleSeed: bank150ShuffleSeed,
+      });
+      if (extraBankQuestions.length > 0) {
+        const seen = new Set(partBuilt.map((q) => q.id));
+        return [...partBuilt, ...extraBankQuestions.filter((q) => !seen.has(q.id))];
+      }
+      return partBuilt;
+    }
+    return [];
+  }, [isFinalStation, inPartExam, activePart, currentExamObj, camp?.campId, bank150LivePool, bank150ShuffleSeed, extraBankQuestions]);
+
+  // Preload live exam-grade pool silently on camp mount so each Part Exam gets ~20 exam-committee MCQs automatically
+  useEffect(() => {
+    if (!camp?.campId || bank150Loaded) return undefined;
+    let alive = true;
+    const perUnitLimit = allowedTermUnits.length > 2 ? 60 : 110;
+    Promise.all(
+      allowedTermUnits.map((unitCode) =>
+        fetchQuestionsFromSupabase({
+          unitCode,
+          grade: 'g10',
+          subjectCode: camp?.subjectCode || 'SCIE',
+          questionType: 'mcq',
+          limit: perUnitLimit,
+        })
+      )
+    )
+      .then((responses) => {
+        if (!alive) return;
+        const combined = responses.flatMap((res) => (Array.isArray(res?.questions) ? res.questions : []));
+        setBank150LivePool(combined);
+        setBank150Loaded(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [camp?.campId, camp?.subjectCode, allowedTermUnits, bank150Loaded]);
 
   // Restore persisted camp progress
   useEffect(() => {
@@ -466,7 +556,7 @@ export default function MasteryReviewCampView({
       if (onSpeakFeedback) onSpeakFeedback('إجابة ممتازة! أصبت الفكرة الامتحانية من أول مرة.');
     } else {
       recordMissedTrick(twin.conceptTag || lesson.title);
-      if (onSpeakFeedback) onSpeakFeedback('ولا يهمك، اقرأ تحليل الفخ وحل سؤال الإنقاذ السريع بالأسفل لتثبيت الفكرة.');
+      if (onSpeakFeedback) onSpeakFeedback('ولا يهمك، اقرأ تحليل التريكة وحل سؤال الإنقاذ السريع بالأسفل لتثبيت الفكرة.');
     }
   };
 
@@ -512,8 +602,10 @@ export default function MasteryReviewCampView({
     setLoadingExtraBank(true);
     try {
       const targetSlug = activePart.lessonSlugs?.[0] || '';
-      // Strictly ensure slug belongs to U01 or U02 (Term 1 ONLY — never U03/U04!)
-      if (!targetSlug.includes('-u01-') && !targetSlug.includes('-u02-')) return;
+      const allowedSet = new Set(allowedTermUnits.map((u) => String(u || '').toUpperCase()));
+      const slugUnitMatch = targetSlug.match(/-(u\d{2}|pass)-/i);
+      const inferredUnit = slugUnitMatch ? slugUnitMatch[1].toUpperCase() : String(activePart.unitCode || 'U01').toUpperCase();
+      if (!allowedSet.has(inferredUnit)) return;
       const [mcqRes, essayRes] = await Promise.all([
         fetchQuestionsFromSupabase({
           lessonSlug: targetSlug,
@@ -531,7 +623,7 @@ export default function MasteryReviewCampView({
         }),
       ]);
       const extraMcqs = (mcqRes?.questions || [])
-        .filter((q) => (q.unitCode === 'U01' || q.unitCode === 'U02') && Array.isArray(q.options) && q.options.length >= 2)
+        .filter((q) => allowedSet.has(String(q.unitCode || inferredUnit).toUpperCase()) && Array.isArray(q.options) && q.options.length >= 2)
         .slice(0, 2)
         .map((q, idx) => ({
           id: `live-mcq-${idx}-${q.id}`,
@@ -545,7 +637,7 @@ export default function MasteryReviewCampView({
           explanation: q.explanation || q.hint,
         }));
       const extraEssays = (essayRes?.questions || [])
-        .filter((q) => (q.unitCode === 'U01' || q.unitCode === 'U02') && q.modelAnswer)
+        .filter((q) => allowedSet.has(String(q.unitCode || inferredUnit).toUpperCase()) && q.modelAnswer)
         .slice(0, 1)
         .map((q, idx) => ({
           id: `live-essay-${idx}-${q.id}`,
@@ -634,13 +726,21 @@ export default function MasteryReviewCampView({
         setFinalExamBest(nextBest);
         persistProgress({ finalExamBest: nextBest, missedTricks: trimmedMissed });
       } else if (activePart) {
+        const passedNow = pct >= PASS_THRESHOLD_PCT;
+        const prevRec = partExamScores[activePart.id];
         const nextPartScores = {
           ...partExamScores,
-          [activePart.id]: { earned: totalEarned, max: totalMax, pct },
+          [activePart.id]: {
+            earned: totalEarned,
+            max: totalMax,
+            pct,
+            passed: Boolean(prevRec?.passed || passedNow),
+          },
         };
         setPartExamScores(nextPartScores);
+        setCorrectionPicks({});
         persistProgress({ partExamScores: nextPartScores, missedTricks: trimmedMissed });
-        if (pct >= 50) {
+        if (passedNow) {
           triggerMilestoneReaction('part_complete_cheer');
         }
       }
@@ -739,34 +839,47 @@ export default function MasteryReviewCampView({
           </View>
         </View>
 
-        {/* 5 Stations Stepper: Part 1 -> Part 2 -> Part 3 -> Part 4 -> Final Official Simulator Exam */}
+        {/* 6 Gated Stations Stepper: Part 1 -> Part 2 -> Part 3 -> Part 4 -> Final Official Simulator -> Open 200+ Exam Bank */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.stepperRow, { flexDirection: rowDir }]}>
-          {camp.parts.map((pt) => {
+          {camp.parts.map((pt, ptIdx) => {
             const isSelected = activeStation === pt.id;
             const pScore = partExamScores[pt.id];
+            const isUnlocked = ptIdx < unlockedPartCount;
+            const pNum = getPartNum(pt, ptIdx);
             return (
               <TouchableOpacity
                 key={pt.id}
                 activeOpacity={0.85}
                 onPress={() => {
+                  if (!isUnlocked) {
+                    setLockNotice(`🔒 أنهِ أسئلة الجزء ${pNum - 1} أولًا (يمكنك تخطي الشرح ولكن لا يمكن تخطي الأسئلة) لفتح الجزء ${pNum}!`);
+                    return;
+                  }
+                  setLockNotice('');
                   setActiveStation(pt.id);
                   setActiveLessonIdx(0);
+                  setLessonStage('board');
                   setInPartExam(false);
                   resetExamSession(pt.partExam);
                 }}
                 style={[
                   styles.stationBtn,
                   {
-                    backgroundColor: isSelected ? '#7C3AED' : p.bg,
-                    borderColor: isSelected ? '#C4B5FD' : pScore ? p.emeraldBorder : p.border,
+                    backgroundColor: isSelected ? '#7C3AED' : !isUnlocked ? p.surfaceAlt : p.bg,
+                    borderColor: isSelected ? '#C4B5FD' : pScore?.passed ? p.emeraldBorder : p.border,
+                    opacity: isUnlocked ? 1 : 0.62,
                   },
                 ]}
               >
                 <Text style={[styles.stationBtnTitle, { color: isSelected ? '#FFFFFF' : p.ink }]}>
-                  {pt.shortTitle}
+                  {isUnlocked ? (pScore?.passed ? '✅ ' : '🔓 ') : '🔒 '}{pt.shortTitle}
                 </Text>
-                <Text style={[styles.stationBtnMeta, { color: isSelected ? '#EDE9FE' : pScore ? p.emerald : p.muted }]}>
-                  {pScore ? `✓ امتحان الجزء: ${pScore.earned}/${pScore.max}` : `${pt.lessons.length} محاور + امتحان`}
+                <Text style={[styles.stationBtnMeta, { color: isSelected ? '#EDE9FE' : pScore?.passed ? p.emerald : p.muted }]}>
+                  {!isUnlocked
+                    ? `يفتح بعد أسئلة الجزء ${pNum - 1}`
+                    : pScore
+                      ? `امتحان الجزء: ${pScore.earned}/${pScore.max} (${pScore.pct}%)`
+                      : `${pt.lessons.length} دروس + ~20 سؤال امتحاني`}
                 </Text>
               </TouchableOpacity>
             );
@@ -775,6 +888,11 @@ export default function MasteryReviewCampView({
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => {
+              if (!allPartsPassed) {
+                setLockNotice('🔒 أتمّ أسئلة الأجزاء الأربعة أولًا لفتح بوابة الامتحان الشامل المطابق لمواصفات آخر الترم!');
+                return;
+              }
+              setLockNotice('');
               setActiveStation('final-exam');
               setInPartExam(false);
               resetExamSession(camp.finalTermExam);
@@ -782,22 +900,32 @@ export default function MasteryReviewCampView({
             style={[
               styles.stationBtn,
               {
-                backgroundColor: isFinalStation ? '#059669' : p.emeraldSoft,
-                borderColor: isFinalStation ? '#A7F3D0' : p.emeraldBorder,
+                backgroundColor: isFinalStation ? '#059669' : allPartsPassed ? p.emeraldSoft : p.surfaceAlt,
+                borderColor: isFinalStation ? '#A7F3D0' : allPartsPassed ? p.emeraldBorder : p.border,
+                opacity: allPartsPassed ? 1 : 0.62,
               },
             ]}
           >
-            <Text style={[styles.stationBtnTitle, { color: isFinalStation ? '#FFFFFF' : p.emerald }]}>
-              🏆 امتحان آخر الترم الشامل
+            <Text style={[styles.stationBtnTitle, { color: isFinalStation ? '#FFFFFF' : allPartsPassed ? p.emerald : p.muted }]}>
+              {allPartsPassed ? '🏆 ' : '🔒 '}امتحان آخر الترم الشامل
             </Text>
             <Text style={[styles.stationBtnMeta, { color: isFinalStation ? '#ECFDF5' : p.ink }]}>
-              {finalExamBest ? `أعلى درجة: ${finalExamBest.earned}/${finalExamBest.max}` : '16 اختياري + 4 مقالي (24 درجة)'}
+              {!allPartsPassed
+                ? 'يفتح بعد إتمام الأجزاء الأربعة'
+                : finalExamBest
+                  ? `أعلى درجة: ${finalExamBest.earned}/${finalExamBest.max}`
+                  : '16 اختياري + 4 مقالي (24 درجة)'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => {
+              if (!allPartsPassed) {
+                setLockNotice('🔒 أتمّ أسئلة الأجزاء الأربعة أولًا لفتح بنك الأسئلة الامتحانية الشامل (150–210 سؤال)!');
+                return;
+              }
+              setLockNotice('');
               setActiveStation('bank-150');
               setInPartExam(false);
               loadBank150Questions();
@@ -805,19 +933,28 @@ export default function MasteryReviewCampView({
             style={[
               styles.stationBtn,
               {
-                backgroundColor: isBank150Station ? '#EA580C' : p.orangeSoft,
-                borderColor: isBank150Station ? '#FDBA74' : p.orangeBorder,
+                backgroundColor: isBank150Station ? '#EA580C' : allPartsPassed ? p.orangeSoft : p.surfaceAlt,
+                borderColor: isBank150Station ? '#FDBA74' : allPartsPassed ? p.orangeBorder : p.border,
+                opacity: allPartsPassed ? 1 : 0.62,
               },
             ]}
           >
-            <Text style={[styles.stationBtnTitle, { color: isBank150Station ? '#FFFFFF' : p.orange }]}>
-              🔥 بنك الـ 150 سؤال (3 × 50)
+            <Text style={[styles.stationBtnTitle, { color: isBank150Station ? '#FFFFFF' : allPartsPassed ? p.orange : p.muted }]}>
+              {allPartsPassed ? '🔥 ' : '🔒 '}بنك الأسئلة الامتحانية ({bank150Data.totalCount}+)
             </Text>
             <Text style={[styles.stationBtnMeta, { color: isBank150Station ? '#FFF7ED' : p.ink }]}>
-              {bank150Data.totalCount} سؤال فريد بلا تكرار
+              {allPartsPassed ? 'أسئلة قوية بمستوى اللجنة بلا تكرار' : 'يفتح بعد الأجزاء الأربعة'}
             </Text>
           </TouchableOpacity>
         </ScrollView>
+
+        {lockNotice ? (
+          <View style={[styles.feedbackBanner, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
+            <Text style={{ fontSize: 13, fontWeight: '900', color: p.orange, textAlign: 'right' }}>
+              {lockNotice}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Sub-navigation inside the active Part: Lesson Modules + Part Mastery Exam */}
         {!isFinalStation && !isBank150Station && activePart && (
@@ -832,6 +969,7 @@ export default function MasteryReviewCampView({
                   onPress={() => {
                     setInPartExam(false);
                     setActiveLessonIdx(idx);
+                    setLessonStage('board');
                   }}
                   style={[
                     styles.subNavChip,
@@ -863,26 +1001,104 @@ export default function MasteryReviewCampView({
               ]}
             >
               <Text style={[styles.subNavTxt, { color: inPartExam ? '#FFFFFF' : p.orange, fontWeight: '900' }]}>
-                📝 امتحان تمكّن الجزء {activePart.partNumber} (10 اختياري + 2 مقالي • 14 درجة)
+                📝 أسئلة تمكّن الجزء {getPartNum(activePart)} (~20 اختياري + 2 مقالي)
               </Text>
             </TouchableOpacity>
           </ScrollView>
         )}
       </View>
 
-      {/* ==================== VIEW A: ACTIVE LESSON MODULE (WHITEBOARD + THINKING GUIDE + TWIN MCQ + TWIN ESSAY) ==================== */}
-      {!isExamMode && activeLesson && (
+      {/* ==================== VIEW A: FOCUSED STEP-BY-STEP LESSON FLOW (BOARD ONLY -> THEN QUESTIONS ONLY!) ==================== */}
+      {!isExamMode && !isBank150Station && activeLesson && (
         <View style={{ gap: 14 }}>
-          {/* 1. Continuous Master Whiteboard rendered directly from TutorModal for 100% live pen/voice/highlight sync */}
-          {typeof renderMasterBoard === 'function' ? renderMasterBoard(activeLesson) : null}
+          {lessonStage === 'board' ? (
+            <>
+              {/* 1. Continuous Master Whiteboard (with inline live-drawn SVG diagrams!) — ZERO questions below while explaining */}
+              {typeof renderMasterBoard === 'function' ? renderMasterBoard(activeLesson) : null}
 
-          {/* 1b. Original Crisp SVG Scientific Diagrams & Graphs (2027 Curriculum Visuals) */}
-          {activeLesson.diagramId ? (
-            <ScienceDiagramCard diagramId={activeLesson.diagramId} boardTheme={boardTheme} />
-          ) : null}
-          {activeLesson.secondaryDiagramId ? (
-            <ScienceDiagramCard diagramId={activeLesson.secondaryDiagramId} boardTheme={boardTheme} />
-          ) : null}
+              {/* Focused Action Bar: Proceed after explanation OR Skip Explanation directly to Part Questions */}
+              <View style={[styles.sectionCard, { backgroundColor: p.surface, borderColor: isBoardCompleted ? p.emeraldBorder : p.lavenderBorder }]}>
+                <View style={[{ flexDirection: rowDir, alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }]}>
+                  <View style={{ flex: 1, minWidth: 200 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '900', color: isBoardCompleted ? p.emerald : p.ink, textAlign: 'right' }}>
+                      {isBoardCompleted
+                        ? '✅ ممتاز! أنهيت شرح هذا الدرس — جاهز الآن لتدريبات وتريكات الدرس!'
+                        : '🎯 ركّز في الشرح والسبورة الآن — والأسئلة ستظهر لك فور الانتهاء (أو اضغط تخطي الشرح)'}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: rowDir, gap: 8, flexWrap: 'wrap' }}>
+                    <TouchableOpacity
+                      activeOpacity={0.88}
+                      onPress={() => setLessonStage('drills')}
+                      style={[
+                        styles.gradePrimaryBtn,
+                        {
+                          backgroundColor: isBoardCompleted ? '#059669' : '#7C3AED',
+                          paddingHorizontal: 16,
+                          height: 42,
+                        },
+                      ]}
+                    >
+                      <Text style={styles.gradePrimaryBtnTxt}>
+                        {isBoardCompleted ? '🎯 انتقل لتدريبات الدرس ←' : '🎯 افتح تدريبات الدرس'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        resetExamSession(activePart?.partExam);
+                        setInPartExam(true);
+                      }}
+                      style={[
+                        styles.miniToggleBtn,
+                        {
+                          backgroundColor: p.orangeSoft,
+                          borderColor: p.orangeBorder,
+                          height: 42,
+                          justifyContent: 'center',
+                          paddingHorizontal: 14,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.orange }}>
+                        ⏭️ تخطي الشرح والانتقال لأسئلة الجزء {getPartNum(activePart)}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            </>
+          ) : (
+            <>
+              {/* Back-to-board bar + Step Navigation */}
+              <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }]}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setLessonStage('board')}
+                  style={[styles.miniToggleBtn, { backgroundColor: p.surface, borderColor: p.lavenderBorder, paddingHorizontal: 14, paddingVertical: 8 }]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: p.lavender }}>🔙 رجوع إلى السبورة والشرح</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    if (activePart && activeLessonIdx + 1 < activePart.lessons.length) {
+                      setActiveLessonIdx(activeLessonIdx + 1);
+                      setLessonStage('board');
+                    } else {
+                      resetExamSession(activePart?.partExam);
+                      setInPartExam(true);
+                    }
+                  }}
+                  style={[styles.miniToggleBtn, { backgroundColor: '#EA580C', borderColor: '#FDBA74', paddingHorizontal: 14, paddingVertical: 8 }]}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '900', color: '#FFFFFF' }}>
+                    {activePart && activeLessonIdx + 1 < activePart.lessons.length
+                      ? 'الدرس التالي في هذا الجزء ←'
+                      : `📝 ابدأ أسئلة تمكّن الجزء ${getPartNum(activePart)} (~20 سؤال + مقالي) ←`}
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
           {/* 2. "لو جالك في الامتحان.. تفكّر فيها إزاي؟" Thinking Algorithm Card */}
           {activeLesson.examThinkingGuide && (
@@ -949,7 +1165,7 @@ export default function MasteryReviewCampView({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sectionTitle, { color: p.lavender }]}>
-                      محطة التمكّن (1): الاختياري التوأم وتحليل الأفخاخ
+                      محطة التمكّن (1): الاختياري التوأم وتحليل التريكات
                     </Text>
                     <Text style={[styles.sectionSub, { color: p.muted }]}>
                       افهم تشريح المثال المحلول أولًا، ثم طبّق بنفسك على السؤال التوأم بنفس الفكرة!
@@ -1029,7 +1245,7 @@ export default function MasteryReviewCampView({
 
                   <View style={[styles.workedExplainBox, { backgroundColor: p.surface, borderColor: p.emeraldBorder }]}>
                     <Text style={{ fontSize: 13, fontWeight: '900', color: p.emerald }}>
-                      🔑 مفتاح الحل: {formatFormulaText(activeLesson.mcqDrill.workedExample.clue)}
+                      🔑 مفتاح الحل: {formatFormulaText(activeLesson.mcqDrill.workedExample.clue || activeLesson.mcqDrill.workedExample.analysis || '')}
                     </Text>
                     {(activeLesson.mcqDrill.workedExample.solutionSteps || []).map((st, si) => (
                       <Text key={si} style={{ fontSize: 13, fontWeight: '600', color: p.ink, lineHeight: 21 }}>
@@ -1038,7 +1254,7 @@ export default function MasteryReviewCampView({
                     ))}
                     {(activeLesson.mcqDrill.workedExample.distractorsWhy || []).map((dw, di) => (
                       <Text key={di} style={{ fontSize: 12.5, fontWeight: '700', color: p.orange, lineHeight: 20 }}>
-                        ⚠ ليه نستبعد الفخ؟ {formatFormulaText(dw)}
+                        ⚠ ليه نستبعد التريكة؟ {formatFormulaText(dw)}
                       </Text>
                     ))}
                   </View>
@@ -1120,7 +1336,7 @@ export default function MasteryReviewCampView({
                     {hasAnswered && isRight && (
                       <View style={[styles.feedbackBanner, { backgroundColor: p.emeraldSoft, borderColor: p.emeraldBorder }]}>
                         <Text style={{ fontSize: 13.5, fontWeight: '900', color: p.emerald }}>
-                          ✔ الله ينور يا بطل! إجابة صحيحة — لقطت الفكرة وتجنبت فخ السؤال ببراعة.
+                          ✔ الله ينور يا بطل! إجابة صحيحة — لقطت الفكرة وتجنبت تريكة السؤال ببراعة.
                         </Text>
                         <Text style={{ fontSize: 13, fontWeight: '600', color: p.ink, lineHeight: 21 }}>
                           {formatFormulaText(twin.errorAnalysis)}
@@ -1132,7 +1348,7 @@ export default function MasteryReviewCampView({
                       <View style={{ gap: 10 }}>
                         <View style={[styles.feedbackBanner, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
                           <Text style={{ fontSize: 13.5, fontWeight: '900', color: p.orange }}>
-                            🔍 تحليل الفخ عشان ما تتكررش في اللجنة:
+                            🔍 تحليل التريكة عشان ما تتكررش في اللجنة:
                           </Text>
                           <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, lineHeight: 21 }}>
                             {formatFormulaText(twin.errorAnalysis)}
@@ -1258,7 +1474,10 @@ export default function MasteryReviewCampView({
                     <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.lavender }}>
                       📋 توزيعة الدرجات في نموذج التصحيح الرسمي:
                     </Text>
-                    {(activeLesson.essayDrill.workedExample.rubricBreakdown || []).map((rb, ri) => (
+                    {(
+                      activeLesson.essayDrill.workedExample.rubricBreakdown ||
+                      (activeLesson.essayDrill.workedExample.markingSplit ? [activeLesson.essayDrill.workedExample.markingSplit] : [])
+                    ).map((rb, ri) => (
                       <Text key={ri} style={{ fontSize: 13, fontWeight: '700', color: p.emerald, lineHeight: 21 }}>
                         ✔ {formatFormulaText(rb)}
                       </Text>
@@ -1407,7 +1626,10 @@ export default function MasteryReviewCampView({
 
             {activePart && activeLessonIdx + 1 < activePart.lessons.length ? (
               <TouchableOpacity
-                onPress={() => setActiveLessonIdx((i) => i + 1)}
+                onPress={() => {
+                  setActiveLessonIdx((i) => i + 1);
+                  setLessonStage('board');
+                }}
                 style={[styles.primaryNavBtn, { backgroundColor: '#7C3AED' }]}
               >
                 <Text style={styles.primaryNavBtnTxt}>
@@ -1423,11 +1645,13 @@ export default function MasteryReviewCampView({
                 style={[styles.primaryNavBtn, { backgroundColor: '#EA580C' }]}
               >
                 <Text style={styles.primaryNavBtnTxt}>
-                  🔥 جاهز! ابدأ امتحان تمكّن الجزء {activePart?.partNumber} (اختياري + مقالي) ←
+                  🔥 جاهز! ابدأ أسئلة تمكّن الجزء {getPartNum(activePart)} (~20 سؤال + مقالي) ←
                 </Text>
               </TouchableOpacity>
             )}
           </View>
+            </>
+          )}
         </View>
       )}
 
@@ -2042,32 +2266,111 @@ export default function MasteryReviewCampView({
             </View>
           )}
 
-          {/* Next Part / Final Exam Transition Button after finishing a Part Exam */}
-          {examSubmitted && !isFinalStation && activePart && (
-            <TouchableOpacity
-              onPress={() => {
-                const currIdx = camp.parts.findIndex((pt) => pt.id === activePart.id);
-                if (currIdx >= 0 && currIdx + 1 < camp.parts.length) {
-                  const nextPart = camp.parts[currIdx + 1];
-                  setActiveStation(nextPart.id);
-                  setActiveLessonIdx(0);
-                  setInPartExam(false);
-                  resetExamSession(nextPart.partExam);
-                } else {
-                  setActiveStation('final-exam');
-                  setInPartExam(false);
-                  resetExamSession(camp.finalTermExam);
-                }
-              }}
-              style={[styles.gradePrimaryBtn, { backgroundColor: '#7C3AED', height: 48 }]}
-            >
-              <Text style={[styles.gradePrimaryBtnTxt, { fontSize: 14.5 }]}>
-                {activePart.partNumber < camp.parts.length
-                  ? `🚀 ممتاز! انتقل إلى الجزء ${activePart.partNumber + 1} من المعسكر ←`
-                  : '🏆 أكملت الأجزاء الأربعة! ادخل محاكي امتحان آخر الترم الرسمي (24 درجة) ←'}
-              </Text>
-            </TouchableOpacity>
-          )}
+          {/* Mistake Correction Round (if Part Exam < 60%) OR Next Part / Final Exam Transition Button */}
+          {examSubmitted && !isFinalStation && activePart && (() => {
+            const pNum = getPartNum(activePart);
+            const passedThisPart = isPartPassed(activePart.id);
+            const wrongMcqs = effectiveExamQuestions.filter(
+              (q) => q.type !== 'essay' && examMcqAnswers[q.id] !== q.correctIndex
+            );
+            const allFixed = wrongMcqs.length > 0 && wrongMcqs.every((q) => correctionPicks[q.id] === q.correctIndex);
+
+            if (!passedThisPart && wrongMcqs.length > 0) {
+              return (
+                <View style={[styles.sectionCard, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: p.orange, textAlign: 'right' }}>
+                    🛟 جولة تصحيح أخطائك فقط ({wrongMcqs.length} أسئلة) لفتح الجزء {pNum + 1} فورًا!
+                  </Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, textAlign: 'right', lineHeight: 20 }}>
+                    بدل ما تعيد الامتحان كله، صحّح فقط الأسئلة اللي غلطت فيها هنا عشان تثبّت تريكاتها ويتفتحلك الجزء التالي!
+                  </Text>
+                  {wrongMcqs.map((wq, wIdx) => {
+                    const cPick = correctionPicks[wq.id];
+                    const isFixed = cPick === wq.correctIndex;
+                    return (
+                      <View key={wq.id} style={[styles.workedBox, { backgroundColor: p.bg, borderColor: isFixed ? p.emerald : p.border }]}>
+                        <Text style={[styles.questionTxt, { color: p.ink, fontSize: 14 }]}>
+                          {wIdx + 1}) {formatFormulaText(wq.question)}
+                        </Text>
+                        <View style={{ gap: 6 }}>
+                          {(wq.options || []).map((opt, oi) => {
+                            const ok = cPick === oi && oi === wq.correctIndex;
+                            const bad = cPick === oi && oi !== wq.correctIndex;
+                            return (
+                              <TouchableOpacity
+                                key={oi}
+                                activeOpacity={0.85}
+                                onPress={() => setCorrectionPicks((prev) => ({ ...prev, [wq.id]: oi }))}
+                                style={[
+                                  styles.optCard,
+                                  {
+                                    flexDirection: rowDir,
+                                    backgroundColor: ok ? p.emeraldSoft : bad ? p.roseSoft : p.surface,
+                                    borderColor: ok ? p.emerald : bad ? p.rose : p.border,
+                                  },
+                                ]}
+                              >
+                                <Text style={[styles.optTxt, { color: p.ink }]}>{formatFormulaText(opt)}</Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        {isFixed && wq.explanation ? (
+                          <Text style={{ fontSize: 12.5, fontWeight: '800', color: p.emerald, textAlign: 'right' }}>
+                            ✔ ممتاز! {formatFormulaText(wq.explanation)}
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+
+                  {allFixed && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        const prev = partExamScores[activePart.id] || { earned: examSummary.earnedMarks, max: examSummary.totalMarks, pct: examSummary.pct };
+                        const nextScores = { ...partExamScores, [activePart.id]: { ...prev, passed: true } };
+                        setPartExamScores(nextScores);
+                        persistProgress({ partExamScores: nextScores });
+                        triggerMilestoneReaction('part_complete_cheer');
+                      }}
+                      style={[styles.gradePrimaryBtn, { backgroundColor: '#059669', height: 48 }]}
+                    >
+                      <Text style={[styles.gradePrimaryBtnTxt, { fontSize: 14.5 }]}>
+                        🔓 عاش! صححت كل أخطاءك — افتح المحطة التالية الآن ←
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            }
+
+            return (
+              <TouchableOpacity
+                onPress={() => {
+                  const currIdx = camp.parts.findIndex((pt) => pt.id === activePart.id);
+                  if (currIdx >= 0 && currIdx + 1 < camp.parts.length) {
+                    const nextPart = camp.parts[currIdx + 1];
+                    setActiveStation(nextPart.id);
+                    setActiveLessonIdx(0);
+                    setLessonStage('board');
+                    setInPartExam(false);
+                    resetExamSession(nextPart.partExam);
+                  } else {
+                    setActiveStation('final-exam');
+                    setInPartExam(false);
+                    resetExamSession(camp.finalTermExam);
+                  }
+                }}
+                style={[styles.gradePrimaryBtn, { backgroundColor: '#7C3AED', height: 48 }]}
+              >
+                <Text style={[styles.gradePrimaryBtnTxt, { fontSize: 14.5 }]}>
+                  {pNum < camp.parts.length
+                    ? `🚀 ممتاز! اتفتحلك الجزء ${pNum + 1} من المعسكر — انطلق الآن ←`
+                    : '🏆 أكملت الأجزاء الأربعة! ادخل محاكي امتحان آخر الترم الرسمي (24 درجة) ←'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })()}
         </View>
       )}
     </View>

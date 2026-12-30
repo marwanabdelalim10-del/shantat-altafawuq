@@ -427,16 +427,38 @@ export const CURATED_2027_BOOKLET_QUESTIONS = [
 ];
 
 /**
- * Strictly deduplicates and partitions Term 1 questions (U01 + U02 ONLY) into
- * 3 progressive groups of 50 unique questions each (total = up to 150 unique questions).
+ * Scores a question's exam-committee rigor so high-yield, tricky, exam-likely
+ * questions always rise to the top of part tests and the 150–200+ master bank.
+ */
+export function scoreExamGradeQuestion(q = {}) {
+  let score = 0;
+  const diff = String(q.difficulty || 'medium').toLowerCase();
+  if (diff === 'hard') score += 30;
+  else if (diff === 'medium') score += 20;
+  else score += 8;
+
+  const text = String(q.question || q.question_text || '');
+  if (text.length >= 45) score += 10;
+  if (/\d/.test(text)) score += 6; // Quantitative/application signal
+  if (q.explanation && String(q.explanation).length >= 25) score += 8;
+  if (q.conceptTag || q.skillTag) score += 5;
+  if (q.origin === 'booklet2027' || q.origin === 'camp') score += 12;
+  return score;
+}
+
+/**
+ * Strictly deduplicates and partitions Term 1 exam-grade questions into
+ * 3 progressive groups (50 each by default = 150, or up to 70 each = 210+ when requested).
  */
 export function build3x50Term1Bank({
   liveQuestions = [],
   campQuestions = [],
   curatedQuestions = CURATED_2027_BOOKLET_QUESTIONS,
   allowedUnits = ['U01', 'U02'],
+  groupCap = 50,
   shuffleSeed = 1,
 } = {}) {
+  const cap = Math.max(50, Number(groupCap) || 50);
   const allowedSet = new Set(
     (Array.isArray(allowedUnits) && allowedUnits.length > 0 ? allowedUnits : ['U01', 'U02']).map((u) =>
       String(u || '').toUpperCase()
@@ -491,26 +513,29 @@ export function build3x50Term1Bank({
   // Priority 3: Camp exam MCQs (for offline safety / fallback)
   campQuestions.forEach((q) => tryAdd(q, 'camp'));
 
-  // Partition into 3 balanced groups of 50 with zero overlap
+  // Sort pool by exam-committee rigor (hard/high-yield exam questions prioritized first)
+  pool.sort((a, b) => scoreExamGradeQuestion(b) - scoreExamGradeQuestion(a));
+
+  // Partition into 3 balanced groups up to `cap` each with zero overlap
   const g1 = [];
   const g2 = [];
   const g3 = [];
   const leftover = [];
 
   for (const item of pool) {
-    if (item.groupHint === 1 && g1.length < 50) g1.push(item);
-    else if (item.groupHint === 2 && g2.length < 50) g2.push(item);
-    else if (item.groupHint === 3 && g3.length < 50) g3.push(item);
-    else if (item.difficulty === 'easy' && g1.length < 50) g1.push(item);
-    else if (item.difficulty === 'hard' && g3.length < 50) g3.push(item);
-    else if (item.difficulty === 'medium' && g2.length < 50) g2.push(item);
+    if (item.groupHint === 1 && g1.length < cap) g1.push(item);
+    else if (item.groupHint === 2 && g2.length < cap) g2.push(item);
+    else if (item.groupHint === 3 && g3.length < cap) g3.push(item);
+    else if (item.difficulty === 'easy' && g1.length < cap) g1.push(item);
+    else if (item.difficulty === 'hard' && g3.length < cap) g3.push(item);
+    else if (item.difficulty === 'medium' && g2.length < cap) g2.push(item);
     else leftover.push(item);
   }
 
   for (const item of leftover) {
-    if (g1.length < 50) g1.push(item);
-    else if (g2.length < 50) g2.push(item);
-    else if (g3.length < 50) g3.push(item);
+    if (g1.length < cap) g1.push(item);
+    else if (g2.length < cap) g2.push(item);
+    else if (g3.length < cap) g3.push(item);
     else break;
   }
 
@@ -527,24 +552,103 @@ export function build3x50Term1Bank({
       {
         id: 'bank-g1',
         number: 1,
-        title: 'المجموعة 1 (التأسيس والمفاهيم)',
-        subtitle: `${group1.length} سؤال فريد • مفاهيم، تعريفات، وعلاقات أساسية`,
+        title: 'المجموعة 1 (التأسيس والمفاهيم الامتحانية)',
+        subtitle: `${group1.length} سؤال فريد • مفاهيم وعلاقات أساسية متوقعة`,
         questions: group1,
       },
       {
         id: 'bank-g2',
         number: 2,
-        title: 'المجموعة 2 (التطبيقات والمسائل)',
-        subtitle: `${group2.length} سؤال فريد • مسائل حسابية بأرقام متنوعة ومنحنيات`,
+        title: 'المجموعة 2 (التطبيقات والمسائل القوية)',
+        subtitle: `${group2.length} سؤال فريد • مسائل تطبيقية وتحليلية من واقع اللجنة`,
         questions: group2,
       },
       {
         id: 'bank-g3',
         number: 3,
-        title: 'المجموعة 3 (المستويات العليا والأفخاخ)',
+        title: 'المجموعة 3 (المستويات العليا والتريكات)',
         subtitle: `${group3.length} سؤال فريد • توقعات آخر الترم ومقارنات شاملة`,
         questions: group3,
       },
     ],
   };
+}
+
+/**
+ * Builds a focused, exam-grade question set for a specific Part (default ~20–25 unique MCQs
+ * scoped strictly to that Part's lessons/unit + its 2 Essay questions) with zero duplicates.
+ */
+export function buildPartExamQuestionSet({
+  part,
+  liveQuestions = [],
+  curatedQuestions = [],
+  targetMcqs = 20,
+  shuffleSeed = 1,
+} = {}) {
+  if (!part) return [];
+  const partSlugSet = new Set((part.lessonSlugs || []).map((s) => String(s || '').toLowerCase()));
+  const partUnit = String(part.unitCode || '').toUpperCase();
+  const baseMcqs = (part.partExam?.questions || []).filter((q) => q.type !== 'essay');
+  const baseEssays = (part.partExam?.questions || []).filter((q) => q.type === 'essay');
+
+  const seenStems = new Set();
+  const seenIds = new Set();
+  const selectedMcqs = [];
+
+  const pushUniqueMcq = (q, origin) => {
+    if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
+    const text = String(q.question || q.question_text || '').trim();
+    const stem = normalizeQuestionStem(text);
+    const id = String(q.id || '').trim();
+    if (!stem || seenStems.has(stem)) return;
+    if (id && seenIds.has(id)) return;
+    seenStems.add(stem);
+    if (id) seenIds.add(id);
+    selectedMcqs.push({
+      id: id || `${part.id}-q-${selectedMcqs.length + 1}`,
+      type: 'mcq',
+      marks: Number(q.marks) || 1,
+      origin,
+      difficulty: String(q.difficulty || 'medium').toLowerCase(),
+      conceptTag: q.conceptTag || q.skillTag || part.shortTitle || '',
+      question: text,
+      options: q.options.slice(0, 4),
+      correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < 4 ? q.correctIndex : 0,
+      explanation: q.explanation || q.hint || 'راجع التريكة الأساسية لهذا السؤال.',
+    });
+  };
+
+  // 1. Always start with the Part's hand-crafted exam-committee MCQs (10 MCQs)
+  baseMcqs.forEach((q) => pushUniqueMcq(q, 'part-core'));
+
+  // 2. Gather matching curated + live Supabase MCQs strictly belonging to this Part's slugs/unit
+  const candidates = [];
+  const collectCandidate = (q, origin) => {
+    if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
+    const type = String(q.type || q.questionType || 'mcq').toLowerCase();
+    if (type !== 'mcq' && type !== 'choice') return;
+    const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
+    const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
+    const slugMatch = partSlugSet.size > 0 && slug && partSlugSet.has(slug);
+    const unitMatch = partUnit && uCode === partUnit;
+    if (slugMatch || unitMatch) {
+      candidates.push({ ...q, _origin: origin, _slugBonus: slugMatch ? 25 : 0 });
+    }
+  };
+  (Array.isArray(curatedQuestions) ? curatedQuestions : []).forEach((q) => collectCandidate(q, 'booklet2027'));
+  (Array.isArray(liveQuestions) ? liveQuestions : []).forEach((q) => collectCandidate(q, 'supabase'));
+
+  // Sort by exact slug match + exam-committee rigor (hard/medium first)
+  candidates.sort((a, b) => (scoreExamGradeQuestion(b) + b._slugBonus) - (scoreExamGradeQuestion(a) + a._slugBonus));
+
+  for (const cand of candidates) {
+    if (selectedMcqs.length >= targetMcqs) break;
+    pushUniqueMcq(cand, cand._origin);
+  }
+
+  const shuffledMcqs = selectedMcqs.map((q, idx) =>
+    shuffleQuestionOptions(q, shuffleSeed * 700 + (part.partNumber || part.number || 1) * 97 + idx + 1)
+  );
+
+  return [...shuffledMcqs, ...baseEssays];
 }

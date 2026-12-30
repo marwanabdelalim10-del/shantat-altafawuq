@@ -32,6 +32,7 @@ import FocusTimerPill from '../components/tutor/FocusTimerPill';
 import StackedFlashcardsDeck from '../components/tutor/StackedFlashcardsDeck';
 import MathSymbolsBar from '../components/tutor/MathSymbolsBar';
 import MasteryReviewCampView from '../components/tutor/MasteryReviewCampView';
+import ScienceDiagramCard from '../components/tutor/ScienceDiagramCard';
 import { getMasteryCampForSubject } from '../data/masteryCampsRegistry';
 import {
   fetchArrowMapFromSupabase,
@@ -1982,6 +1983,7 @@ export default function TutorModal({
               studentName={user?.name || ''}
               boardTheme={boardTheme}
               apiUrl={PUBLIC_APP_URL}
+              isBoardCompleted={segments.length > 0 && segIdx >= segments.length - 1 && segmentCompleted}
               onActiveLessonChange={(nextCampLes) => {
                 if (!nextCampLes || nextCampLes.id === activeCampLesson?.id) return;
                 stopSyncedLesson();
@@ -1997,7 +1999,14 @@ export default function TutorModal({
               onSpeakFeedback={(txt) => {
                 if (voiceEnabled && txt) playVoice(txt);
               }}
-              renderMasterBoard={(campLesson) => (
+              renderMasterBoard={(campLesson) => {
+                const showPrimaryDiagram = Boolean(
+                  campLesson?.diagramId && (isLessonPlaying || revealedCount > 0 || revealAllBoard || segmentCompleted)
+                );
+                const showSecondaryDiagram = Boolean(
+                  campLesson?.secondaryDiagramId && (revealedCount >= 2 || revealAllBoard || segmentCompleted)
+                );
+                return (
                 <View style={{ gap: 10 }}>
                   <ContinuousMasterBoard
                     segments={segments}
@@ -2083,6 +2092,22 @@ export default function TutorModal({
                     arrowMap={null}
                     theme={theme}
                   />
+                  {showPrimaryDiagram ? (
+                    <ScienceDiagramCard
+                      diagramId={campLesson.diagramId}
+                      boardTheme={boardTheme}
+                      animateDraw
+                      inlineInBoard
+                    />
+                  ) : null}
+                  {showSecondaryDiagram ? (
+                    <ScienceDiagramCard
+                      diagramId={campLesson.secondaryDiagramId}
+                      boardTheme={boardTheme}
+                      animateDraw
+                      inlineInBoard
+                    />
+                  ) : null}
                   {activeTerm && (
                     <View style={styles.glossaryPopover}>
                       <View style={styles.glossaryPopHeader}>
@@ -2106,7 +2131,8 @@ export default function TutorModal({
                     </View>
                   )}
                 </View>
-              )}
+                );
+              }}
             />
           )}
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { Modal, Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 
 function getColors(boardTheme = 'dark') {
   if (boardTheme === 'white') {
@@ -446,27 +446,115 @@ function renderSvgBody(diagramId, c) {
   }
 }
 
-export default function ScienceDiagramCard({ diagramId, boardTheme = 'dark' }) {
+const SKETCH_ANIM_CSS = `
+@keyframes shantatSvgStrokeDraw {
+  0% { stroke-dashoffset: 900; opacity: 0.25; }
+  75% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes shantatSvgFadeReveal {
+  0% { opacity: 0; transform: translateY(4px); }
+  55% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.shantat-live-sketch svg path,
+.shantat-live-sketch svg line,
+.shantat-live-sketch svg polyline,
+.shantat-live-sketch svg rect,
+.shantat-live-sketch svg circle {
+  stroke-dasharray: 900;
+  animation: shantatSvgStrokeDraw 2.2s ease-out forwards;
+}
+.shantat-live-sketch svg text,
+.shantat-live-sketch svg polygon {
+  animation: shantatSvgFadeReveal 1.6s ease-out forwards;
+}
+`;
+
+export default function ScienceDiagramCard({
+  diagramId,
+  boardTheme = 'dark',
+  animateDraw = true,
+  inlineInBoard = false,
+}) {
   const { width } = useWindowDimensions();
+  const [zoomed, setZoomed] = useState(false);
+  const [drawRunKey, setDrawRunKey] = useState(0);
   const isCompact = width < 640;
   if (!diagramId || !DIAGRAM_TITLES[diagramId]) return null;
   const c = getColors(boardTheme);
+  const rowDir = Platform.OS === 'web' ? 'row' : 'row-reverse';
 
   return (
-    <View style={[styles.wrap, isCompact && { padding: 10 }, { backgroundColor: c.surface, borderColor: c.border }]}>
-      <Text style={[styles.title, { color: c.purple }]}>
-        📊 {DIAGRAM_TITLES[diagramId]}
-      </Text>
-      {Platform.OS === 'web' ? (
-        <View style={styles.svgBox}>{renderSvgBody(diagramId, c)}</View>
-      ) : (
-        <View style={[styles.nativeFallback, { backgroundColor: c.bg, borderColor: c.border }]}>
-          <Text style={{ fontSize: 13, fontWeight: '700', color: c.ink, textAlign: 'center' }}>
-            الرسم البياني التفاعلي متاح بدقة كاملة على عرض الويب والتابلت.
+    <>
+      <View
+        style={[
+          styles.wrap,
+          isCompact && { padding: 10 },
+          inlineInBoard && { marginTop: 8, borderStyle: 'dashed' },
+          { backgroundColor: c.surface, borderColor: c.purple },
+        ]}
+      >
+        <View style={[styles.headerRow, { flexDirection: rowDir }]}>
+          <Text style={[styles.title, { color: c.purple, flex: 1, textAlign: 'right' }]}>
+            ✏️ {DIAGRAM_TITLES[diagramId]}
           </Text>
+          {Platform.OS === 'web' && (
+            <View style={{ flexDirection: rowDir, gap: 6 }}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setDrawRunKey((k) => k + 1)}
+                style={[styles.actionBtn, { backgroundColor: c.bg, borderColor: c.border }]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: c.cyan }}>🔄 أعد الرسم</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setZoomed(true)}
+                style={[styles.actionBtn, { backgroundColor: c.bg, borderColor: c.border }]}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: c.purple }}>🔍 تكبير</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
+        {Platform.OS === 'web' ? (
+          <View style={styles.svgBox}>
+            <style>{SKETCH_ANIM_CSS}</style>
+            <div key={`${diagramId}-${drawRunKey}`} className={animateDraw ? 'shantat-live-sketch' : undefined}>
+              {renderSvgBody(diagramId, c)}
+            </div>
+          </View>
+        ) : (
+          <View style={[styles.nativeFallback, { backgroundColor: c.bg, borderColor: c.border }]}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: c.ink, textAlign: 'center' }}>
+              الرسم البياني التفاعلي متاح بدقة كاملة على عرض الويب والتابلت.
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {Platform.OS === 'web' && zoomed && (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setZoomed(false)}>
+          <View style={styles.zoomOverlay}>
+            <View style={[styles.zoomCard, { backgroundColor: c.surface, borderColor: c.purple }]}>
+              <View style={[styles.headerRow, { flexDirection: rowDir, marginBottom: 10 }]}>
+                <Text style={[styles.title, { color: c.purple, flex: 1, textAlign: 'right' }]}>
+                  🔍 {DIAGRAM_TITLES[diagramId]}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setZoomed(false)}
+                  style={[styles.actionBtn, { backgroundColor: c.rose, borderColor: c.rose }]}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#FFFFFF' }}>إغلاق ✕</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.svgBox}>{renderSvgBody(diagramId, c)}</View>
+            </View>
+          </View>
+        </Modal>
       )}
-    </View>
+    </>
   );
 }
 
@@ -477,6 +565,18 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     padding: 14,
     gap: 10,
+  },
+  headerRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  actionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   title: {
     fontSize: 14,
@@ -493,5 +593,19 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  zoomOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.86)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  zoomCard: {
+    width: '100%',
+    maxWidth: 960,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    padding: 18,
   },
 });

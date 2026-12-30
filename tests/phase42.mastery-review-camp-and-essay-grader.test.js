@@ -604,3 +604,59 @@ test('Phase 42: Non-added 1st Sec Term 1 Camps (Programming & AI + Islamic Relig
     assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
   }
 });
+
+test('Phase 42: Focused gated camp UX — inline live-drawn SVG, 200+ exam-grade bank, per-part slicing, mistake round, zero فخاخ & 1sec review-only Hub', async () => {
+  const { build3x50Term1Bank, buildPartExamQuestionSet, scoreExamGradeQuestion } = await import('../src/data/scie150BankHelper.js');
+  const { HISTORY_1SEC_TERM1_CAMP, CURATED_HIST_1SEC_BANK_QUESTIONS } = await import('../src/data/curatedHistory1SecCamp.js');
+
+  // Verify exam-grade scoring prioritizes hard > medium > easy
+  assert.ok(
+    scoreExamGradeQuestion({ difficulty: 'hard', question: 'سؤال تطبيقي صعب به رقم 42 واختيار دقيق؟', explanation: 'شرح علمي مفصل للقاعدة الامتحانية' }) >
+      scoreExamGradeQuestion({ difficulty: 'easy', question: 'سؤال بسيط قصير؟' })
+  );
+
+  // Verify >150 support (groupCap: 70 -> up to 210 unique MCQs)
+  const bigLive = Array.from({ length: 220 }, (_, i) => ({
+    id: `big-${i + 1}`,
+    type: 'mcq',
+    unitCode: i % 2 === 0 ? 'U01' : 'U02',
+    lessonSlug: 'th-g10-hist-u01-l01-civilization-and-history',
+    difficulty: i % 3 === 0 ? 'hard' : 'medium',
+    question: `سؤال امتحاني قوي رقم ${i + 1} يقيس مهارة التحليل التاريخي في الترم الأول؟`,
+    options: [`صواب ${i}`, `خطأ أ ${i}`, `خطأ ب ${i}`, `خطأ ج ${i}`],
+    correctIndex: 0,
+    explanation: 'تفسير امتحاني مفصل',
+  }));
+  const bank210 = build3x50Term1Bank({
+    liveQuestions: bigLive,
+    curatedQuestions: CURATED_HIST_1SEC_BANK_QUESTIONS,
+    allowedUnits: ['U01', 'U02'],
+    groupCap: 70,
+    shuffleSeed: 3,
+  });
+  assert.ok(bank210.totalCount > 150, `Expected >150 questions, got ${bank210.totalCount}`);
+
+  // Verify per-part exam slicer returns ~20 MCQs + 2 Essays scoped strictly to Part 1
+  const part1Set = buildPartExamQuestionSet({
+    part: HISTORY_1SEC_TERM1_CAMP.parts[0],
+    liveQuestions: bigLive,
+    curatedQuestions: CURATED_HIST_1SEC_BANK_QUESTIONS,
+    targetMcqs: 20,
+    shuffleSeed: 2,
+  });
+  assert.equal(part1Set.filter((q) => q.type === 'mcq').length, 20);
+  assert.equal(part1Set.filter((q) => q.type === 'essay').length, 2);
+
+  // Verify UI files implement live SVG sketch, focused gated flow, zero فخاخ, and 1sec review-only Hub
+  const diagSrc = fs.readFileSync(path.join(ROOT, 'src/components/tutor/ScienceDiagramCard.js'), 'utf8');
+  assert.ok(diagSrc.includes('shantatSvgStrokeDraw') && diagSrc.includes('تكبير'));
+
+  const campViewSrc = fs.readFileSync(path.join(ROOT, 'src/components/tutor/MasteryReviewCampView.js'), 'utf8');
+  assert.ok(campViewSrc.includes("lessonStage === 'board'"));
+  assert.ok(campViewSrc.includes('تخطي الشرح والانتقال لأسئلة الجزء'));
+  assert.ok(campViewSrc.includes('جولة تصحيح أخطائك فقط'));
+  assert.ok(!/الأفخاخ|فخاخ/.test(campViewSrc), 'Zero فخاخ wording allowed in MasteryReviewCampView.js');
+
+  const hubSrc = fs.readFileSync(path.join(ROOT, 'src/screens/HubScreen.js'), 'utf8');
+  assert.ok(hubSrc.includes('Clean Review-Only Dashboard'));
+});
