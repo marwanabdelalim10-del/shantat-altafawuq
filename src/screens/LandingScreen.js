@@ -305,7 +305,7 @@ export default function LandingScreen({
           </Text>
           <View style={[styles.aiBulletsRow, { flexDirection: isTablet ? 'row-reverse' : 'column' }]}>
             {[
-              { icon: 'play', title: 'شرح صوتي مصري + سبورة ذكية', desc: 'الدرس متقسّم 5 مراحل واضحة مع رموز تفاعلية وأفخاخ الامتحانات.' },
+              { icon: 'play', title: 'شرح صوتي مصري + سبورة ذكية', desc: 'الدرس متقسّم 5 مراحل واضحة مع رموز تفاعلية وتريكات الامتحانات.' },
               { icon: 'help', title: 'اسأل بالصوت أو صوّر السؤال', desc: 'ابعت فويس أو صورة أي مسألة والـ AI يشرحلك الحل خطوة بخطوة.' },
               { icon: 'award', title: 'مراجعة شهرية وحل فوري', desc: 'زيتونة كل وحدة وتدريبات متدرّجة تقفّل بيها أعلى الدرجات.' },
             ].map((item, i) => (

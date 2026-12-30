@@ -49,7 +49,7 @@ export default function StackedFlashcardsDeck({
             بطاقات المراجعة الذكية — {lessonTitle || 'الدرس الحالي'}
           </Text>
           <Text style={[styles.frontSub, { textAlign: textDir }]}>
-            تضم المفردات الدقيقة، الإعراب، الصور البيانية، وأهم تفرقات الامتحان مع التعليل الكامل.
+            تضم أهم المفاهيم الأساسية، التفرقات الحاسمة، وتريكات الامتحان مع التعليل الكامل.
           </Text>
           <View style={[styles.pushBtn, { alignSelf: Platform.OS === 'web' ? 'flex-start' : 'flex-end', flexDirection: rowDir }]}>
             <Feather name="play" size={13} color="#1E1B4B" />

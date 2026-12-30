@@ -91,6 +91,10 @@ function renderSvgBody(diagramId, c) {
           <text x="394" y="131" textAnchor="middle" fill="#FFF" fontSize="12" fontWeight="900">O</text>
           <line x1="406" y1="140" x2="418" y2="162" stroke={c.ink} strokeWidth="2.5" />
           <circle cx="422" cy="166" r="10" fill={c.blue} />
+          <text x="422" y="170" textAnchor="middle" fill="#FFF" fontSize="9.5" fontWeight="900">H</text>
+          <line x1="406" y1="112" x2="418" y2="90" stroke={c.ink} strokeWidth="2.5" />
+          <circle cx="422" cy="86" r="10" fill={c.blue} />
+          <text x="422" y="90" textAnchor="middle" fill="#FFF" fontSize="9.5" fontWeight="900">H</text>
           <text x="340" y="194" textAnchor="middle" fill={c.muted} fontSize="11" fontWeight="700">بين الجزيئات • ترفع الغليان لـ 100°C</text>
 
           {/* Panel 3: NaCl Hydration */}

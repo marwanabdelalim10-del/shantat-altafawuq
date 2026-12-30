@@ -94,7 +94,7 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
           },
           segments: [
             {
-              title: 'Past Simple & Past Continuous Traps + Unit 1 Key Vocabulary',
+              title: 'Past Simple & Past Continuous Exam Tricks + Unit 1 Key Vocabulary',
               chalkboard: [
                 'While / As / Just as + Past Continuous (حدث طويل)، Past Simple (حدث قاطع): While I was visiting the museum, I met my teacher.',
                 'حدثان مستمران معًا دون تقاطع: While I was reading, my sister was cooking.',

@@ -17,7 +17,12 @@ import { gradeEssayHybrid } from '../../utils/essayRubricGrader';
 import { formatFormulaText } from '../../utils/formulaText';
 import { fetchQuestionsFromSupabase } from '../../services/supabaseContentClient';
 import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfExportService';
-import { build3x50Term1Bank, buildPartExamQuestionSet } from '../../data/scie150BankHelper';
+import {
+  build3x50Term1Bank,
+  buildPartExamQuestionSet,
+  sanitizeConceptTag,
+  shuffleQuestionOptions,
+} from '../../data/scie150BankHelper';
 import { getCuratedBankQuestionsForCamp } from '../../data/masteryCampsRegistry';
 import { pickMoatazFeedbackReaction } from '../../data/moatazVoiceReactions';
 import { playStaticClipUrl } from '../../services/tutorVoice';
@@ -25,6 +30,7 @@ import { playStaticClipUrl } from '../../services/tutorVoice';
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 const PASS_THRESHOLD_PCT = 60;
 const getPartNum = (pt, fallbackIdx = 0) => pt?.partNumber ?? pt?.number ?? fallbackIdx + 1;
+const getTimestampMs = () => Date.now();
 
 function getCampPalette(boardTheme = 'dark') {
   if (boardTheme === 'white') {
@@ -162,6 +168,7 @@ export default function MasteryReviewCampView({
   renderMasterBoard,
   onActiveLessonChange,
   onSpeakFeedback,
+  onRecordCampActivity,
 }) {
   const { width } = useWindowDimensions();
   const isCompact = width < 680;
@@ -180,6 +187,7 @@ export default function MasteryReviewCampView({
   const [lockNotice, setLockNotice] = useState('');
   // Mistake Correction Round state when a Part Exam score is < 60%
   const [correctionPicks, setCorrectionPicks] = useState({});
+  const [correctionSubmitted, setCorrectionSubmitted] = useState(false);
 
   // Persisted mastery state
   const storageKey = `@shantat_camp_v1:${userKey}:${camp?.campId || 'default'}`;
@@ -420,7 +428,9 @@ export default function MasteryReviewCampView({
         if (parsed?.masteredLessons) setMasteredLessons(parsed.masteredLessons);
         if (parsed?.partExamScores) setPartExamScores(parsed.partExamScores);
         if (parsed?.finalExamBest) setFinalExamBest(parsed.finalExamBest);
-        if (Array.isArray(parsed?.missedTricks)) setMissedTricks(parsed.missedTricks);
+        if (Array.isArray(parsed?.missedTricks)) {
+          setMissedTricks(parsed.missedTricks.map((t) => sanitizeConceptTag(t, '')).filter(Boolean));
+        }
       })
       .catch(() => {});
     return () => {
@@ -434,14 +444,14 @@ export default function MasteryReviewCampView({
       partExamScores,
       finalExamBest,
       missedTricks,
-      updatedAt: Date.now(),
+      updatedAt: getTimestampMs(),
       ...patch,
     };
     AsyncStorage.setItem(storageKey, JSON.stringify(nextPayload)).catch(() => {});
   };
 
   const recordMissedTrick = (tag) => {
-    const clean = String(tag || '').trim();
+    const clean = sanitizeConceptTag(tag, '');
     if (!clean) return;
     setMissedTricks((prev) => {
       if (prev.includes(clean)) return prev;
@@ -475,6 +485,8 @@ export default function MasteryReviewCampView({
     setExamEssayGradings({});
     setExamSubmitted(false);
     setConfirmUnanswered(false);
+    setCorrectionPicks({});
+    setCorrectionSubmitted(false);
     setExtraBankQuestions([]);
     setSecondsLeft((Number(targetExam?.durationMinutes) || 15) * 60);
   };
@@ -548,9 +560,14 @@ export default function MasteryReviewCampView({
 
   const handlePickTwinMcq = (lesson, optIdx) => {
     const lid = lesson.id;
+    const alreadyPicked = lid in twinMcqPicked;
     setTwinMcqPicked((prev) => ({ ...prev, [lid]: optIdx }));
     const twin = lesson.mcqDrill?.twinQuestion;
     if (!twin) return;
+    if (!alreadyPicked && typeof onRecordCampActivity === 'function') {
+      const ok = optIdx === twin.correctIndex;
+      onRecordCampActivity({ questionsCount: 1, correctCount: ok ? 1 : 0, xpDelta: ok ? 15 : 5 });
+    }
     if (optIdx === twin.correctIndex) {
       if (twinEssayGradings[lid]?.earnedMarks > 0) markLessonMastered(lid);
       if (onSpeakFeedback) onSpeakFeedback('إجابة ممتازة! أصبت الفكرة الامتحانية من أول مرة.');
@@ -695,24 +712,36 @@ export default function MasteryReviewCampView({
       const newlyMissed = [...missedTricks];
 
       for (const q of effectiveExamQuestions) {
+        const safeTag = sanitizeConceptTag(q.conceptTag || q.skillTag || '', '');
         if (q.type === 'essay') {
           const qMax = Number(q.marks) || 2;
           essayMax += qMax;
           const g = gradingsMap[q.id];
           const got = g ? Number(g.earnedMarks) || 0 : 0;
           essayEarned += got;
-          if (got < qMax && q.conceptTag && !newlyMissed.includes(q.conceptTag)) {
-            newlyMissed.unshift(q.conceptTag);
+          if (got < qMax && safeTag && !newlyMissed.includes(safeTag)) {
+            newlyMissed.unshift(safeTag);
           }
         } else {
           const qMax = Number(q.marks) || 1;
           mcqMax += qMax;
           if (examMcqAnswers[q.id] === q.correctIndex) {
             mcqEarned += qMax;
-          } else if (q.conceptTag && !newlyMissed.includes(q.conceptTag)) {
-            newlyMissed.unshift(q.conceptTag);
+          } else if (safeTag && !newlyMissed.includes(safeTag)) {
+            newlyMissed.unshift(safeTag);
           }
         }
+      }
+
+      const answeredTotal = effectiveExamQuestions.filter((q) =>
+        q.type === 'essay' ? Boolean(String(examEssayAnswers[q.id] || '').trim()) : q.id in examMcqAnswers
+      ).length;
+      if (answeredTotal > 0 && typeof onRecordCampActivity === 'function') {
+        onRecordCampActivity({
+          questionsCount: answeredTotal,
+          correctCount: Math.round(mcqEarned),
+          xpDelta: Math.max(10, Math.round((mcqEarned + essayEarned) * 8)),
+        });
       }
 
       const totalMax = mcqMax + essayMax;
@@ -739,6 +768,7 @@ export default function MasteryReviewCampView({
         };
         setPartExamScores(nextPartScores);
         setCorrectionPicks({});
+        setCorrectionSubmitted(false);
         persistProgress({ partExamScores: nextPartScores, missedTricks: trimmedMissed });
         if (passedNow) {
           triggerMilestoneReaction('part_complete_cheer');
@@ -746,7 +776,11 @@ export default function MasteryReviewCampView({
       }
 
       if (onSpeakFeedback) {
-        onSpeakFeedback(`تم تصحيح الاختياري والمقالي بالكامل! درجتك ${totalEarned} من ${totalMax} بنسبة ${pct} بالمئة.`);
+        if (isFinalStation || pct >= PASS_THRESHOLD_PCT) {
+          onSpeakFeedback(`تم تصحيح الاختياري والمقالي بالكامل! درجتك ${totalEarned} من ${totalMax} بنسبة ${pct} بالمئة.`);
+        } else {
+          onSpeakFeedback(`درجتك ${totalEarned} من ${totalMax}. ولا يهمك، ادخل جولة تصحيح أخطائك بالأسفل عشان تثبّت التريكات ويتفتحلك الجزء التالي.`);
+        }
       }
     } finally {
       setExamSubmitting(false);
@@ -1841,6 +1875,13 @@ export default function MasteryReviewCampView({
                       .filter((q) => bank150Answers[q.id] !== q.correctIndex && q.conceptTag)
                       .map((q) => q.conceptTag);
                     wrongTags.slice(0, 6).forEach((t) => recordMissedTrick(t));
+                    if (gAnsweredCount > 0 && typeof onRecordCampActivity === 'function') {
+                      onRecordCampActivity({
+                        questionsCount: gAnsweredCount,
+                        correctCount: gCorrectCount,
+                        xpDelta: Math.max(10, gCorrectCount * 5),
+                      });
+                    }
                     if (onSpeakFeedback) {
                       onSpeakFeedback(`تم تصحيح المجموعة ${activeGroup.number}! نتيجتك ${gCorrectCount} من ${gQuestions.length}.`);
                     }
@@ -1910,8 +1951,10 @@ export default function MasteryReviewCampView({
               <View style={{ flex: 1, minWidth: 220 }}>
                 <Text style={[styles.campTitle, { color: p.ink, fontSize: 17 }]}>{currentExamObj.title}</Text>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: p.muted, marginTop: 2 }}>
-                  {currentExamObj.subtitle ||
-                    `الدرجة الكلية المحسوبة بدقة (اختياري + مقالي): ${examSummary.totalMarks} درجة • جميع الأسئلة من منهج الترم الأول فقط`}
+                  {inPartExam
+                    ? `${effectiveExamQuestions.filter((q) => q.type !== 'essay').length} سؤال اختياري + ${effectiveExamQuestions.filter((q) => q.type === 'essay').length} مقالي = ${examSummary.totalMarks} درجة • أسئلة هذا الجزء فقط (ترم أول)`
+                    : currentExamObj.subtitle ||
+                      `الدرجة الكلية المحسوبة بدقة (اختياري + مقالي): ${examSummary.totalMarks} درجة • جميع الأسئلة من منهج الترم الأول فقط`}
                 </Text>
               </View>
 
@@ -2109,6 +2152,10 @@ export default function MasteryReviewCampView({
             // MCQ Exam Card
             const picked = q.id in examMcqAnswers ? examMcqAnswers[q.id] : null;
             const isCorrect = examSubmitted && picked === q.correctIndex;
+            // Anti-Cheat Gate: Hide correct key & explanation on wrong MCQs while student hasn't passed (< 60%)!
+            const hideKeyForCorrection = Boolean(
+              examSubmitted && !isFinalStation && activePart && !isPartPassed(activePart.id) && !isCorrect
+            );
 
             return (
               <View
@@ -2139,7 +2186,7 @@ export default function MasteryReviewCampView({
                 <View style={{ gap: 8 }}>
                   {(q.options || []).map((opt, oi) => {
                     const isPicked = picked === oi;
-                    const showRight = examSubmitted && oi === q.correctIndex;
+                    const showRight = examSubmitted && !hideKeyForCorrection && oi === q.correctIndex;
                     const showWrong = examSubmitted && isPicked && oi !== q.correctIndex;
 
                     return (
@@ -2200,7 +2247,13 @@ export default function MasteryReviewCampView({
                   })}
                 </View>
 
-                {examSubmitted && q.explanation ? (
+                {hideKeyForCorrection ? (
+                  <View style={[styles.feedbackBanner, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: p.orange }}>
+                      🔒 الإجابة الصحيحة مخفية مؤقتًا حتى تحاول تصحيح أخطائك بنفسك في «جولة التصحيح» بالأسفل!
+                    </Text>
+                  </View>
+                ) : examSubmitted && q.explanation ? (
                   <View style={[styles.feedbackBanner, { backgroundColor: p.bg, borderColor: p.emeraldBorder }]}>
                     <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, lineHeight: 21 }}>
                       💡 التفسير العلمي: {formatFormulaText(q.explanation)}
@@ -2273,20 +2326,32 @@ export default function MasteryReviewCampView({
             const wrongMcqs = effectiveExamQuestions.filter(
               (q) => q.type !== 'essay' && examMcqAnswers[q.id] !== q.correctIndex
             );
-            const allFixed = wrongMcqs.length > 0 && wrongMcqs.every((q) => correctionPicks[q.id] === q.correctIndex);
 
             if (!passedThisPart && wrongMcqs.length > 0) {
+              const shuffledWrongMcqs = wrongMcqs.map((wq, wIdx) =>
+                shuffleQuestionOptions(wq, bank150ShuffleSeed * 313 + wIdx * 19 + 17)
+              );
+              const answeredCorrectionCount = shuffledWrongMcqs.filter((wq) => wq.id in correctionPicks).length;
+              const correctCorrectionCount = shuffledWrongMcqs.filter(
+                (wq) => correctionPicks[wq.id] === wq.correctIndex
+              ).length;
+              const correctionPct =
+                shuffledWrongMcqs.length > 0
+                  ? Math.round((correctCorrectionCount / shuffledWrongMcqs.length) * 100)
+                  : 0;
+              const passedCorrection = correctionSubmitted && correctionPct >= 80;
+
               return (
                 <View style={[styles.sectionCard, { backgroundColor: p.orangeSoft, borderColor: p.orangeBorder }]}>
                   <Text style={{ fontSize: 15, fontWeight: '900', color: p.orange, textAlign: 'right' }}>
-                    🛟 جولة تصحيح أخطائك فقط ({wrongMcqs.length} أسئلة) لفتح الجزء {pNum + 1} فورًا!
+                    🛟 جولة تصحيح أخطائك فقط ({shuffledWrongMcqs.length} أسئلة) بترتيب جديد بدون كشف الحل
                   </Text>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: p.ink, textAlign: 'right', lineHeight: 20 }}>
-                    بدل ما تعيد الامتحان كله، صحّح فقط الأسئلة اللي غلطت فيها هنا عشان تثبّت تريكاتها ويتفتحلك الجزء التالي!
+                    اختر إجاباتك أولًا ثم اضغط «تحقق من جولة التصحيح» — تحتاج 80% فأكثر لفتح الجزء {pNum + 1} بجدارة!
                   </Text>
-                  {wrongMcqs.map((wq, wIdx) => {
-                    const cPick = correctionPicks[wq.id];
-                    const isFixed = cPick === wq.correctIndex;
+                  {shuffledWrongMcqs.map((wq, wIdx) => {
+                    const cPick = wq.id in correctionPicks ? correctionPicks[wq.id] : null;
+                    const isFixed = correctionSubmitted && cPick === wq.correctIndex;
                     return (
                       <View key={wq.id} style={[styles.workedBox, { backgroundColor: p.bg, borderColor: isFixed ? p.emerald : p.border }]}>
                         <Text style={[styles.questionTxt, { color: p.ink, fontSize: 14 }]}>
@@ -2294,19 +2359,22 @@ export default function MasteryReviewCampView({
                         </Text>
                         <View style={{ gap: 6 }}>
                           {(wq.options || []).map((opt, oi) => {
-                            const ok = cPick === oi && oi === wq.correctIndex;
-                            const bad = cPick === oi && oi !== wq.correctIndex;
+                            const isPicked = cPick === oi;
+                            const ok = correctionSubmitted && oi === wq.correctIndex && passedCorrection;
+                            const okPicked = correctionSubmitted && isPicked && oi === wq.correctIndex;
+                            const bad = correctionSubmitted && isPicked && oi !== wq.correctIndex;
                             return (
                               <TouchableOpacity
                                 key={oi}
                                 activeOpacity={0.85}
+                                disabled={correctionSubmitted}
                                 onPress={() => setCorrectionPicks((prev) => ({ ...prev, [wq.id]: oi }))}
                                 style={[
                                   styles.optCard,
                                   {
                                     flexDirection: rowDir,
-                                    backgroundColor: ok ? p.emeraldSoft : bad ? p.roseSoft : p.surface,
-                                    borderColor: ok ? p.emerald : bad ? p.rose : p.border,
+                                    backgroundColor: ok || okPicked ? p.emeraldSoft : bad ? p.roseSoft : isPicked ? p.lavenderSoft : p.surface,
+                                    borderColor: ok || okPicked ? p.emerald : bad ? p.rose : isPicked ? '#7C3AED' : p.border,
                                   },
                                 ]}
                               >
@@ -2324,22 +2392,59 @@ export default function MasteryReviewCampView({
                     );
                   })}
 
-                  {allFixed && (
+                  {!correctionSubmitted ? (
                     <TouchableOpacity
+                      disabled={answeredCorrectionCount < shuffledWrongMcqs.length}
                       onPress={() => {
-                        const prev = partExamScores[activePart.id] || { earned: examSummary.earnedMarks, max: examSummary.totalMarks, pct: examSummary.pct };
-                        const nextScores = { ...partExamScores, [activePart.id]: { ...prev, passed: true } };
-                        setPartExamScores(nextScores);
-                        persistProgress({ partExamScores: nextScores });
-                        triggerMilestoneReaction('part_complete_cheer');
+                        setCorrectionSubmitted(true);
+                        if (typeof onRecordCampActivity === 'function') {
+                          onRecordCampActivity({
+                            questionsCount: shuffledWrongMcqs.length,
+                            correctCount: correctCorrectionCount,
+                            xpDelta: Math.max(5, correctCorrectionCount * 6),
+                          });
+                        }
+                        if (correctionPct >= 80) {
+                          const prev = partExamScores[activePart.id] || {
+                            earned: examSummary.earnedMarks,
+                            max: examSummary.totalMarks,
+                            pct: examSummary.pct,
+                          };
+                          const nextScores = { ...partExamScores, [activePart.id]: { ...prev, passed: true } };
+                          setPartExamScores(nextScores);
+                          persistProgress({ partExamScores: nextScores });
+                          triggerMilestoneReaction('part_complete_cheer');
+                        }
                       }}
-                      style={[styles.gradePrimaryBtn, { backgroundColor: '#059669', height: 48 }]}
+                      style={[
+                        styles.gradePrimaryBtn,
+                        {
+                          backgroundColor: answeredCorrectionCount < shuffledWrongMcqs.length ? '#64748B' : '#059669',
+                          height: 48,
+                        },
+                      ]}
                     >
                       <Text style={[styles.gradePrimaryBtnTxt, { fontSize: 14.5 }]}>
-                        🔓 عاش! صححت كل أخطاءك — افتح المحطة التالية الآن ←
+                        تحقق من جولة التصحيح ({answeredCorrectionCount}/{shuffledWrongMcqs.length}) ✓
                       </Text>
                     </TouchableOpacity>
-                  )}
+                  ) : !passedCorrection ? (
+                    <View style={{ gap: 8 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '900', color: p.rose, textAlign: 'right' }}>
+                        نتيجة جولة التصحيح: {correctCorrectionCount}/{shuffledWrongMcqs.length} ({correctionPct}%) — تحتاج 80% فأكثر لفتح الجزء التالي.
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setCorrectionPicks({});
+                          setCorrectionSubmitted(false);
+                          setBank150ShuffleSeed((s) => s + 1);
+                        }}
+                        style={[styles.gradePrimaryBtn, { backgroundColor: '#EA580C', height: 46 }]}
+                      >
+                        <Text style={styles.gradePrimaryBtnTxt}>🔄 إعادة جولة التصحيح بترتيب جديد</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
                 </View>
               );
             }

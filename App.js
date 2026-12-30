@@ -811,6 +811,26 @@ export default function App() {
           }}
           initialLesson={tutorInitialLesson}
           initialQuestion={tutorInitialQuestion}
+          onRecordCampActivity={({ questionsCount = 0, xpDelta = 0 } = {}) => {
+            if (xpDelta > 0) addXp(xpDelta);
+            if (questionsCount > 0) {
+              if (selectedSubject) {
+                setSubjectQuestions((prev) => ({
+                  ...prev,
+                  [selectedSubject]: (prev[selectedSubject] || 0) + questionsCount,
+                }));
+              }
+              bumpDailyStreak();
+              persistDaily((prev) => ({
+                ...prev,
+                questionsToday: (prev.questionsToday || 0) + questionsCount,
+              }));
+              persistWeekly((prev) => ({
+                ...prev,
+                questionsWeek: (prev.questionsWeek || 0) + questionsCount,
+              }));
+            }
+          }}
           onClose={() => {
             setShowTutor(false);
             setTutorInitialQuestion('');

@@ -911,23 +911,25 @@ export default function HubScreen({
                                   borderWidth: 1.2,
                                   borderColor: pIdx === 0 ? (theme.tealBorder || '#7C3AED') : theme.border,
                                   backgroundColor: pIdx === 0 ? (theme.tealSoft || theme.primarySoft) : theme.cardSoft,
-                                  padding: 13,
+                                  paddingVertical: 13,
+                                  paddingHorizontal: 15,
                                   gap: 6,
+                                  overflow: 'hidden',
                                 }}
                               >
-                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                                  <Text style={{ fontSize: 12, fontWeight: '800', color: pIdx === 0 ? '#10B981' : theme.muted }}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '800', color: pIdx === 0 ? '#10B981' : theme.muted, flexShrink: 0 }}>
                                     {pIdx === 0 ? '🔓 متاح للبدء الآن' : `🔒 يفتح بعد أسئلة الجزء ${pNum - 1}`}
                                   </Text>
-                                  <Text style={{ fontSize: 14.5, fontWeight: '900', color: theme.text, textAlign: 'right', flex: 1 }}>
+                                  <Text style={{ fontSize: 14.5, fontWeight: '900', color: theme.text, textAlign: 'right', flex: 1, minWidth: 180, flexShrink: 1 }}>
                                     الجزء {pNum}: {pt.shortTitle}
                                   </Text>
                                 </View>
-                                <View style={{ gap: 3 }}>
+                                <View style={{ gap: 4 }}>
                                   {(pt.lessons || []).map((les, lIdx) => (
                                     <Text
                                       key={les.id || lIdx}
-                                      style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 19 }}
+                                      style={{ fontSize: 12.5, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 20, flexShrink: 1 }}
                                     >
                                       • {les.title}
                                     </Text>
@@ -1495,7 +1497,7 @@ export default function HubScreen({
                   lessonFilter: null,
                   isUnitExam: false,
                   difficultyFilter: 'hard',
-                  stageTitle: `وضع المتفوقين والفخاخ (${currentSubjName})`,
+                  stageTitle: `وضع المتفوقين والتريكات (${currentSubjName})`,
                 })
               }
               onRetryAllMistakes={() => (onOpenMistakes ? onOpenMistakes() : null)}

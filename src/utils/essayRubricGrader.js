@@ -234,6 +234,30 @@ export function gradeEssayAgainstRubric({
     };
   }
 
+  // Arabic Grammar Safeguard: If question asks for كان/أخواتها «التامة» ONLY, reject a «ناقصة» sentence with accusative predicate (e.g. "أصبح الطالب نشيطًا")
+  const qNorm = normalizeScientificArabic(questionText);
+  const asksForTammaOnly =
+    /(كان|اصبح|امسي|اضحي|ظل|بات|صار)/.test(qNorm) &&
+    /(تامه|تاما|فعلا تاما|فعل تام)/.test(qNorm) &&
+    !/(فرق|قارن|ناقصه)/.test(qNorm);
+  if (asksForTammaOnly) {
+    const rawNoSpaces = trimmedStudent.trim();
+    const looksNaqisaWithAccusative = /(?:كان|أصبح|اصبح|أمسى|امسى|أضحى|اضحى|ظل|بات|صار)\s+\S+\s+\S+(?:ًا|اً)(?=\s|$|[.،؛!؟])/.test(rawNoSpaces);
+    if (looksNaqisaWithAccusative) {
+      return {
+        earnedMarks: 0,
+        maxMarks: safeMax,
+        scoreRatio: 0,
+        status: 'wrong',
+        engine: 'deterministic-rubric',
+        matchedPoints: [],
+        missingPoints: ['الجملة التي كتبتها «ناقصة» لأنها تحتوي على خبر منصوب (مثل: أصبح الطالب نشيطًا) وليست «تامة»!'],
+        modelAnswer: String(modelAnswer || ''),
+        coachFeedback: 'انتبه يا بطل! جملتك فيها اسم + خبر منصوب فتكون «ناقصة» وليست «تامة». في الفعل التام يكتفي بالفاعل فقط دون خبر منصوب (مثل: اجتهدنا فكان النجاح).',
+      };
+    }
+  }
+
   const studentTokens = studentNorm.split(' ').filter(Boolean);
   const studentStems = new Set(studentTokens.map(stripArabicAffixes).filter((s) => s.length >= 3));
 

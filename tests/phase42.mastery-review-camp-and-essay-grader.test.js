@@ -881,3 +881,68 @@ test('Phase 42: 2nd Sec Arts & Baccalaureate (2sec/2bac) History, Geography & Ps
     assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
   }
 });
+
+
+test('Phase 42 QA Regression: zero camp crash (all 17 camps have lessons), orphan passage filter, strict part slug scoping, LaTeX clean, كان التامة guard & zero أفخاخ', async () => {
+  const { ALL_MASTERY_CAMPS, getMasteryCampForSubject } = await import('../src/data/masteryCampsRegistry.js');
+  const { isOrphanPassageQuestion, sanitizeConceptTag, buildPartExamQuestionSet } = await import('../src/data/scie150BankHelper.js');
+  const { formatFormulaText } = await import('../src/utils/formulaText.js');
+  const { gradeEssayAgainstRubric } = await import('../src/utils/essayRubricGrader.js');
+
+  // 1. Every single camp & part (including 2nd Sec History!) has synthesized non-empty lessons & shortTitle
+  assert.ok(ALL_MASTERY_CAMPS.length >= 17);
+  for (const camp of ALL_MASTERY_CAMPS) {
+    for (const part of camp.parts) {
+      assert.ok(Array.isArray(part.lessons) && part.lessons.length >= 1, `${camp.campId}/${part.id} must have >=1 lessons`);
+      assert.ok(String(part.shortTitle || '').trim().length > 0, `${camp.campId}/${part.id} must have shortTitle`);
+    }
+  }
+  const hist2 = getMasteryCampForSubject('2sec', 'history');
+  assert.ok(hist2 && hist2.parts[0].lessons.length >= 2, '2nd Sec History Part 1 must render >=2 lessons');
+
+  // 2. Orphan passage-dependent questions & duplicate options are strictly blocked
+  assert.equal(isOrphanPassageQuestion('According to the passage, why did Ali travel?', ['A', 'B', 'C', 'D']), true);
+  assert.equal(isOrphanPassageQuestion('In the previous question, what does the underlined word mean?', ['A', 'B', 'C', 'D']), true);
+  assert.equal(isOrphanPassageQuestion('Choose the correct verb form: By 2022, she ____ two books.', ['had written', 'has written', 'writes', 'writing']), false);
+
+  // 3. Strict part slug scoping: never leak other lessons from the same unit into Part 1
+  const fakePart = {
+    id: 'p1',
+    partNumber: 1,
+    unitCode: 'U01',
+    lessonSlugs: ['th-g10-arab-u01-l01-grammar'],
+    partExam: { questions: [] },
+  };
+  const leakedLive = [
+    { id: 'ok1', type: 'mcq', unitCode: 'U01', lessonSlug: 'th-g10-arab-u01-l01-grammar', question: 'سؤال نحو من الدرس الأول داخل الجزء الأول فقط', options: ['أ', 'ب', 'ج', 'د'], correctIndex: 0 },
+    { id: 'bad1', type: 'mcq', unitCode: 'U01', lessonSlug: 'th-g10-arab-u01-l04-literature', question: 'سؤال أدب من درس لاحق في نفس الوحدة ممنوع تسريبه', options: ['أ', 'ب', 'ج', 'د'], correctIndex: 0 },
+  ];
+  const built = buildPartExamQuestionSet({ part: fakePart, liveQuestions: leakedLive, targetMcqs: 20 });
+  assert.equal(built.length, 1);
+  assert.equal(built[0].id, 'ok1');
+
+  // 4. Internal snake_case keys stripped & raw LaTeX cleanly formatted
+  assert.equal(sanitizeConceptTag('desalination_evaluation', 'تحلية المياه'), 'تحلية المياه');
+  assert.equal(sanitizeConceptTag('قطبية الماء', ''), 'قطبية الماء');
+  assert.ok(formatFormulaText('ملح NH_4Cl وأيون H^+ بكتلة 250\\ \\g').includes('NH₄Cl'));
+  assert.ok(formatFormulaText('أيون H^+').includes('H⁺'));
+  assert.ok(formatFormulaText('كتلة 250\\ \\g').includes('250 g'));
+
+  // 5. Arabic grammar safeguard: "أصبح الطالب نشيطًا" MUST get 0 marks when asked for كان/أصبح التامة!
+  const tammaRes = gradeEssayAgainstRubric({
+    questionText: 'ضع الفعل «أصبح» في جملة مفيدة بحيث يكون فعلًا تامًا.',
+    studentAnswer: 'أصبح الطالب نشيطًا',
+    modelAnswer: 'أشرقت الشمس فأصبحنا',
+    rubricPoints: [{ label: 'استخدام أصبح تامة', keywords: ['أصبح'], anyOf: ['أصبح'], weight: 2 }],
+    maxMarks: 2,
+  });
+  assert.equal(tammaRes.earnedMarks, 0, 'Naqisa sentence with accusative predicate must NOT pass Tamma rubric');
+
+  // 6. Zero أفخاخ/فخاخ in Hub/Landing/Voice reactions & fixed hydrosphere sentence
+  const hubSrc = fs.readFileSync(path.join(ROOT, 'src/screens/HubScreen.js'), 'utf8');
+  const landingSrc = fs.readFileSync(path.join(ROOT, 'src/screens/LandingScreen.js'), 'utf8');
+  const scieSrc = fs.readFileSync(path.join(ROOT, 'src/data/curatedIntegratedScienceCamp.js'), 'utf8');
+  assert.ok(!/(أفخاخ|فخاخ|الفخاخ)/.test(hubSrc));
+  assert.ok(!/(أفخاخ|فخاخ|الفخاخ)/.test(landingSrc));
+  assert.ok(!scieSrc.includes('سطح اليابسة والماء معًا'));
+});

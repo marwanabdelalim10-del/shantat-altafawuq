@@ -8,6 +8,30 @@
 
 const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
 
+const ORPHAN_PASSAGE_RE =
+  /(?:according to (?:the )?(?:passage|text)|in the (?:passage|text|previous question)|from the (?:passage|text)|the (?:above|previous) (?:passage|text|question)|the (?:author|writer) (?:states|says|suggests|implies|mentions)|the underlined word|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط)/i;
+
+export function isOrphanPassageQuestion(qText = '', options = []) {
+  const text = String(qText || '').trim();
+  if (text.length < 12) return true;
+  // Reject passage-dependent questions that don't actually embed the passage itself
+  if (ORPHAN_PASSAGE_RE.test(text) && text.length < 360) return true;
+  // Reject broken/duplicate/empty MCQ options
+  if (!Array.isArray(options) || options.length < 4) return true;
+  const cleanedOpts = options.slice(0, 4).map((o) => String(o || '').trim().toLowerCase());
+  if (cleanedOpts.some((o) => !o)) return true;
+  if (new Set(cleanedOpts).size < 4) return true;
+  return false;
+}
+
+export function sanitizeConceptTag(rawTag = '', fallback = '') {
+  const clean = String(rawTag || '').trim();
+  if (!clean) return fallback;
+  // Reject internal snake_case / kebab_case ASCII keys like "desalination_evaluation"
+  if (/^[a-z0-9_.-]+$/i.test(clean) && /[_.-]/.test(clean)) return fallback;
+  return clean;
+}
+
 export function normalizeQuestionStem(raw = '') {
   return String(raw || '')
     .toLowerCase()
@@ -480,7 +504,7 @@ export function build3x50Term1Bank({
     if (!allowedSet.has(inferredUnit)) return;
     if (!Array.isArray(q.options) || q.options.length < 4) return;
     const qText = String(q.question || q.question_text || '').trim();
-    if (qText.length < 12) return;
+    if (isOrphanPassageQuestion(qText, q.options)) return;
 
     const idKey = String(q.id || q.questionCode || '').trim();
     const stemKey = normalizeQuestionStem(qText);
@@ -497,7 +521,7 @@ export function build3x50Term1Bank({
       groupHint: q.groupHint || null,
       unitCode: inferredUnit,
       lessonSlug: slug,
-      conceptTag: q.conceptTag || q.skillTag || '',
+      conceptTag: sanitizeConceptTag(q.conceptTag || q.skillTag || '', ''),
       question: qText,
       options: q.options.slice(0, 4),
       correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < 4 ? q.correctIndex : 0,
@@ -598,6 +622,7 @@ export function buildPartExamQuestionSet({
   const pushUniqueMcq = (q, origin) => {
     if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
     const text = String(q.question || q.question_text || '').trim();
+    if (isOrphanPassageQuestion(text, q.options)) return;
     const stem = normalizeQuestionStem(text);
     const id = String(q.id || '').trim();
     if (!stem || seenStems.has(stem)) return;
@@ -610,7 +635,7 @@ export function buildPartExamQuestionSet({
       marks: Number(q.marks) || 1,
       origin,
       difficulty: String(q.difficulty || 'medium').toLowerCase(),
-      conceptTag: q.conceptTag || q.skillTag || part.shortTitle || '',
+      conceptTag: sanitizeConceptTag(q.conceptTag || q.skillTag || '', part.shortTitle || part.title || ''),
       question: text,
       options: q.options.slice(0, 4),
       correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < 4 ? q.correctIndex : 0,
@@ -621,16 +646,19 @@ export function buildPartExamQuestionSet({
   // 1. Always start with the Part's hand-crafted exam-committee MCQs (10 MCQs)
   baseMcqs.forEach((q) => pushUniqueMcq(q, 'part-core'));
 
-  // 2. Gather matching curated + live Supabase MCQs strictly belonging to this Part's slugs/unit
+  // 2. Gather matching curated + live Supabase MCQs STRICTLY belonging to this Part's slugs
+  // (Never leak other lessons from the same unit when `partSlugSet` is defined!)
   const candidates = [];
   const collectCandidate = (q, origin) => {
     if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
     const type = String(q.type || q.questionType || 'mcq').toLowerCase();
     if (type !== 'mcq' && type !== 'choice') return;
+    const text = String(q.question || q.question_text || '').trim();
+    if (isOrphanPassageQuestion(text, q.options)) return;
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
     const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
     const slugMatch = partSlugSet.size > 0 && slug && partSlugSet.has(slug);
-    const unitMatch = partUnit && uCode === partUnit;
+    const unitMatch = partSlugSet.size === 0 && partUnit && uCode === partUnit;
     if (slugMatch || unitMatch) {
       candidates.push({ ...q, _origin: origin, _slugBonus: slugMatch ? 25 : 0 });
     }

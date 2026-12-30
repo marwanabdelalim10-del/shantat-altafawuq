@@ -79,6 +79,7 @@ export default function TutorModal({
   onSelectSubject,
   initialLesson = null,
   initialQuestion = null,
+  onRecordCampActivity = null,
   onClose,
 }) {
   const { width } = useWindowDimensions();
@@ -1999,6 +2000,7 @@ export default function TutorModal({
               onSpeakFeedback={(txt) => {
                 if (voiceEnabled && txt) playVoice(txt);
               }}
+              onRecordCampActivity={onRecordCampActivity}
               renderMasterBoard={(campLesson) => {
                 const showPrimaryDiagram = Boolean(
                   campLesson?.diagramId && (isLessonPlaying || revealedCount > 0 || revealAllBoard || segmentCompleted)

@@ -81,13 +81,18 @@ function cleanLatexToUnicode(input) {
     .replace(/\\circ\b/g, '°')
     .replace(/\\text\s*\{([^{}]*)\}/g, '$1')
     .replace(/\\mathrm\s*\{([^{}]*)\}/g, '$1')
-    .replace(/\\left|\\right/g, '');
+    .replace(/\\(?:left|right|quad|qquad|,|;|!)\b/g, ' ')
+    .replace(/\\\s+/g, ' ')
+    .replace(/\\(kg|cm|mm|km|mg|mL|mol|atm|Hz|Pa|kJ|eV|g|m|L|s|N|J|W|V|A|C|K)\b/g, '$1')
+    .replace(/\\%/g, '%');
 
-  // Superscripts & numeric subscripts
+  // Superscripts & numeric subscripts (both braced ^{...} / _{...} and unbraced ^+ / ^2 / _4)
   s = s.replace(/\^\{([0-9+-]+)\}/g, (_, g) => toSup(g));
-  s = s.replace(/\^([0-9])/g, (_, g) => toSup(g));
+  s = s.replace(/\^([0-9+-])/g, (_, g) => toSup(g));
   s = s.replace(/_\{([0-9]+)\}/g, (_, g) => toSub(g));
+  s = s.replace(/_([0-9]+)/g, (_, g) => toSub(g));
   s = s.replace(/_\{([A-Za-z]+)\}/g, '_$1');
+  s = s.replace(/\s{2,}/g, ' ');
 
   return s;
 }

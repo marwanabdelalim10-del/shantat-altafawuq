@@ -68,6 +68,122 @@ import {
   CURATED_PSYC_2SEC_BANK_QUESTIONS,
 } from './curatedPsychology2SecCamp.js';
 
+function synthesizeLessonsFromMasteryCards(part, pNum) {
+  const cards = Array.isArray(part.masteryCards) ? part.masteryCards : [];
+  const traps = Array.isArray(part.traps) ? part.traps : [];
+  const workedExamples = Array.isArray(part.workedExamples) ? part.workedExamples : [];
+  const tryQ = part.tryYourself || null;
+  const partEssays = (part.partExam?.questions || []).filter((q) => q.type === 'essay');
+
+  if (cards.length === 0) {
+    return [
+      {
+        id: `${part.id}-l1`,
+        lessonSlug: part.lessonSlugs?.[0] || '',
+        badge: part.badge || `الجزء ${pNum}`,
+        title: part.title || part.shortTitle || `ملخص الجزء ${pNum}`,
+        segments: [
+          {
+            title: part.title || `ملخص الجزء ${pNum}`,
+            chalkboard: [part.subtitle || 'مراجعة شاملة لأهم أفكار وتريكات هذا الجزء.'],
+            speechText: part.subtitle || part.title || '',
+          },
+        ],
+      },
+    ];
+  }
+
+  return cards.map((card, cIdx) => {
+    const rawLines = String(card.body || '')
+      .split(/\n+/)
+      .map((l) => l.replace(/^[•\-–]\s*/, '').trim())
+      .filter(Boolean);
+    const trap = traps[cIdx] || traps[0] || null;
+    const worked = workedExamples[cIdx] || workedExamples[0] || null;
+    const essaySample = partEssays[cIdx] || partEssays[0] || null;
+
+    const segments = [
+      {
+        title: card.title || part.title,
+        chalkboard: rawLines.length > 0 ? rawLines : [String(card.body || part.subtitle || '')],
+        speechText: `${card.title || ''}. ${rawLines.join('. ')}`,
+      },
+    ];
+    if (trap) {
+      segments.push({
+        title: trap.title || 'تريكة امتحانية هامة',
+        chalkboard: [trap.body || ''],
+        speechText: `${trap.title || ''}. ${trap.body || ''}`,
+      });
+    }
+
+    return {
+      id: card.id || `${part.id}-l${cIdx + 1}`,
+      lessonSlug: part.lessonSlugs?.[cIdx] || part.lessonSlugs?.[0] || '',
+      badge: card.tag || part.badge || `الجزء ${pNum} • محور ${cIdx + 1}`,
+      title: card.title || part.title,
+      segments,
+      examThinkingGuide: traps.length
+        ? {
+            title: `تريكات ومفاتيح الحل — ${part.shortTitle || part.title}`,
+            steps: traps.map((t) => `${t.title}: ${t.body}`),
+            goldenRule: traps[0]?.body || '',
+          }
+        : null,
+      mcqDrill:
+        worked || (cIdx === 0 && tryQ)
+          ? {
+              workedExample: worked
+                ? {
+                    question: worked.question,
+                    options: worked.options,
+                    correctIndex: worked.correctIndex,
+                    clue: worked.analysis || worked.clue || '',
+                    solutionSteps: worked.solutionSteps || (worked.analysis ? [worked.analysis] : []),
+                  }
+                : null,
+              twinQuestion:
+                cIdx === 0 && tryQ
+                  ? {
+                      conceptTag: card.tag || part.shortTitle || part.title,
+                      question: tryQ.question,
+                      options: tryQ.options,
+                      correctIndex: tryQ.correctIndex,
+                      errorAnalysis: tryQ.explanation || 'راجع القاعدة الأساسية لهذا المحور.',
+                    }
+                  : null,
+            }
+          : null,
+      essayDrill: essaySample
+        ? {
+            workedExample: {
+              question: essaySample.question,
+              maxMarks: essaySample.marks || 2,
+              modelAnswer: essaySample.modelAnswer,
+              rubricBreakdown: (essaySample.rubricPoints || []).map((rp) => rp.label).filter(Boolean),
+            },
+          }
+        : null,
+    };
+  });
+}
+
+export function normalizeMasteryCamp(camp) {
+  if (!camp || typeof camp !== 'object') return camp;
+  const parts = (camp.parts || []).map((pt, idx) => {
+    const pNum = pt.partNumber ?? pt.number ?? idx + 1;
+    const hasLessons = Array.isArray(pt.lessons) && pt.lessons.length > 0;
+    const lessons = hasLessons ? pt.lessons : synthesizeLessonsFromMasteryCards(pt, pNum);
+    return {
+      ...pt,
+      partNumber: pNum,
+      shortTitle: pt.shortTitle || pt.title || `الجزء ${pNum}`,
+      lessons,
+    };
+  });
+  return { ...camp, parts };
+}
+
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
   HISTORY_1SEC_TERM1_CAMP,
@@ -86,7 +202,7 @@ export const ALL_MASTERY_CAMPS = [
   HISTORY_2SEC_TERM1_CAMP,
   GEOGRAPHY_2SEC_TERM1_CAMP,
   PSYCHOLOGY_2SEC_TERM1_CAMP,
-];
+].map(normalizeMasteryCamp);
 
 const NORMALIZE_SUBJ_MAP = {
   integrated_science: 'integrated_science',

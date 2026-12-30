@@ -231,7 +231,7 @@ export const ENGLISH_2SEC_TERM1_CAMP = {
         {
           id: 'engl2-p2-l1',
           lessonSlug: 'th-g11-engl-u04-l03-comparative-and-superlative',
-          title: 'Units 3–4: Adjectives vs. Adverbs Traps & Comparative/Superlative Mastery',
+          title: 'Units 3–4: Adjectives vs. Adverbs Exam Tricks & Comparative/Superlative Mastery',
           badge: 'Units 3 & 4 • شامل',
           openingText: {
             kind: 'أقوى تريكات الصفات والظروف والمقارنة',
@@ -380,7 +380,7 @@ export const ENGLISH_2SEC_TERM1_CAMP = {
         {
           id: 'engl2-p3-l1',
           lessonSlug: 'th-g11-engl-u05-l03-question-tags-in-use',
-          title: 'Units 5–6: Question Tags Master Traps & Relative Clauses Rules',
+          title: 'Units 5–6: Question Tags Exam Tricks & Relative Clauses Rules',
           badge: 'Units 5 & 6 • شامل',
           openingText: {
             kind: 'أشهر 6 تريكات في Question Tags و Relative Clauses',
