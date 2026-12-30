@@ -339,7 +339,7 @@ export default function MasteryReviewCampView({
         allowedTermUnits.map((unitCode) =>
           fetchQuestionsFromSupabase({
             unitCode,
-            grade: 'g10',
+            grade: camp?.gradeCode || 'g10',
             subjectCode: camp?.subjectCode || 'SCIE',
             questionType: 'mcq',
             limit: perUnitLimit,
@@ -391,7 +391,7 @@ export default function MasteryReviewCampView({
       allowedTermUnits.map((unitCode) =>
         fetchQuestionsFromSupabase({
           unitCode,
-          grade: 'g10',
+          grade: camp?.gradeCode || 'g10',
           subjectCode: camp?.subjectCode || 'SCIE',
           questionType: 'mcq',
           limit: perUnitLimit,
@@ -609,14 +609,14 @@ export default function MasteryReviewCampView({
       const [mcqRes, essayRes] = await Promise.all([
         fetchQuestionsFromSupabase({
           lessonSlug: targetSlug,
-          grade: 'g10',
+          grade: camp?.gradeCode || 'g10',
           subjectCode: camp.subjectCode || 'SCIE',
           questionType: 'mcq',
           limit: 3,
         }),
         fetchQuestionsFromSupabase({
           lessonSlug: targetSlug,
-          grade: 'g10',
+          grade: camp?.gradeCode || 'g10',
           subjectCode: camp.subjectCode || 'SCIE',
           questionType: 'essay',
           limit: 1,

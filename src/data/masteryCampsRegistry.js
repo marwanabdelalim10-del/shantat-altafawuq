@@ -31,6 +31,14 @@ import {
   ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
   CURATED_RELI_1SEC_BANK_QUESTIONS,
 } from './curatedIslamicReligion1SecCamp.js';
+import {
+  PHYSICS_2SEC_TERM1_CAMP,
+  CURATED_PHYS_2SEC_BANK_QUESTIONS,
+} from './curatedPhysics2SecCamp.js';
+import {
+  CHEMISTRY_2SEC_TERM1_CAMP,
+  CURATED_CHEM_2SEC_BANK_QUESTIONS,
+} from './curatedChemistry2SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -41,6 +49,8 @@ export const ALL_MASTERY_CAMPS = [
   ENGLISH_1SEC_TERM1_CAMP,
   PROGRAMMING_AI_1SEC_TERM1_CAMP,
   ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
+  PHYSICS_2SEC_TERM1_CAMP,
+  CHEMISTRY_2SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -62,6 +72,10 @@ const NORMALIZE_SUBJ_MAP = {
   islamic_religion: 'islamic_religion',
   religion: 'islamic_religion',
   reli: 'islamic_religion',
+  physics: 'physics',
+  phys: 'physics',
+  chemistry: 'chemistry',
+  chem: 'chemistry',
 };
 
 export function getMasteryCampForSubject(gradeId = '', subjectId = '') {
@@ -100,6 +114,12 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === ISLAMIC_RELIGION_1SEC_TERM1_CAMP.campId) {
     return CURATED_RELI_1SEC_BANK_QUESTIONS;
+  }
+  if (campId === PHYSICS_2SEC_TERM1_CAMP.campId) {
+    return CURATED_PHYS_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === CHEMISTRY_2SEC_TERM1_CAMP.campId) {
+    return CURATED_CHEM_2SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;

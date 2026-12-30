@@ -572,7 +572,7 @@ test('Phase 42: Non-added 1st Sec Term 1 Camps (Programming & AI + Islamic Relig
     getCuratedBankQuestionsForCamp,
   } = await import('../src/data/masteryCampsRegistry.js');
 
-  assert.equal(ALL_MASTERY_CAMPS.length, 8);
+  assert.ok(ALL_MASTERY_CAMPS.length >= 8);
   assert.ok(getMasteryCampForSubject('1sec', 'programming_ai'));
   assert.ok(getMasteryCampForSubject('1bac', 'programming_ai'));
   assert.ok(getMasteryCampForSubject('1sec', 'islamic_religion'));
@@ -659,4 +659,55 @@ test('Phase 42: Focused gated camp UX — inline live-drawn SVG, 200+ exam-grade
 
   const hubSrc = fs.readFileSync(path.join(ROOT, 'src/screens/HubScreen.js'), 'utf8');
   assert.ok(hubSrc.includes('Clean Review-Only Dashboard'));
+});
+
+test('Phase 42: 2nd Sec General & Baccalaureate (2sec/2bac) Physics & Chemistry Term 1 Camps register cleanly with g11 slugs', async () => {
+  const {
+    PHYSICS_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_PHYS_2SEC_SLUGS,
+    CURATED_PHYS_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedPhysics2SecCamp.js');
+  const {
+    CHEMISTRY_2SEC_TERM1_CAMP,
+    OFFICIAL_TERM1_CHEM_2SEC_SLUGS,
+    CURATED_CHEM_2SEC_BANK_QUESTIONS,
+  } = await import('../src/data/curatedChemistry2SecCamp.js');
+  const {
+    ALL_MASTERY_CAMPS,
+    getMasteryCampForSubject,
+    getCuratedBankQuestionsForCamp,
+  } = await import('../src/data/masteryCampsRegistry.js');
+
+  assert.equal(ALL_MASTERY_CAMPS.length, 10);
+  assert.ok(getMasteryCampForSubject('2sec', 'physics'));
+  assert.ok(getMasteryCampForSubject('2bac', 'physics'));
+  assert.ok(getMasteryCampForSubject('2sec', 'chemistry'));
+  assert.ok(getMasteryCampForSubject('2bac', 'chemistry'));
+  assert.equal(getCuratedBankQuestionsForCamp(PHYSICS_2SEC_TERM1_CAMP.campId).length, CURATED_PHYS_2SEC_BANK_QUESTIONS.length);
+  assert.equal(getCuratedBankQuestionsForCamp(CHEMISTRY_2SEC_TERM1_CAMP.campId).length, CURATED_CHEM_2SEC_BANK_QUESTIONS.length);
+
+  for (const [camp, slugs] of [
+    [PHYSICS_2SEC_TERM1_CAMP, OFFICIAL_TERM1_PHYS_2SEC_SLUGS],
+    [CHEMISTRY_2SEC_TERM1_CAMP, OFFICIAL_TERM1_CHEM_2SEC_SLUGS],
+  ]) {
+    assert.equal(camp.gradeCode, 'g11');
+    const serialized = JSON.stringify(camp);
+    assert.ok(!/(ألو أستاذ|رضا نصار|مدارس جيل|كتاب الامتحان|كتاب الأضواء|كتاب المعاصر)/.test(serialized));
+    assert.ok(!/فخاخ/.test(serialized));
+    assert.equal(camp.parts.length, 4);
+    const covered = new Set();
+    for (const part of camp.parts) {
+      part.lessonSlugs.forEach((s) => covered.add(s));
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'mcq').length, 10);
+      assert.equal(part.partExam.questions.filter((q) => q.type === 'essay').length, 2);
+      assert.equal(part.partExam.questions.reduce((s, q) => s + (q.marks || 1), 0), 14);
+    }
+    for (const slug of slugs) {
+      assert.ok(covered.has(slug), `Missing g11 slug ${slug} in ${camp.campId}`);
+    }
+    const fin = camp.finalTermExam;
+    assert.equal(fin.questions.filter((q) => q.type === 'mcq').length, 16);
+    assert.equal(fin.questions.filter((q) => q.type === 'essay').length, 4);
+    assert.equal(fin.questions.reduce((s, q) => s + (q.marks || 1), 0), 24);
+  }
 });

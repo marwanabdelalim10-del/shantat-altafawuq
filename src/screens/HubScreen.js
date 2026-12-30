@@ -867,8 +867,8 @@ export default function HubScreen({
                     </ScrollView>
                   </View>
 
-                  {/* 1st Sec / 1st Bac: Clean Review-Only Dashboard (NO old Term 1 lessons shown!) */}
-                  {['1sec', '1bac'].includes(String(user?.grade || '').toLowerCase()) &&
+                  {/* 1st/2nd Sec & Bac: Clean Review-Only Dashboard when a Mastery Camp exists for this subject */}
+                  {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) &&
                   getMasteryCampForSubject(user?.grade, selectedSubject) ? (() => {
                     const camp = getMasteryCampForSubject(user?.grade, selectedSubject);
                     const totalLessonsInCamp = (camp.parts || []).reduce(
