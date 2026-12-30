@@ -39,6 +39,14 @@ import {
   CHEMISTRY_2SEC_TERM1_CAMP,
   CURATED_CHEM_2SEC_BANK_QUESTIONS,
 } from './curatedChemistry2SecCamp.js';
+import {
+  MATH_2SEC_TERM1_CAMP,
+  CURATED_MATH_2SEC_BANK_QUESTIONS,
+} from './curatedMath2SecCamp.js';
+import {
+  ARABIC_2SEC_TERM1_CAMP,
+  CURATED_ARAB_2SEC_BANK_QUESTIONS,
+} from './curatedArabic2SecCamp.js';
 
 export const ALL_MASTERY_CAMPS = [
   INTEGRATED_SCIENCE_TERM1_CAMP,
@@ -51,6 +59,8 @@ export const ALL_MASTERY_CAMPS = [
   ISLAMIC_RELIGION_1SEC_TERM1_CAMP,
   PHYSICS_2SEC_TERM1_CAMP,
   CHEMISTRY_2SEC_TERM1_CAMP,
+  MATH_2SEC_TERM1_CAMP,
+  ARABIC_2SEC_TERM1_CAMP,
 ];
 
 const NORMALIZE_SUBJ_MAP = {
@@ -120,6 +130,12 @@ export function getCuratedBankQuestionsForCamp(campId = '') {
   }
   if (campId === CHEMISTRY_2SEC_TERM1_CAMP.campId) {
     return CURATED_CHEM_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === MATH_2SEC_TERM1_CAMP.campId) {
+    return CURATED_MATH_2SEC_BANK_QUESTIONS;
+  }
+  if (campId === ARABIC_2SEC_TERM1_CAMP.campId) {
+    return CURATED_ARAB_2SEC_BANK_QUESTIONS;
   }
   if (campId === INTEGRATED_SCIENCE_TERM1_CAMP.campId) {
     return CURATED_2027_BOOKLET_QUESTIONS;
