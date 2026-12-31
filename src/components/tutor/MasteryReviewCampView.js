@@ -24,7 +24,7 @@ import {
   shuffleQuestionOptions,
 } from '../../data/scie150BankHelper';
 import { getCuratedBankQuestionsForCamp } from '../../data/masteryCampsRegistry';
-import { pickMoatazFeedbackReaction } from '../../data/moatazVoiceReactions';
+import { pickMoatazFeedbackReaction, getRayanCampPartAudioUrl } from '../../data/moatazVoiceReactions';
 import { playStaticClipUrl } from '../../services/tutorVoice';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
@@ -1098,6 +1098,38 @@ export default function MasteryReviewCampView({
                     </Text>
                   </View>
                   <View style={{ flexDirection: rowDir, gap: 8, flexWrap: 'wrap' }}>
+                    {(() => {
+                      const partAudioUrl = getRayanCampPartAudioUrl(camp, getPartNum(activePart));
+                      if (!partAudioUrl) return null;
+                      return (
+                        <TouchableOpacity
+                          activeOpacity={0.86}
+                          onPress={() => {
+                            setMilestoneToast({
+                              badge: `ملخص الجزء ${getPartNum(activePart)} بصوت ريان 🎙️`,
+                              text: `جاري تشغيل خلاصة الجزء ${getPartNum(activePart)} بصوت ريان المسجّل (جودة الاستوديو)...`,
+                              kind: 'part_summary',
+                              ts: getTimestampMs(),
+                            });
+                            playStaticClipUrl(partAudioUrl, { rate: 1 }).catch(() => {});
+                          }}
+                          style={[
+                            styles.miniToggleBtn,
+                            {
+                              backgroundColor: p.cyanSoft,
+                              borderColor: p.cyanBorder,
+                              height: 42,
+                              justifyContent: 'center',
+                              paddingHorizontal: 14,
+                            },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.cyan }}>
+                            🎙️ اسمع خلاصة الجزء {getPartNum(activePart)} (صوت ريان HD)
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })()}
                     <TouchableOpacity
                       activeOpacity={0.88}
                       onPress={() => setLessonStage('drills')}

@@ -124,8 +124,8 @@ export const MOATAZ_REACTIONS = {
     {
       id: 'part_complete_cheer_1',
       badge: 'أتممت الجزء بنجاح 🎉',
-      text: 'إجابة نموذجية تستاهل الدرجة النهائية في اللجنة! استمر يا بطل!',
-      audioPath: '/audio/moataz/reactions/essay_full_mark_1.mp3',
+      text: 'وحش! قفّلت الجزء ده بامتياز — جاهز تدخل الجزء اللي بعده وتكسّر الدنيا؟',
+      audioPath: '/audio/moataz/reactions/part_complete_cheer_1.mp3',
     },
   ],
 };
@@ -156,4 +156,34 @@ export function pickMoatazFeedbackReaction(kind = 'understood_yes', seed = 0) {
   const list = MOATAZ_REACTIONS[kind] || MOATAZ_REACTIONS.understood_yes;
   const idx = Math.abs(Number(seed) || 0) % list.length;
   return { bucket: kind, ...list[idx] };
+}
+
+const CAMP_AUDIO_FOLDER_MAP = {
+  'g10:SCIE': 'scie',
+  'g10:HIST': 'hist',
+  'g10:PHIL': 'phil',
+  'g10:MATH': 'math',
+  'g10:ARAB': 'arab',
+  'g10:ENGL': 'engl',
+  'g10:PROG': 'prog',
+  'g10:RELI': 'reli',
+  'g11:PHYS': 'phys2',
+  'g11:CHEM': 'chem2',
+  'g11:MATH': 'math2',
+  'g11:ARAB': 'arab2',
+  'g11:ENGL': 'engl2',
+  'g11:BIOL': 'biol2',
+  'g11:HIST': 'hist2',
+  'g11:GEOG': 'geog2',
+  'g11:PSYC': 'psyc2',
+};
+
+export function getRayanCampPartAudioUrl(camp, partNumber = 1) {
+  if (!camp) return null;
+  const g = String(camp.gradeCode || 'g10').toLowerCase();
+  const s = String(camp.subjectCode || '').toUpperCase();
+  const folder = CAMP_AUDIO_FOLDER_MAP[`${g}:${s}`];
+  const num = Number(partNumber) || 1;
+  if (!folder || num < 1 || num > 4) return null;
+  return `/audio/moataz/${folder}/part${num}.mp3`;
 }
