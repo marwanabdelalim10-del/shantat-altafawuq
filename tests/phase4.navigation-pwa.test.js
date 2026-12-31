@@ -30,11 +30,11 @@ test('PWA manifest.json and sw.js are valid and configured for Arabic RTL standa
   assert.ok(sw.includes("addEventListener('fetch'"));
 });
 
-test('LandingScreen uses single APK_INSTALL_URL constant and offers Student + Teacher paths', () => {
+test('LandingScreen is web-only (zero APK downloads) and offers Student + Teacher paths', () => {
   const landing = fs.readFileSync(path.join(root, 'src', 'screens', 'LandingScreen.js'), 'utf8');
-  assert.ok(landing.includes('APK_INSTALL_URL'));
   assert.equal(landing.includes('APK_DOWNLOAD_URL'), false);
-  assert.ok(landing.includes('أنا طالب'));
+  assert.equal(landing.includes('تطبيق الأندرويد'), false);
+  assert.ok(landing.includes('منصة ويب'));
   assert.ok(landing.includes('أنا مدرس'));
 });
 

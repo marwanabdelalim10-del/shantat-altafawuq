@@ -182,6 +182,66 @@ export async function updateCloudProfile(profile) {
   return res?.user || null;
 }
 
+export async function authenticateWithGoogle(idToken) {
+  const res = await callCloudApi('google_auth', { idToken });
+  if (!res || !res.ok) {
+    return { ok: false, error: res?.error || 'تعذر تسجيل الدخول عبر جوجل. حاول مرة أخرى.' };
+  }
+  if (res.needsProfileCompletion) {
+    return {
+      ok: true,
+      needsProfileCompletion: true,
+      googleTicket: res.googleTicket,
+      googleUser: res.googleUser,
+    };
+  }
+  if (res.token) await saveAuthToken(res.token);
+  if (res.user) await saveSession(res.user);
+  return { ok: true, needsProfileCompletion: false, user: res.user };
+}
+
+export async function completeGoogleProfile({
+  googleTicket,
+  fullName,
+  system,
+  grade,
+  track,
+  gov,
+  avatarType,
+}) {
+  const deviceId = await getDeviceId();
+  const res = await callCloudApi('complete_google_profile', {
+    googleTicket,
+    fullName,
+    system,
+    grade,
+    track,
+    gov,
+    avatarType,
+    deviceId,
+  });
+  if (!res || !res.ok) {
+    return { ok: false, error: res?.error || 'تعذر حفظ البيانات وإرسال كود التفعيل.' };
+  }
+  return {
+    ok: true,
+    needsOtpVerification: true,
+    email: res.email,
+    googleTicket: res.googleTicket,
+    delivery: res.delivery,
+  };
+}
+
+export async function verifyGoogleActivationOtp({ googleTicket, code }) {
+  const res = await callCloudApi('verify_google_otp', { googleTicket, code });
+  if (!res || !res.ok) {
+    return { ok: false, error: res?.error || 'كود التفعيل غير صحيح.' };
+  }
+  if (res.token) await saveAuthToken(res.token);
+  if (res.user) await saveSession(res.user);
+  return { ok: true, user: res.user };
+}
+
 export async function logoutAllDevices() {
   await callCloudApi('logout_all', {});
   await saveSession(null);

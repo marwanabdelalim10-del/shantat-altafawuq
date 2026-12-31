@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Linking,
   useWindowDimensions,
   Image,
   Platform,
@@ -14,7 +13,6 @@ import AppIcon from '../components/AppIcon';
 import TutorMascot3D from '../components/TutorMascot3D';
 import { FEATURE_FLAGS } from '../config/featureFlags';
 import { AR_STRINGS } from '../i18n/strings.ar';
-import { APK_INSTALL_URL } from '../services/appBackend';
 
 const FEATURES = [
   {
@@ -44,8 +42,8 @@ const FEATURES = [
   },
   {
     icon: 'shield',
-    title: 'بيئة آمنة وتجربة مجانية مرنة',
-    desc: 'تصفّح المنصة كزائر أو أنشئ حسابك المجاني لحفظ تقدمك — بيئة تعليمية هادئة وموثوقة للطلاب وأولياء الأمور بدون إعلانات.',
+    title: 'منصة ويب آمنة وسريعة بدون تحميل',
+    desc: 'تعمل مباشرة من متصفح الموبايل أو الكمبيوتر بدون تحميل أي تطبيق — سجّل دخولك بحساب جوجل أو بريدك لحفظ تقدمك في بيئة هادئة بدون إعلانات.',
   },
 ];
 
@@ -62,15 +60,10 @@ export default function LandingScreen({
   onGoLogin,
   onGoSignup,
   onGoSignupTeacher,
-  onEnterGuest,
 }) {
   const { width } = useWindowDimensions();
   const isWide = width >= 860;
   const isTablet = width >= 600;
-
-  const handleDownloadApk = () => {
-    Linking.openURL(APK_INSTALL_URL).catch(() => {});
-  };
 
   const isLight = theme.mode === 'light';
   const cardWebShadow =
@@ -197,7 +190,7 @@ export default function LandingScreen({
                 onPress={onGoSignup}
               >
                 <AppIcon name="student" size={17} color="#fff" />
-                <Text style={styles.heroPrimaryText}>أنا طالب — ابدأ المذاكرة</Text>
+                <Text style={styles.heroPrimaryText}>ابدأ الآن (بحساب جوجل أو بريدك)</Text>
               </TouchableOpacity>
 
               {FEATURE_FLAGS.ENABLE_TEACHER_FLOW && (
@@ -216,16 +209,6 @@ export default function LandingScreen({
                 </TouchableOpacity>
               )}
             </View>
-
-            <TouchableOpacity
-              style={{ alignSelf: 'flex-end', flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingVertical: 4 }}
-              onPress={onEnterGuest}
-            >
-              <AppIcon name="compass" size={15} color={theme.teal || theme.primary} />
-              <Text style={{ fontSize: 13, fontWeight: '700', color: isLight ? '#1F4B47' : '#94A3B8' }}>
-                أو تصفّح المنصة الآن كزائر بدون حساب
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* Original Lightweight Animated 3D Mascot */}
@@ -239,7 +222,7 @@ export default function LandingScreen({
                 resizeMode="cover"
               />
             )}
-            <TouchableOpacity
+            <View
               style={[
                 styles.downloadApkBtn,
                 {
@@ -247,11 +230,10 @@ export default function LandingScreen({
                   borderColor: theme.tealBorder || theme.border,
                 },
               ]}
-              onPress={handleDownloadApk}
             >
-              <AppIcon name="rocket" size={15} color={theme.teal || theme.primary} />
-              <Text style={[styles.downloadApkText, { color: theme.text }]}>تطبيق الأندرويد (APK)</Text>
-            </TouchableOpacity>
+              <AppIcon name="globe" size={15} color={theme.teal || theme.primary} />
+              <Text style={[styles.downloadApkText, { color: theme.text }]}>منصة ويب — تعمل من المتصفح مباشرة</Text>
+            </View>
           </View>
         </View>
 
@@ -384,14 +366,14 @@ export default function LandingScreen({
               onPress={onGoLogin}
             >
               <AppIcon name="arrowLeft" size={17} color="#fff" />
-              <Text style={styles.heroPrimaryText}>الدخول إلى المنصة الآن</Text>
+              <Text style={styles.heroPrimaryText}>تسجيل الدخول إلى المنصة</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.downloadOutlineBtn]}
-              onPress={handleDownloadApk}
+              onPress={onGoSignup}
             >
-              <AppIcon name="rocket" size={16} color="#34D399" />
-              <Text style={styles.downloadOutlineText}>تحميل التطبيق للأندرويد (APK)</Text>
+              <AppIcon name="student" size={16} color="#34D399" />
+              <Text style={styles.downloadOutlineText}>إنشاء حساب جديد (بجوجل أو البريد)</Text>
             </TouchableOpacity>
           </View>
         </View>

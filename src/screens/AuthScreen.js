@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,15 @@ import PasswordResetModal from '../components/auth/PasswordResetModal';
 import AdminLoginModal from '../components/auth/AdminLoginModal';
 import { SYSTEM_CONFIG, CATEGORY_AVATARS, GOVERNORATES, getTracksForGrade } from '../data/curriculum';
 import { FEATURE_FLAGS } from '../config/featureFlags';
-import { registerAccount, loginAccount, enterAsGuest } from '../services/appBackend';
+import {
+  registerAccount,
+  loginAccount,
+  authenticateWithGoogle,
+  completeGoogleProfile,
+  verifyGoogleActivationOtp,
+} from '../services/appBackend';
+
+const GOOGLE_WEB_CLIENT_ID = String(process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || '').trim();
 
 const COUNTRY_CODES = [
   { code: '+20', label: 'مصر', short: 'EG' },
@@ -55,6 +63,13 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState(null);
   const [showResetModal, setShowResetModal] = useState(false);
+  // Google Sign-In 2-step onboarding state ('profile' -> 'otp')
+  const [googleStep, setGoogleStep] = useState(null);
+  const [googleTicket, setGoogleTicket] = useState('');
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleOtpCode, setGoogleOtpCode] = useState('');
+  const [googleInfoMsg, setGoogleInfoMsg] = useState('');
+  const googleBtnHostRef = useRef(null);
   const [showAdminModal, setShowAdminModal] = useState(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const search = String(window.location?.search || '');
@@ -93,12 +108,139 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
     setAvatarType(tr.defaultAvatar);
   };
 
-  const handleGuestEntry = async () => {
+  const handleGoogleCredential = async (credential) => {
+    if (!credential) return;
     setErrorMsg('');
+    setGoogleInfoMsg('');
     setSubmitting(true);
-    const guest = await enterAsGuest({ system, grade, track });
+    const res = await authenticateWithGoogle(credential);
     setSubmitting(false);
-    onLogin(guest);
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    if (res.needsProfileCompletion) {
+      setGoogleTicket(res.googleTicket || '');
+      setGoogleEmail(res.googleUser?.email || '');
+      if (res.googleUser?.name && !name) setName(res.googleUser.name);
+      setGoogleStep('profile');
+      return;
+    }
+    if (res.user) onLogin(res.user);
+  };
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !GOOGLE_WEB_CLIENT_ID || googleStep) {
+      return undefined;
+    }
+    let cancelled = false;
+    const initGsi = () => {
+      if (cancelled || !window.google?.accounts?.id) return;
+      try {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_WEB_CLIENT_ID,
+          callback: (resp) => {
+            if (resp?.credential) handleGoogleCredential(resp.credential);
+          },
+          ux_mode: 'popup',
+        });
+        if (googleBtnHostRef.current) {
+          googleBtnHostRef.current.innerHTML = '';
+          window.google.accounts.id.renderButton(googleBtnHostRef.current, {
+            type: 'standard',
+            theme: theme.mode === 'light' ? 'outline' : 'filled_black',
+            size: 'large',
+            text: 'continue_with',
+            shape: 'pill',
+            locale: 'ar',
+            width: 320,
+          });
+        }
+      } catch {}
+    };
+
+    if (window.google?.accounts?.id) {
+      initGsi();
+    } else {
+      const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+      if (existing) {
+        existing.addEventListener('load', initGsi);
+      } else {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.defer = true;
+        s.onload = initGsi;
+        document.head.appendChild(s);
+      }
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [googleStep, tab, theme.mode]);
+
+  const handleGoogleSignInClick = () => {
+    setErrorMsg('');
+    if (!GOOGLE_WEB_CLIENT_ID) {
+      setErrorMsg('تسجيل الدخول بحساب جوجل جاهز برمجيًا — أضف مفتاح Google Client ID في إعدادات المنصة لتفعيله فورًا، أو سجّل الآن بالبريد الإلكتروني.');
+      return;
+    }
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.google?.accounts?.id) {
+      try {
+        window.google.accounts.id.prompt();
+      } catch {
+        setErrorMsg('تعذر فتح نافذة جوجل — تأكد من السماح بالنوافذ المنبثقة.');
+      }
+    }
+  };
+
+  const handleSubmitGoogleProfile = async () => {
+    setErrorMsg('');
+    setGoogleInfoMsg('');
+    if (!String(name || '').trim() || String(name || '').trim().length < 2) {
+      setErrorMsg('يرجى كتابة اسمك الكامل لاستكمال بيانات حسابك.');
+      return;
+    }
+    setSubmitting(true);
+    const res = await completeGoogleProfile({
+      googleTicket,
+      fullName: name,
+      system,
+      grade,
+      track,
+      gov,
+      avatarType: autoAvatarKey,
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    setGoogleTicket(res.googleTicket || googleTicket);
+    setGoogleEmail(res.email || googleEmail);
+    setGoogleInfoMsg(`أرسلنا كود التفعيل (6 أرقام) إلى بريد جوجل الخاص بك: ${res.email || googleEmail}`);
+    setGoogleStep('otp');
+  };
+
+  const handleSubmitGoogleOtp = async () => {
+    setErrorMsg('');
+    const cleanCode = String(googleOtpCode || '').replace(/\s+/g, '');
+    if (cleanCode.length < 6) {
+      setErrorMsg('أدخل كود التفعيل المكوّن من 6 أرقام المرسل على بريد جوجل.');
+      return;
+    }
+    setSubmitting(true);
+    const res = await verifyGoogleActivationOtp({
+      googleTicket,
+      code: cleanCode,
+    });
+    setSubmitting(false);
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    if (res.user) onLogin(res.user);
   };
 
   const handleSubmitLogin = async () => {
@@ -221,6 +363,7 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
             style={[styles.tabBtn, tab === 'login' && { backgroundColor: theme.tealSolid || theme.brand }]}
             onPress={() => {
               setTab('login');
+              setGoogleStep(null);
               setErrorMsg('');
             }}
           >
@@ -232,6 +375,7 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
             style={[styles.tabBtn, tab === 'signup' && { backgroundColor: theme.brand || theme.primaryBright }]}
             onPress={() => {
               setTab('signup');
+              setGoogleStep(null);
               setErrorMsg('');
             }}
           >
@@ -248,7 +392,7 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
           </View>
         ) : null}
 
-        {tab === 'login' ? (
+        {!googleStep && tab === 'login' ? (
           <View style={styles.form}>
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: theme.text }]}>رقم الموبايل أو البريد الإلكتروني</Text>
@@ -317,19 +461,220 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
               <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
             </View>
 
+            {GOOGLE_WEB_CLIENT_ID && Platform.OS === 'web' ? (
+              <View style={{ alignItems: 'center', marginVertical: 2 }}>
+                <div ref={googleBtnHostRef} />
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.demoBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
+                onPress={handleGoogleSignInClick}
+                disabled={submitting}
+              >
+                <AppIcon name="mail" size={16} color="#EA4335" />
+                <Text style={[styles.demoBtnText, { color: theme.text }]}>
+                  المتابعة بحساب جوجل (Google)
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : googleStep === 'profile' ? (
+          <View style={styles.form}>
+            <View style={[styles.infoBanner, { backgroundColor: theme.primarySoft, borderColor: theme.primaryBright }]}>
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: theme.primary, textAlign: 'right' }}>
+                ✅ تم تسجيل الدخول بحساب جوجل ({googleEmail}) — استكمل بياناتك الدراسية لإرسال كود التفعيل
+              </Text>
+            </View>
+
+            <Text style={[styles.label, { color: theme.text }]}>الاسم الكامل</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
+              value={name}
+              onChangeText={setName}
+              placeholder="اكتب اسمك الكامل هنا"
+              placeholderTextColor={theme.muted}
+            />
+
+            <Text style={[styles.label, { color: theme.text }]}>النظام التعليمي</Text>
+            <View style={styles.chipsRow}>
+              {Object.keys(SYSTEM_CONFIG)
+                .filter((key) => FEATURE_FLAGS.ENABLE_PREP_STAGE || key !== 'prep')
+                .map((key) => {
+                  const active = system === key;
+                  return (
+                    <TouchableOpacity
+                      key={key}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: active ? theme.brand : theme.cardSoft, borderColor: active ? theme.brand : theme.border },
+                      ]}
+                      onPress={() => handleSystemChange(key)}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#fff' : theme.text }}>
+                        {SYSTEM_CONFIG[key].label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+            </View>
+
+            <Text style={[styles.label, { color: theme.text }]}>الصف الدراسي</Text>
+            <View style={styles.chipsRow}>
+              {activeSys.grades.map((g) => {
+                const active = grade === g.id;
+                return (
+                  <TouchableOpacity
+                    key={g.id}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: active ? theme.brand : theme.cardSoft, borderColor: active ? theme.brand : theme.border },
+                    ]}
+                    onPress={() => handleGradeChange(g.id)}
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#fff' : theme.text }}>
+                      {g.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {!isNoSplit && (
+              <>
+                <Text style={[styles.label, { color: theme.text }]}>الشعبة / المسار</Text>
+                <View style={styles.chipsRow}>
+                  {availableTracks.map((tr) => {
+                    const active = track === tr.id;
+                    return (
+                      <TouchableOpacity
+                        key={tr.id}
+                        style={[
+                          styles.chip,
+                          { backgroundColor: active ? theme.brand : theme.cardSoft, borderColor: active ? theme.brand : theme.border },
+                        ]}
+                        onPress={() => handleTrackChange(tr)}
+                      >
+                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#fff' : theme.text }}>
+                          {tr.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            <Text style={[styles.label, { color: theme.text }]}>المحافظة</Text>
             <TouchableOpacity
-              style={[styles.demoBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-              onPress={handleGuestEntry}
+              style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, justifyContent: 'center' }]}
+              onPress={() => setShowGovMenu((v) => !v)}
+            >
+              <Text style={{ color: theme.text, textAlign: 'right', fontWeight: '700' }}>{gov}</Text>
+            </TouchableOpacity>
+            {showGovMenu && (
+              <ScrollView style={{ maxHeight: 160, borderRadius: 12, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }}>
+                {GOVERNORATES.map((gName) => (
+                  <TouchableOpacity
+                    key={gName}
+                    style={{ paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}
+                    onPress={() => {
+                      setGov(gName);
+                      setShowGovMenu(false);
+                    }}
+                  >
+                    <Text style={{ color: theme.text, textAlign: 'right', fontWeight: gName === gov ? '900' : '600' }}>{gName}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: theme.brand || theme.primaryBright, marginTop: 8 }]}
+              onPress={handleSubmitGoogleProfile}
               disabled={submitting}
             >
-              <AppIcon name="compass" size={16} color={theme.brandAccent || theme.primary} />
-              <Text style={[styles.demoBtnText, { color: theme.text }]}>
-                الدخول كزائر لتصفح التطبيق
+              {submitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.primaryBtnText}>حفظ البيانات وإرسال كود التفعيل على جوجل ←</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : googleStep === 'otp' ? (
+          <View style={styles.form}>
+            <View style={[styles.infoBanner, { backgroundColor: theme.tealSoft || theme.primarySoft, borderColor: theme.tealBorder || theme.primaryBright }]}>
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: theme.teal || theme.primary, textAlign: 'right', lineHeight: 22 }}>
+                📩 {googleInfoMsg || `أدخل كود التفعيل (6 أرقام) المرسل إلى بريد جوجل: ${googleEmail}`}
+              </Text>
+            </View>
+
+            <Text style={[styles.label, { color: theme.text }]}>كود تفعيل الحساب (6 أرقام)</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.cardSoft,
+                  borderColor: theme.border,
+                  color: theme.text,
+                  textAlign: 'center',
+                  letterSpacing: 6,
+                  fontSize: 20,
+                  fontWeight: '900',
+                },
+              ]}
+              value={googleOtpCode}
+              onChangeText={setGoogleOtpCode}
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="000000"
+              placeholderTextColor={theme.muted}
+            />
+
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: '#059669', marginTop: 8 }]}
+              onPress={handleSubmitGoogleOtp}
+              disabled={submitting}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.primaryBtnText}>تفعيل الحساب والدخول إلى المنصة ✓</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{ alignSelf: 'center', paddingVertical: 8 }}
+              onPress={handleSubmitGoogleProfile}
+              disabled={submitting}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: theme.primary }}>
+                إعادة إرسال كود التفعيل إلى بريد جوجل 🔄
               </Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.form}>
+            {GOOGLE_WEB_CLIENT_ID && Platform.OS === 'web' ? (
+              <View style={{ alignItems: 'center', marginBottom: 4 }}>
+                <div ref={googleBtnHostRef} />
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.demoBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border, marginBottom: 4 }]}
+                onPress={handleGoogleSignInClick}
+                disabled={submitting}
+              >
+                <AppIcon name="mail" size={16} color="#EA4335" />
+                <Text style={[styles.demoBtnText, { color: theme.text }]}>
+                  التسجيل السريع بحساب جوجل (Google)
+                </Text>
+              </TouchableOpacity>
+            )}
+            <View style={styles.dividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+              <Text style={[styles.dividerText, { color: theme.muted }]}>أو أنشئ حسابًا بالبريد والموبايل</Text>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+            </View>
             {FEATURE_FLAGS.ENABLE_TEACHER_FLOW && (
               <View style={styles.roleRow}>
                 <TouchableOpacity
@@ -635,17 +980,6 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
                   <Text style={styles.primaryBtnText}>إنشاء الحساب وبدء التفوق</Text>
                 </>
               )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.demoBtn, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}
-              onPress={handleGuestEntry}
-              disabled={submitting}
-            >
-              <Text style={[styles.demoBtnText, { color: theme.text }]}>
-                أو تصفّح التطبيق كزائر أولاً
-              </Text>
-              <AppIcon name="compass" size={15} color={theme.primary} />
             </TouchableOpacity>
           </View>
         )}

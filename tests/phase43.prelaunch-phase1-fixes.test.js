@@ -145,3 +145,55 @@ test('Phase 43 Pre-Launch: 3rd Sec Coming Soon banner exists & all 77 Rayan HD M
   // Verify part_complete_cheer_1.mp3 exists
   assert.ok(fs.existsSync(path.join(ROOT, 'public/audio/moataz/reactions/part_complete_cheer_1.mp3')));
 });
+
+
+test('Phase 43 Auth & Landing: zero guest entry, zero mobile APK mentions, Google Sign-In + Profile Completion + Gmail OTP works securely', async () => {
+  const landingSrc = fs.readFileSync(path.join(ROOT, 'src/screens/LandingScreen.js'), 'utf8');
+  const authSrc = fs.readFileSync(path.join(ROOT, 'src/screens/AuthScreen.js'), 'utf8');
+
+  assert.ok(!landingSrc.includes('كزائر'), 'LandingScreen must NOT allow guest entry');
+  assert.ok(!landingSrc.includes('تطبيق الأندرويد'), 'LandingScreen must NOT mention mobile Android APK');
+  assert.ok(!landingSrc.includes('APK'), 'LandingScreen must NOT have APK download buttons');
+  assert.ok(!authSrc.includes('الدخول كزائر'), 'AuthScreen must NOT allow guest entry');
+  assert.ok(authSrc.includes('المتابعة بحساب جوجل'), 'AuthScreen must expose Google Sign-In');
+  assert.ok(authSrc.includes('كود تفعيل الحساب'), 'AuthScreen must include Gmail OTP activation step');
+
+  // Test server-side Google auth ticket signing & anti-tampering
+  const { signGoogleTicket, verifyGoogleTicket, handleGoogleAuth } = await import('../api/_lib/sync/googleAuth.js');
+  const secret = 'test-secret-key-at-least-32-chars-long-12345';
+  const ticket = signGoogleTicket({ email: 'student@gmail.com', name: 'أحمد' }, secret);
+  assert.equal(verifyGoogleTicket(ticket, secret)?.email, 'student@gmail.com');
+  assert.equal(verifyGoogleTicket(`${ticket}tampered`, secret), null, 'Tampered Google ticket must fail verification');
+
+  // Mock response object for handleGoogleAuth
+  let capturedStatus = 0;
+  let capturedBody = null;
+  const mockRes = {
+    setHeader() {},
+    status(code) {
+      capturedStatus = code;
+      return {
+        json(payload) {
+          capturedBody = payload;
+          return payload;
+        },
+      };
+    },
+  };
+  await handleGoogleAuth({
+    body: { idToken: 'mock-valid-google-id-token-1234567890' },
+    res: mockRes,
+    clientIp: '127.0.0.99',
+    sessionSecret: secret,
+    _verifyGoogleIdTokenOverride: async () => ({
+      ok: true,
+      email: 'new.google.student@gmail.com',
+      name: 'طالب جوجل',
+      sub: 'g-sub-123',
+    }),
+  });
+  assert.equal(capturedStatus, 200);
+  assert.equal(capturedBody.ok, true);
+  assert.equal(capturedBody.needsProfileCompletion, true);
+  assert.ok(capturedBody.googleTicket);
+});

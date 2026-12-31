@@ -12,6 +12,11 @@ const {
   handleDeleteAccount,
 } = require('./_lib/sync/auth');
 const {
+  handleGoogleAuth,
+  handleCompleteGoogleProfile,
+  handleVerifyGoogleOtp,
+} = require('./_lib/sync/googleAuth');
+const {
   handleHealth,
   handleUpdateProfile,
   handleVisitor,
@@ -57,6 +62,9 @@ const {
 const AUTH_REQUIRED_SECRET_ACTIONS = new Set([
   'register',
   'login',
+  'google_auth',
+  'complete_google_profile',
+  'verify_google_otp',
   'verify_owner',
   'admin_login',
   'admin_usage_stats',
@@ -86,6 +94,9 @@ const ACTION_HANDLERS = {
   health: handleHealth,
   register: handleRegister,
   login: handleLogin,
+  google_auth: handleGoogleAuth,
+  complete_google_profile: handleCompleteGoogleProfile,
+  verify_google_otp: handleVerifyGoogleOtp,
   verify_owner: handleVerifyOwner,
   admin_login: handleAdminLogin,
   admin_usage_stats: handleAdminUsageStats,
