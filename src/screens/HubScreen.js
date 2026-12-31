@@ -538,21 +538,23 @@ export default function HubScreen({
               </Text>
             </View>
 
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="باقات الاشتراك والترقية"
-              style={[
-                styles.topStatChip,
-                {
-                  backgroundColor: theme.brand || '#6D28D9',
-                  borderColor: theme.brand || '#6D28D9',
-                },
-              ]}
-              onPress={() => setShowPlansModal(true)}
-            >
-              <Text style={[styles.topStatVal, { color: '#FFFFFF' }]}>الباقات</Text>
-              <AppIcon name="crown" size={13} color="#FFFFFF" />
-            </TouchableOpacity>
+            {FEATURE_FLAGS.ENABLE_SUBSCRIPTION_PLANS && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="باقات الاشتراك والترقية"
+                style={[
+                  styles.topStatChip,
+                  {
+                    backgroundColor: theme.brand || '#6D28D9',
+                    borderColor: theme.brand || '#6D28D9',
+                  },
+                ]}
+                onPress={() => setShowPlansModal(true)}
+              >
+                <Text style={[styles.topStatVal, { color: '#FFFFFF' }]}>الباقات</Text>
+                <AppIcon name="crown" size={13} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
 
             {isWide && (
               <View style={[styles.topStatChip, { backgroundColor: theme.cardSoft, borderColor: theme.border }]}>
@@ -690,11 +692,13 @@ export default function HubScreen({
 
         {bottomTab === 'home' && (
           <>
-            <UpgradePlansBanner
-              theme={theme}
-              user={user}
-              onOpenPlans={() => setShowPlansModal(true)}
-            />
+            {FEATURE_FLAGS.ENABLE_SUBSCRIPTION_PLANS && (
+              <UpgradePlansBanner
+                theme={theme}
+                user={user}
+                onOpenPlans={() => setShowPlansModal(true)}
+              />
+            )}
             {/* 1. Serene Sage-Mint Hero Banner with Seamless Pixar 3D Mascot */}
             <View
               style={[
@@ -1946,7 +1950,7 @@ export default function HubScreen({
       )}
 
       <SubscriptionPlansModal
-        visible={showPlansModal}
+        visible={FEATURE_FLAGS.ENABLE_SUBSCRIPTION_PLANS && showPlansModal}
         theme={theme}
         user={user}
         onClose={() => setShowPlansModal(false)}

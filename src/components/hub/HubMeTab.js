@@ -64,7 +64,7 @@ function HubMeTab({
             </Text>
           </TouchableOpacity>
         )}
-        {!user.isGuest && (
+        {FEATURE_FLAGS.ENABLE_SUBSCRIPTION_PLANS && !user.isGuest && (
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.primarySoft, borderWidth: 1, borderColor: theme.border }]}
             onPress={() => (onOpenPlans ? onOpenPlans() : setShowPlans(true))}
