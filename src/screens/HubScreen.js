@@ -617,7 +617,16 @@ export default function HubScreen({
                             }
                           : null,
                       ]}
-                      onPress={() => (onOpenTutor ? onOpenTutor() : setBottomTab('learn'))}
+                      onPress={() => {
+                        if (['3sec', '3bac'].includes(String(user?.grade || '').toLowerCase())) {
+                          const msg = '🚀 أبطال تالتة ثانوي.. محتوى وشرح ريان في الطريق وسيتم توفيره في أقرب وقت ممكن! جرّب بنك الأسئلة والألعاب دلوقتي 💪';
+                          if (onNotify) onNotify(msg, 'ok');
+                          else Alert.alert('قريبًا لتالتة ثانوي 🚀', msg);
+                          return;
+                        }
+                        if (onOpenTutor) onOpenTutor();
+                        else setBottomTab('learn');
+                      }}
                     >
                       <AppIcon name="teacher" size={14} color="#FFFFFF" />
                       <Text style={[styles.topNavText, { color: '#FFFFFF' }]}>{t.label}</Text>
@@ -971,7 +980,126 @@ export default function HubScreen({
                         ) : null}
                       </View>
                     );
-                  })() : (
+                  })() : ['3sec', '3bac'].includes(String(user?.grade || '').toLowerCase()) ? (
+                    /* 3rd Secondary & 3rd Baccalaureate: Engaging Coming Soon Card + Games & Questions Only */
+                    <View
+                      style={[
+                        styles.pathDivider,
+                        {
+                          borderTopColor: theme.border,
+                          gap: 14,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={{
+                          borderRadius: 16,
+                          borderWidth: 1.5,
+                          borderColor: '#A78BFA',
+                          backgroundColor: theme.mode === 'dark' ? '#1E1145' : '#F5F3FF',
+                          padding: 18,
+                          gap: 10,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 16.5,
+                            fontWeight: '900',
+                            color: theme.mode === 'dark' ? '#F5F3FF' : '#4C1D95',
+                            textAlign: 'right',
+                            lineHeight: 25,
+                          }}
+                        >
+                          🚀 أبطال تالتة ثانوي.. المفاجأة الكبيرة في الطريق!
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: '700',
+                            color: theme.mode === 'dark' ? '#DDD6FE' : '#3B0764',
+                            textAlign: 'right',
+                            lineHeight: 23,
+                          }}
+                        >
+                          بنحضّرلكم دلوقتي أقوى محتوى ومعسكرات مراجعة تليق بسنتكم المصيرية — سيتم توفير المحتوى بالكامل في أقرب وقت ممكن.
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: '700',
+                            color: theme.mode === 'dark' ? '#A7F3D0' : '#065F46',
+                            textAlign: 'right',
+                            lineHeight: 23,
+                          }}
+                        >
+                          لحد ما ينزل، ما توقّفش تسخين! 💪 ادخل دلوقتي على الألعاب التعليمية، جرّب مستواك في بنك الأسئلة، وتحدّى نفسك في تحدّي الـ 5 دقايق عشان تكون جاهز من أول لحظة!
+                        </Text>
+
+                        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
+                          <TouchableOpacity
+                            activeOpacity={0.88}
+                            onPress={() =>
+                              onStartMatch({
+                                unitFilter: null,
+                                lessonFilter: null,
+                                isUnitExam: false,
+                                stageTitle: `بنك أسئلة ${currentSubjName}`,
+                              })
+                            }
+                            style={{
+                              flex: 1,
+                              minWidth: 160,
+                              backgroundColor: '#7C3AED',
+                              borderRadius: 12,
+                              paddingVertical: 12,
+                              paddingHorizontal: 14,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                              🎯 جرّب بنك الأسئلة ({currentSubjName})
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            activeOpacity={0.88}
+                            onPress={() => onStartMatch({ isDailyChallenge: true })}
+                            style={{
+                              flex: 1,
+                              minWidth: 150,
+                              backgroundColor: '#059669',
+                              borderRadius: 12,
+                              paddingVertical: 12,
+                              paddingHorizontal: 14,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                              ⚡ تحدّي الـ 5 دقايق
+                            </Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            activeOpacity={0.88}
+                            onPress={() => setBottomTab('ranks')}
+                            style={{
+                              flex: 1,
+                              minWidth: 150,
+                              backgroundColor: '#EA580C',
+                              borderRadius: 12,
+                              paddingVertical: 12,
+                              paddingHorizontal: 14,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                              🎮 الألعاب التعليمية
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
                   /* Unit Heading + Progress (3sec / 2sec / 2bac / 3bac standard curriculum path) */
                   <View style={[styles.pathDivider, { borderTopColor: theme.border }]}>
                     <View style={styles.sectionHead}>

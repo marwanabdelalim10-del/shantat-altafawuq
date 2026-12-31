@@ -122,3 +122,26 @@ test('Phase 43 P4: ProfileModal shows account summary and SubscriptionPlansModal
   assert.ok(!plansSrc.includes('الأكثر اختيارًا'), 'Must not claim الأكثر اختيارًا without locked prices');
   assert.ok(!plansSrc.includes('أعلى توفير'), 'Must not claim أعلى توفير without locked prices');
 });
+
+
+test('Phase 43 Pre-Launch: 3rd Sec Coming Soon banner exists & all 77 Rayan HD MP3 clips exist on disk for all 17 camps', async () => {
+  const { ALL_MASTERY_CAMPS } = await import('../src/data/masteryCampsRegistry.js');
+  const { getRayanCampPartAudioUrl } = await import('../src/data/moatazVoiceReactions.js');
+
+  const hubSrc = fs.readFileSync(path.join(ROOT, 'src/screens/HubScreen.js'), 'utf8');
+  assert.ok(hubSrc.includes('أبطال تالتة ثانوي.. المفاجأة الكبيرة في الطريق!'));
+  assert.ok(hubSrc.includes('سيتم توفير المحتوى بالكامل في أقرب وقت ممكن'));
+
+  // Verify all 17 camps x 4 parts = 68 MP3s exist on disk
+  for (const camp of ALL_MASTERY_CAMPS) {
+    for (let partNum = 1; partNum <= 4; partNum += 1) {
+      const url = getRayanCampPartAudioUrl(camp, partNum);
+      assert.ok(url, `Missing Rayan audio URL for ${camp.campId} part ${partNum}`);
+      const diskPath = path.join(ROOT, 'public', url.replace(/^\//, ''));
+      assert.ok(fs.existsSync(diskPath), `Missing MP3 file on disk: ${diskPath}`);
+      assert.ok(fs.statSync(diskPath).size > 100000, `MP3 file suspiciously small: ${diskPath}`);
+    }
+  }
+  // Verify part_complete_cheer_1.mp3 exists
+  assert.ok(fs.existsSync(path.join(ROOT, 'public/audio/moataz/reactions/part_complete_cheer_1.mp3')));
+});
