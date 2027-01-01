@@ -9,7 +9,7 @@
 const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
 
 const ORPHAN_PASSAGE_RE =
-  /(?:according to (?:the )?(?:passage|text|article|story|poem|paragraph)|in the (?:passage|text|previous question|paragraph|article|story|poem|first paragraph|second paragraph|third paragraph|last paragraph)|from the (?:passage|text|article|paragraph)|the (?:above|previous) (?:passage|text|question|paragraph)|paragraph\s*[1-9]|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|يُستنتج من النص|يستنتج من النص|من خلال النص|في النص السابق|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال|من الفقرة الأولى|من الفقرة الثانية|من الفقرة الثالثة|المذكورة في الموضوع|من موضوع «|قول الكاتب عن|كما فهمتها من الموضوع|كما فهمت من الموضوع|كما يمكن استنتاجه من الموضوع|استنتاجه من الموضوع|من الموضوع|الموضوع السابق)/i;
+  /(?:according to (?:the )?(?:passage|text|article|story|poem|paragraph)|in the (?:passage|text|previous question|paragraph|article|story|poem|first paragraph|second paragraph|third paragraph|last paragraph)|from the (?:passage|text|article|paragraph)|inferred from the passage|the (?:above|previous) (?:passage|text|question|paragraph)|\bparagraph\b|\bparagraphs\b|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|يُستنتج من النص|يستنتج من النص|وفقًا للنص|وفقا للنص|في ضوء النص|من خلال النص|في النص السابق|من النص|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال|من الفقرة الأولى|من الفقرة الثانية|من الفقرة الثالثة|\bالفقرة\b|المذكورة في الموضوع|من موضوع «|قول الكاتب عن|كما فهمتها من الموضوع|كما فهمت من الموضوع|كما يمكن استنتاجه من الموضوع|استنتاجه من الموضوع|من الموضوع|الموضوع السابق)/i;
 
 const ORPHAN_FIGURE_RE =
   /(?:في الشكل المقابل|من الشكل المقابل|الشكل البياني المقابل|في الرسم المقابل|الشكل المجاور|بالشكل المقابل|في الشكل التالي|من الشكل التالي|in the opposite figure|in the given figure|from the figure below|in the diagram below)/i;
@@ -17,9 +17,11 @@ const ORPHAN_FIGURE_RE =
 export function isOrphanPassageQuestion(qText = '', options = [], hasVisual = false, meta = {}) {
   const text = String(qText || '').trim();
   if (text.length < 12) return true;
+  // Reject ANY question referencing an external passageId whose passage text is NOT embedded/loaded
+  if ((meta?.passageId || meta?.passage_id) && !meta?.passage) return true;
   const slug = String(meta?.lessonSlug || meta?.lesson_slug || '').toLowerCase();
   // Reject reading-comprehension passage slugs that don't embed the passage text
-  if (slug.includes('-pass-') && text.length < 420 && !meta?.passage) return true;
+  if ((slug.includes('-pass-') || slug.includes('passage')) && text.length < 420 && !meta?.passage) return true;
   // Reject passage-dependent questions that don't actually embed the passage itself
   if (ORPHAN_PASSAGE_RE.test(text) && text.length < 380 && !meta?.passage) return true;
   // Reject figure-dependent questions that lack an attached diagram/image

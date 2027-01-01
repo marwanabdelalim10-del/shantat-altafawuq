@@ -431,7 +431,12 @@ export async function gradeEssayHybrid({
     if (timer) clearTimeout(timer);
     if (!res.ok) return localResult;
     const data = await res.json();
-    if (data?.ok && data?.grading && typeof data.grading.earnedMarks === 'number') {
+    if (
+      data?.ok &&
+      data?.grading &&
+      typeof data.grading.earnedMarks === 'number' &&
+      data.grading.engine === 'gemini-rubric-v1'
+    ) {
       return {
         ...localResult,
         ...data.grading,

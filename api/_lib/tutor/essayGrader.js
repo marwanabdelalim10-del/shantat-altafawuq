@@ -46,12 +46,30 @@ function deterministicFallback({ studentAnswer, modelAnswer, rubricPoints = [], 
   const matchedPoints = [];
   const missingPoints = [];
   for (const p of rawPillars) {
-    const cands = [...(Array.isArray(p.anyOf) ? p.anyOf : []), ...(Array.isArray(p.keywords) ? p.keywords : [])];
-    const hits = cands.filter((kw) => {
+    const antonyms = Array.isArray(p.antonyms) ? p.antonyms : [];
+    const hitAntonym = antonyms.some((ant) => {
+      const a = normalizeText(ant);
+      return a && studentNorm.includes(a);
+    });
+    if (hitAntonym) {
+      if (p.label) missingPoints.push(p.label);
+      continue;
+    }
+
+    const anyOfList = Array.isArray(p.anyOf) ? p.anyOf : [];
+    const kwList = Array.isArray(p.keywords) ? p.keywords : [];
+    const matchedAnyOf = anyOfList.some((cand) => {
+      const k = normalizeText(cand);
+      return k && studentNorm.includes(k);
+    });
+    const kwHits = kwList.filter((kw) => {
       const k = normalizeText(kw);
       return k && studentNorm.includes(k);
     }).length;
-    if (hits >= Math.max(1, Math.ceil(cands.length * 0.4))) {
+    const reqRatio = typeof p.requiredRatio === 'number' ? p.requiredRatio : 0.5;
+    const matchedKw = kwList.length > 0 && kwHits / kwList.length >= reqRatio;
+
+    if (matchedAnyOf || matchedKw) {
       if (p.label) matchedPoints.push(p.label);
     } else if (p.label) {
       missingPoints.push(p.label);
