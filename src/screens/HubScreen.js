@@ -1010,7 +1010,7 @@ export default function HubScreen({
                             lineHeight: 25,
                           }}
                         >
-                          🚀 أبطال تالتة ثانوي.. المفاجأة الكبيرة في الطريق!
+                          🚀 {user?.grade === '3bac' ? 'أبطال البكالوريا (السنة الثالثة).. المفاجأة الكبيرة في الطريق!' : 'أبطال تالتة ثانوي.. المفاجأة الكبيرة في الطريق!'}
                         </Text>
                         <Text
                           style={{
@@ -1022,6 +1022,17 @@ export default function HubScreen({
                           }}
                         >
                           بنحضّرلكم دلوقتي أقوى محتوى ومعسكرات مراجعة تليق بسنتكم المصيرية — سيتم توفير المحتوى بالكامل في أقرب وقت ممكن.
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: '700',
+                            color: theme.mode === 'dark' ? '#FDE68A' : '#92400E',
+                            textAlign: 'right',
+                            lineHeight: 20,
+                          }}
+                        >
+                          نطاق المعاينة الحالي: المعسكرات الكاملة متاحة حاليًا للصف الأول والثاني الثانوي. الصف الثالث الثانوي/البكالوريا قيد التجهيز (يمكنك التدرب الآن على بنك الأسئلة والألعاب).
                         </Text>
                         <Text
                           style={{
@@ -1515,34 +1526,36 @@ export default function HubScreen({
               </Text>
             </View>
 
-            <TouchableOpacity
-              style={[
-                styles.card,
-                cardWebShadow,
-                {
-                  backgroundColor: theme.tealSoft || '#F3EEFF',
-                  borderColor: theme.tealBorder || 'rgba(109,40,217,0.32)',
-                  borderWidth: 1.5,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                },
-              ]}
-              onPress={() => setShowOfficialExams(true)}
-            >
-              <View style={{ backgroundColor: theme.tealSolid || '#6D28D9', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999 }}>
-                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>افتح الامتحانات</Text>
-              </View>
-              <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                <Text style={{ fontSize: 14, fontWeight: '900', color: theme.teal || '#6D28D9' }}>
-                  📄 الامتحانات الرسمية 2026 ومواصفات 2027
-                </Text>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted }}>
-                  41 امتحاناً موقوتاً رسمياً ومواصفات 2027 بشارة وزارة التربية والتعليم
-                </Text>
-              </View>
-            </TouchableOpacity>
+            {(user?.grade === '3sec' || user?.grade === '3bac') ? (
+              <TouchableOpacity
+                style={[
+                  styles.card,
+                  cardWebShadow,
+                  {
+                    backgroundColor: theme.tealSoft || '#F3EEFF',
+                    borderColor: theme.tealBorder || 'rgba(109,40,217,0.32)',
+                    borderWidth: 1.5,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  },
+                ]}
+                onPress={() => setShowOfficialExams(true)}
+              >
+                <View style={{ backgroundColor: theme.tealSolid || '#6D28D9', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>افتح الامتحانات</Text>
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '900', color: theme.teal || '#6D28D9' }}>
+                    📄 الامتحانات الرسمية 2026 ومواصفات 2027
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted }}>
+                    41 امتحاناً موقوتاً رسمياً ومواصفات 2027 بشارة وزارة التربية والتعليم
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
             {onOpenTutor && getMasteryCampForSubject(user?.grade, selectedSubject) ? (
               <TouchableOpacity
                 style={[

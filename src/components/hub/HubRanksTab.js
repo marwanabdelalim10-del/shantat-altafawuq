@@ -117,7 +117,7 @@ function HubRanksTab({
               }}
             >
               <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
-                صح ولا فخ؟ ↕️
+                صح ولا تريكة؟ ↕️
               </Text>
               <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
                 اقلب المسار واكشف تريكات الامتحان في 60 ثانية

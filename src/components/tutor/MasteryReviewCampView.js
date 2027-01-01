@@ -208,6 +208,7 @@ export default function MasteryReviewCampView({
   const [showWorkedEssay, setShowWorkedEssay] = useState(true);
 
   // Voice dictation for Essay inputs (Web Speech API)
+  const [partAudioState, setPartAudioState] = useState({ playing: false, currentTime: 0, duration: 0, url: '' });
   const [dictatingTarget, setDictatingTarget] = useState(null);
   const dictationRecRef = useRef(null);
 
@@ -377,9 +378,14 @@ export default function MasteryReviewCampView({
   const effectiveExamQuestions = useMemo(() => {
     if (isFinalStation) {
       const rawFinal = Array.isArray(currentExamObj?.questions) ? currentExamObj.questions : [];
+      const campIdStr = String(camp?.campId || 'camp');
+      let campSalt = 0;
+      for (let i = 0; i < campIdStr.length; i += 1) {
+        campSalt = (campSalt * 31 + campIdStr.charCodeAt(i)) % 100003;
+      }
       return rawFinal.map((q, idx) =>
         q && q.type !== 'essay' && Array.isArray(q.options) && q.options.length >= 2
-          ? shuffleQuestionOptions(q, bank150ShuffleSeed * 97 + idx * 31 + 13)
+          ? shuffleQuestionOptions(q, campSalt * 17 + bank150ShuffleSeed * 97 + idx * 31 + 13)
           : q
       );
     }
@@ -429,19 +435,28 @@ export default function MasteryReviewCampView({
     };
   }, [camp?.campId, camp?.subjectCode, allowedTermUnits, bank150Loaded]);
 
-  // Restore persisted camp progress
+  // Restore persisted camp progress (reset stale state cleanly when switching camp/user)
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem(storageKey)
       .then((raw) => {
-        if (!alive || !raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed?.masteredLessons) setMasteredLessons(parsed.masteredLessons);
-        if (parsed?.partExamScores) setPartExamScores(parsed.partExamScores);
-        if (parsed?.finalExamBest) setFinalExamBest(parsed.finalExamBest);
-        if (Array.isArray(parsed?.missedTricks)) {
-          setMissedTricks(parsed.missedTricks.map((t) => sanitizeConceptTag(t, '')).filter(Boolean));
+        if (!alive) return;
+        if (!raw) {
+          setMasteredLessons({});
+          setPartExamScores({});
+          setFinalExamBest(null);
+          setMissedTricks([]);
+          return;
         }
+        const parsed = JSON.parse(raw);
+        setMasteredLessons(parsed?.masteredLessons || {});
+        setPartExamScores(parsed?.partExamScores || {});
+        setFinalExamBest(parsed?.finalExamBest || null);
+        setMissedTricks(
+          Array.isArray(parsed?.missedTricks)
+            ? parsed.missedTricks.map((t) => sanitizeConceptTag(t, '')).filter(Boolean)
+            : []
+        );
       })
       .catch(() => {});
     return () => {
@@ -1101,33 +1116,64 @@ export default function MasteryReviewCampView({
                     {(() => {
                       const partAudioUrl = getRayanCampPartAudioUrl(camp, getPartNum(activePart));
                       if (!partAudioUrl) return null;
+                      const isThisPlaying = partAudioState.url === partAudioUrl && partAudioState.playing;
+                      const curSec = partAudioState.url === partAudioUrl ? partAudioState.currentTime : 0;
+                      const durSec = partAudioState.url === partAudioUrl ? partAudioState.duration : 0;
+                      const pct = durSec > 0 ? Math.min(100, Math.round((curSec / durSec) * 100)) : 0;
+                      const fmt = (s) => {
+                        const t = Math.max(0, Math.floor(Number(s) || 0));
+                        return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+                      };
                       return (
-                        <TouchableOpacity
-                          activeOpacity={0.86}
-                          onPress={() => {
-                            setMilestoneToast({
-                              badge: `ملخص الجزء ${getPartNum(activePart)} بصوت ريان 🎙️`,
-                              text: `جاري تشغيل خلاصة الجزء ${getPartNum(activePart)} بصوت ريان المسجّل (جودة الاستوديو)...`,
-                              kind: 'part_summary',
-                              ts: getTimestampMs(),
-                            });
-                            playStaticClipUrl(partAudioUrl, { rate: 1 }).catch(() => {});
-                          }}
-                          style={[
-                            styles.miniToggleBtn,
-                            {
-                              backgroundColor: p.cyanSoft,
-                              borderColor: p.cyanBorder,
-                              height: 42,
-                              justifyContent: 'center',
-                              paddingHorizontal: 14,
-                            },
-                          ]}
-                        >
-                          <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.cyan }}>
-                            🎙️ اسمع خلاصة الجزء {getPartNum(activePart)} (صوت ريان HD)
-                          </Text>
-                        </TouchableOpacity>
+                        <View style={{ gap: 4 }}>
+                          <TouchableOpacity
+                            activeOpacity={0.86}
+                            onPress={() => {
+                              setPartAudioState({ playing: true, currentTime: 0, duration: durSec, url: partAudioUrl });
+                              setMilestoneToast({
+                                badge: `ملخص الجزء ${getPartNum(activePart)} بصوت ريان 🎙️`,
+                                text: `جاري تشغيل خلاصة الجزء ${getPartNum(activePart)} بصوت ريان المسجّل (جودة الاستوديو)...`,
+                                kind: 'part_summary',
+                                ts: getTimestampMs(),
+                              });
+                              playStaticClipUrl(partAudioUrl, {
+                                rate: 1,
+                                onProgress: (info) =>
+                                  setPartAudioState({
+                                    playing: info.playing,
+                                    currentTime: info.currentTime,
+                                    duration: info.duration,
+                                    url: partAudioUrl,
+                                  }),
+                                onEnd: () =>
+                                  setPartAudioState((prev) =>
+                                    prev.url === partAudioUrl ? { ...prev, playing: false } : prev
+                                  ),
+                              }).catch(() => {});
+                            }}
+                            style={[
+                              styles.miniToggleBtn,
+                              {
+                                backgroundColor: p.cyanSoft,
+                                borderColor: p.cyanBorder,
+                                height: 42,
+                                justifyContent: 'center',
+                                paddingHorizontal: 14,
+                              },
+                            ]}
+                          >
+                            <Text style={{ fontSize: 12.5, fontWeight: '900', color: p.cyan }}>
+                              {isThisPlaying
+                                ? `🔊 جاري التشغيل ${fmt(curSec)}${durSec > 0 ? ` / ${fmt(durSec)}` : ''}`
+                                : `🎙️ اسمع خلاصة الجزء ${getPartNum(activePart)} (صوت ريان HD)`}
+                            </Text>
+                          </TouchableOpacity>
+                          {partAudioState.url === partAudioUrl && (durSec > 0 || isThisPlaying) ? (
+                            <View style={{ height: 5, borderRadius: 99, backgroundColor: p.border, overflow: 'hidden' }}>
+                              <View style={{ height: 5, width: `${Math.max(isThisPlaying ? 4 : 0, pct)}%`, backgroundColor: p.cyan }} />
+                            </View>
+                          ) : null}
+                        </View>
                       );
                     })()}
                     <TouchableOpacity

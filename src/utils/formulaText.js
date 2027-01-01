@@ -40,6 +40,9 @@ function cleanLatexToUnicode(input) {
   s = s.replace(/\$\$([^$]+)\$\$/g, '$1').replace(/\$([^$]+)\$/g, '$1');
   s = s.replace(/\\\(([^)]+)\\\)/g, '$1').replace(/\\\[([^\]]+)\\\]/g, '$1');
 
+  // Strip raw unit/internal tags if accidentally left in student text (e.g. "U01 + U02")
+  s = s.replace(/\bU0[1-9]\s*(?:\+\s*U0[1-9]\s*)*/g, '').replace(/\\\s+([A-Za-z])/g, ' $1');
+
   // Fractions: \frac{a}{b} and shorthand \frac12
   s = s.replace(/\\d?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_, a, b) => {
     const key = `${a.trim()}/${b.trim()}`;
@@ -54,44 +57,49 @@ function cleanLatexToUnicode(input) {
   s = s
     .replace(/\\sqrt\s*\{([^{}]+)\}/g, '√($1)')
     .replace(/\\sqrt\s*([0-9A-Za-z])/g, '√$1')
-    .replace(/\\times\b/g, '×')
-    .replace(/\\cdot\b/g, '·')
-    .replace(/\\div\b/g, '÷')
-    .replace(/\\pm\b/g, '±')
-    .replace(/\\leq?\b/g, '≤')
-    .replace(/\\geq?\b/g, '≥')
-    .replace(/\\neq?\b/g, '≠')
-    .replace(/\\approx\b/g, '≈')
-    .replace(/\\infty\b/g, '∞')
-    .replace(/\\rightleftharpoons\b/g, '⇌')
-    .replace(/\\(?:rightarrow|to)\b/g, '→')
-    .replace(/\\leftarrow\b/g, '←')
-    .replace(/\\pi\b/g, 'π')
-    .replace(/\\Omega\b/g, 'Ω')
-    .replace(/\\omega\b/g, 'ω')
-    .replace(/\\rho\b/g, 'ρ')
-    .replace(/\\Delta\b/g, 'Δ')
-    .replace(/\\Sigma\b/g, 'Σ')
-    .replace(/\\theta\b/g, 'θ')
-    .replace(/\\alpha\b/g, 'α')
-    .replace(/\\beta\b/g, 'β')
-    .replace(/\\gamma\b/g, 'γ')
-    .replace(/\\lambda\b/g, 'λ')
-    .replace(/\\mu\b/g, 'μ')
-    .replace(/\\circ\b/g, '°')
-    .replace(/\\text\s*\{([^{}]*)\}/g, '$1')
-    .replace(/\\mathrm\s*\{([^{}]*)\}/g, '$1')
-    .replace(/\\(?:left|right|quad|qquad|,|;|!)\b/g, ' ')
+    .replace(/\\+times\b/g, '×')
+    .replace(/\\+cdot\b/g, '·')
+    .replace(/\\+div\b/g, '÷')
+    .replace(/\\+pm\b/g, '±')
+    .replace(/\\+leq?\b/g, '≤')
+    .replace(/\\+geq?\b/g, '≥')
+    .replace(/\\+neq?\b/g, '≠')
+    .replace(/\\+approx\b/g, '≈')
+    .replace(/\\+infty\b/g, '∞')
+    .replace(/\\+rightleftharpoons\b/g, '⇌')
+    .replace(/\\+(?:rightarrow|to)\b/g, '→')
+    .replace(/\\+leftarrow\b/g, '←')
+    .replace(/\\+pi\b/g, 'π')
+    .replace(/\\+Omega\b/g, 'Ω')
+    .replace(/\\+omega\b/g, 'ω')
+    .replace(/\\+rho\b/g, 'ρ')
+    .replace(/\\+Delta\b/g, 'Δ')
+    .replace(/\\+Sigma\b/g, 'Σ')
+    .replace(/\\+theta\b/g, 'θ')
+    .replace(/\\+alpha\b/g, 'α')
+    .replace(/\\+beta\b/g, 'β')
+    .replace(/\\+gamma\b/g, 'γ')
+    .replace(/\\+lambda\b/g, 'λ')
+    .replace(/\\+mu\b/g, 'μ')
+    .replace(/\\+circ\b/g, '°')
+    .replace(/\\+text\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\+mathrm\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\+(?:left|right|quad|qquad|,|;|!)\b/g, ' ')
     .replace(/\\\s+/g, ' ')
-    .replace(/\\(kg|cm|mm|km|mg|mL|mol|atm|Hz|Pa|kJ|eV|g|m|L|s|N|J|W|V|A|C|K)\b/g, '$1')
-    .replace(/\\%/g, '%');
+    .replace(/\\+(kg|cm|mm|km|mg|mL|mol|atm|Hz|Pa|kJ|eV|g|m|L|s|N|J|W|V|A|C|K)\b/g, '$1')
+    .replace(/\\%/g, '%')
+    .replace(/\^°\s*([CFK]?)/g, '°$1');
 
-  // Superscripts & numeric subscripts (both braced ^{...} / _{...} and unbraced ^+ / ^2 / _4)
+  // Superscripts & subscripts (braced, unbraced numeric, and clean Arabic/Latin labels like v_rms / T_سطح)
   s = s.replace(/\^\{([0-9+-]+)\}/g, (_, g) => toSup(g));
   s = s.replace(/\^([0-9+-])/g, (_, g) => toSup(g));
   s = s.replace(/_\{([0-9]+)\}/g, (_, g) => toSub(g));
   s = s.replace(/_([0-9]+)/g, (_, g) => toSub(g));
+  s = s.replace(/\bv_rms\b/gi, 'v(rms)');
+  s = s.replace(/\bv_esc\b/gi, 'v(esc)');
   s = s.replace(/_\{([A-Za-z]+)\}/g, '_$1');
+  s = s.replace(/_\{([^}]+)\}/g, '($1)');
+  s = s.replace(/([A-Za-zρΔ])_([\u0600-\u06FF]+)/g, '$1 ($2)');
   s = s.replace(/\s{2,}/g, ' ');
 
   return s;

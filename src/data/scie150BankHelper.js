@@ -9,7 +9,7 @@
 const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
 
 const ORPHAN_PASSAGE_RE =
-  /(?:according to (?:the )?(?:passage|text|article|story|poem)|in the (?:passage|text|previous question|paragraph|article|story|poem)|from the (?:passage|text|article)|the (?:above|previous) (?:passage|text|question|paragraph)|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال)/i;
+  /(?:according to (?:the )?(?:passage|text|article|story|poem|paragraph)|in the (?:passage|text|previous question|paragraph|article|story|poem|first paragraph|second paragraph|third paragraph|last paragraph)|from the (?:passage|text|article|paragraph)|the (?:above|previous) (?:passage|text|question|paragraph)|paragraph\s*[1-9]|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|يُستنتج من النص|يستنتج من النص|من خلال النص|في النص السابق|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال|من الفقرة الأولى|من الفقرة الثانية|من الفقرة الثالثة)/i;
 
 const ORPHAN_FIGURE_RE =
   /(?:في الشكل المقابل|من الشكل المقابل|الشكل البياني المقابل|في الرسم المقابل|الشكل المجاور|بالشكل المقابل|في الشكل التالي|من الشكل التالي|in the opposite figure|in the given figure|from the figure below|in the diagram below)/i;
@@ -666,7 +666,7 @@ export function buildPartExamQuestionSet({
   const pushUniqueMcq = (q, origin) => {
     if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
     const text = String(q.question || q.question_text || '').trim();
-    if (isOrphanPassageQuestion(text, q.options)) return;
+    if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
     const stem = normalizeQuestionStem(text);
     const id = String(q.id || '').trim();
     if (!stem || seenStems.has(stem)) return;
@@ -698,7 +698,7 @@ export function buildPartExamQuestionSet({
     const type = String(q.type || q.questionType || 'mcq').toLowerCase();
     if (type !== 'mcq' && type !== 'choice') return;
     const text = String(q.question || q.question_text || '').trim();
-    if (isOrphanPassageQuestion(text, q.options)) return;
+    if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
     const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
     const slugMatch = partSlugSet.size > 0 && slug && partSlugSet.has(slug);

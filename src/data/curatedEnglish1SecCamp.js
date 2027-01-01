@@ -474,14 +474,14 @@ export const ENGLISH_1SEC_TERM1_CAMP = {
             },
             twinQuestion: {
               conceptTag: 'Unit 3 Critical Thinking / Writing',
-              question: 'Write 2–3 sentences explaining how students can protect themselves from fake news and online traps.',
+              question: 'Write 2–3 sentences explaining how students can protect themselves from fake news and online rumors.',
               maxMarks: 2,
               hint: 'Mention verifying trusted sources, using critical thinking, and not sharing rumors.',
               modelAnswer:
                 'Students can protect themselves from fake news by verifying information from trustworthy sources before believing it. They should also use critical thinking and avoid sharing unconfirmed rumors online.',
               rubricPoints: [
                 { label: 'Mentioning verifying/checking trustworthy sources', keywords: ['verify', 'check', 'source', 'sources', 'trustworthy', 'reliable'], anyOf: ['verify', 'check', 'source', 'sources'], weight: 1 },
-                { label: 'Mentioning critical thinking or not sharing rumors', keywords: ['critical', 'rumors', 'share', 'sharing', 'fake', 'traps'], anyOf: ['critical', 'rumors', 'share', 'sharing'], weight: 1 },
+                { label: 'Mentioning critical thinking or not sharing rumors', keywords: ['critical', 'rumors', 'share', 'sharing', 'fake', 'online'], anyOf: ['critical', 'rumors', 'share', 'sharing'], weight: 1 },
               ],
             },
           },

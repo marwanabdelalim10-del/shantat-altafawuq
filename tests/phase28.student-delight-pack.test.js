@@ -12,7 +12,7 @@ test('phase28: StudentPowerPackCard covers all 4 student personas with color mas
   );
   assert.match(src, /ابدأ بـ 3 أسئلة فقط/);
   assert.match(src, /خطة 25 دقيقة اليوم/);
-  assert.match(src, /وضع المتفوقين والفخاخ/);
+  assert.match(src, /وضع المتفوقين والتريكات/);
   assert.match(src, /امتحان كل أخطائي/);
   assert.match(src, /masteryColor/);
 });

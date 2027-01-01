@@ -822,6 +822,11 @@ export default function App() {
               });
             }
             if (questionsCount > 0) {
+              setUser((prev) =>
+                prev
+                  ? { ...prev, questionsSolvedCount: Number(prev.questionsSolvedCount || 0) + questionsCount }
+                  : prev
+              );
               if (selectedSubject) {
                 setSubjectQuestions((prev) => ({
                   ...prev,

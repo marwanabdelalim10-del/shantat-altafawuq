@@ -61,7 +61,7 @@ function FlipShiftGameView({ theme, cards = [], onFinish }) {
       setFeedback({
         isRight,
         text: card.hint,
-        correctLabel: card.isTrue ? 'العبارة صحيحة ✓' : `فخ! الصح: ${card.correctAnswer}`,
+        correctLabel: card.isTrue ? 'العبارة صحيحة ✓' : `تريكة! الصح: ${card.correctAnswer}`,
       });
     },
     [card, feedback, correct, lives, streak, maxStreak, missed]
@@ -170,7 +170,7 @@ function FlipShiftGameView({ theme, cards = [], onFinish }) {
 
       {/* Center Statement Card */}
       <View style={[styles.statementCard, { backgroundColor: '#161838', borderColor: '#7C3AED' }]}>
-        <Text style={styles.statementTag}>صح ولا فخ امتحان؟</Text>
+        <Text style={styles.statementTag}>صح ولا تريكة امتحان؟</Text>
         <Text style={styles.statementText}>{formatFormulaText(card.statement)}</Text>
       </View>
 
@@ -191,7 +191,7 @@ function FlipShiftGameView({ theme, cards = [], onFinish }) {
           {lane === 'false' && <Image source={MASCOT_IMG} style={styles.mascotMini} resizeMode="contain" />}
         </View>
         <Text style={[styles.laneLabel, { color: lane === 'false' ? '#BE123C' : theme.muted }]}>
-          المسار السفلي: فخ / غلط ✕
+          المسار السفلي: تريكة / غلط ✕
         </Text>
       </TouchableOpacity>
 

@@ -19,8 +19,8 @@ test('Phase 43 P1: Final exam MCQs are shuffled and never all-index-0', async ()
   const campViewSrc = fs.readFileSync(path.join(ROOT, 'src/components/tutor/MasteryReviewCampView.js'), 'utf8');
   assert.match(
     campViewSrc,
-    /if \(isFinalStation\)[\s\S]{0,280}shuffleQuestionOptions\(/,
-    'Final exam questions must be shuffled via shuffleQuestionOptions'
+    /if \(isFinalStation\)[\s\S]{0,600}campSalt[\s\S]{0,300}shuffleQuestionOptions\(/,
+    'Final exam questions must be shuffled per-camp via campSalt + shuffleQuestionOptions'
   );
   const { shuffleQuestionOptions } = await import('../src/data/scie150BankHelper.js');
   const { HISTORY_2SEC_TERM1_CAMP } = await import('../src/data/curatedHistory2SecCamp.js');

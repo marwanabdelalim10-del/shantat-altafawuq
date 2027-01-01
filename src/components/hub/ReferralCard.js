@@ -28,8 +28,8 @@ function ReferralCard({ theme, user }) {
   if (isGuest) return null;
 
   const code = info?.referralCode || user?.referralCode || 'جارٍ تجهيز الكود...';
-  const credits = Number(info?.aiBonusCredits ?? user?.aiBonusCredits ?? 0);
-  const solved = Number(info?.questionsSolvedCount ?? user?.questionsSolvedCount ?? 0);
+  const credits = Math.max(Number(info?.aiBonusCredits || 0), Number(user?.aiBonusCredits || 0));
+  const solved = Math.max(Number(info?.questionsSolvedCount || 0), Number(user?.questionsSolvedCount || 0));
   const minQ = Number(info?.minQuestionsRequired || 10);
 
   const handleCopy = async () => {

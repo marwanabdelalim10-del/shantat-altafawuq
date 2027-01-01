@@ -79,7 +79,7 @@ export async function resolveStaticAudioUrl(rawText, { voice = 'shakir', tutorMo
  * Plays a short pre-recorded static reaction MP3 (e.g. `/audio/moataz/reactions/qa_normal_1.mp3`)
  * at 0ms with ZERO live TTS API calls and ZERO robotic browser fallback!
  */
-export async function playStaticClipUrl(relPath, { rate = 1, onStart, onEnd } = {}) {
+export async function playStaticClipUrl(relPath, { rate = 1, onStart, onEnd, onProgress } = {}) {
   if (!relPath || typeof window === 'undefined' || typeof window.Audio !== 'function') {
     if (onEnd) onEnd(false);
     return false;
@@ -95,17 +95,33 @@ export async function playStaticClipUrl(relPath, { rate = 1, onStart, onEnd } = 
     audio.src = fullUrl;
     audio.playbackRate = Math.max(0.75, Math.min(1.5, Number(rate) || 1));
     activeAudioEl = audio;
+    const emitProgress = (playing) => {
+      if (mySession === activeSessionId && onProgress) {
+        onProgress({
+          currentTime: Number(audio.currentTime) || 0,
+          duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+          playing: Boolean(playing),
+        });
+      }
+    };
+    audio.onloadedmetadata = () => emitProgress(!audio.paused);
+    audio.ontimeupdate = () => emitProgress(!audio.paused);
     audio.onplay = () => {
-      if (mySession === activeSessionId && onStart) onStart();
+      if (mySession === activeSessionId) {
+        if (onStart) onStart();
+        emitProgress(true);
+      }
     };
     audio.onended = () => {
       if (mySession === activeSessionId) {
+        emitProgress(false);
         activeAudioEl = null;
         if (onEnd) onEnd(true);
       }
     };
     audio.onerror = () => {
       if (mySession === activeSessionId) {
+        emitProgress(false);
         activeAudioEl = null;
         if (onEnd) onEnd(false);
       }

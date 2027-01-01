@@ -30,7 +30,7 @@ function StudyArcadeModal({
     : isBridge
       ? 'جسر الزجاج 🧱'
       : isFlip
-        ? 'صح ولا فخ؟ (FlipShift)'
+        ? 'صح ولا تريكة؟ (FlipShift)'
         : 'سباق الـ 4 بوابات';
 
   const handleClose = () => {

@@ -80,7 +80,7 @@ function StudentPowerPackCard({
           style={[styles.tile, { backgroundColor: theme?.goldSoft || '#FEF7E6', borderColor: theme?.goldAccent || '#D97706' }]}
         >
           <AppIcon name="crown" size={16} color={theme?.gold || '#9A5508'} />
-          <Text style={[styles.tileTitle, { color: theme?.gold || '#9A5508' }]}>وضع المتفوقين والفخاخ</Text>
+          <Text style={[styles.tileTitle, { color: theme?.gold || '#9A5508' }]}>وضع المتفوقين والتريكات</Text>
           <Text style={[styles.tileSub, { color: '#92400E' }]}>أسئلة صعبة فقط</Text>
         </TouchableOpacity>
 
