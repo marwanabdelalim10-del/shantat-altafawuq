@@ -45,12 +45,16 @@ function getAllowedOrigins() {
     for (const devOrigin of DEV_LOCAL_ORIGINS) {
       allow.add(devOrigin);
     }
-    const vercelUrl = String(process.env.VERCEL_URL || '').trim();
-    if (vercelUrl) {
+    const previewEnvUrls = [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      'https://shantat-altafawuq-git-preview-v2-release-marwanabdelalim10-3937.vercel.app',
+    ];
+    for (const rawPreview of previewEnvUrls) {
+      const val = String(rawPreview || '').trim();
+      if (!val) continue;
       const normalizedPreview = normalizeOrigin(
-        vercelUrl.startsWith('http://') || vercelUrl.startsWith('https://')
-          ? vercelUrl
-          : `https://${vercelUrl}`
+        val.startsWith('http://') || val.startsWith('https://') ? val : `https://${val}`
       );
       if (normalizedPreview) allow.add(normalizedPreview);
     }
@@ -90,7 +94,10 @@ function applyCors(req, res, options = {}) {
 
   const normalized = normalizeOrigin(originHeader);
   const allowlist = getAllowedOrigins();
-  if (!normalized || !allowlist.has(normalized)) {
+  const reqHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').trim().toLowerCase();
+  const sameHostOrigin = reqHost ? normalizeOrigin(`https://${reqHost}`) : '';
+  const isSamePreviewHost = !isProductionEnv() && Boolean(sameHostOrigin && normalized === sameHostOrigin);
+  if (!normalized || (!allowlist.has(normalized) && !isSamePreviewHost)) {
     res.status(403).json({ ok: false, error: 'Origin not allowed' });
     return false;
   }
