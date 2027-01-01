@@ -103,6 +103,7 @@ function cleanLatexToUnicode(input) {
   s = s.replace(/\bT_K\b/g, 'T(K)');
   s = s.replace(/\bt_C\b/g, 't(°C)');
   s = s.replace(/\bt_F\b/g, 't(°F)');
+  s = s.replace(/\bt_f\b/g, 't(نهائية)');
   s = s.replace(/_\{([A-Za-z]+)\}/g, '_$1');
   s = s.replace(/_\{([^}]+)\}/g, '($1)');
   s = s.replace(/([A-Za-zρΔ])_([\u0600-\u06FF]+)/g, '$1 ($2)');

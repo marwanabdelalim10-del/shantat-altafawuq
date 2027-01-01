@@ -189,7 +189,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
     title: '5. تريكات الامتحان والخلاصة الذهبية',
     blockType: 'trap',
     difficultyTier: 'advanced',
-    boardTitle: 'الزيتونة — ملخص الدرس في 60 ثانية',
+    boardTitle: 'الخلاصة — ملخص الدرس في 60 ثانية',
     boardPoints: [
       facts[0]?.hint || `راجع المفهوم الأساسي لدرس ${lessonTitle}.`,
       facts[1]?.hint || 'اقرأ الاختيارات الأربعة كاملة قبل التثبيت.',
@@ -197,7 +197,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
     ],
     trapWrong: 'التسرّع في اختيار أول إجابة تبدو مألوفة دون قراءة بقية الاختيارات أو التحويلات.',
     trapRight: 'تحديد الكلمة المفتاحية والشرط أو الوحدة في رأس السؤال ثم مقارنة أقرب اختيارين.',
-    speechText: `عااش يا بطل! وبكده نكون لمّينا زيتونة درس ${lessonTitle} بالكامل. خد بالك من الفخ المكتوب قدامك على السبورة عشان ما تقعش فيه أبدًا، ودلوقتي يلا ندخل على تبويب حل مع المدرّس ونثبّت تفوّقك.`,
+    speechText: `عااش يا بطل! وبكده نكون لمّينا خلاصة درس ${lessonTitle} بالكامل. خد بالك من التريكة المكتوبة قدامك على السبورة عشان ما تقعش فيها أبدًا، ودلوقتي يلا ندخل على تبويب حل مع المدرّس ونثبّت تفوّقك.`,
   };
 
   return [seg1, seg2, seg3, seg4, seg5];
@@ -250,7 +250,7 @@ function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts
       title: '4. تريكات امتحان الشهر والخلاصة في دقيقة',
       blockType: 'trap',
       difficultyTier: 'advanced',
-      boardTitle: 'زيتونة الوحدة ليلة الامتحان',
+      boardTitle: 'خلاصة الوحدة ليلة الامتحان',
       boardPoints: [
         'لا تترك أي كلمة في رأس السؤال دون قراءة دقيقة.',
         'اربط كل قاعدة بمثال واحد ثابت في ذهنك.',

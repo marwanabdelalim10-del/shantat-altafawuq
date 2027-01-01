@@ -17,7 +17,7 @@ const FUN_LEADS = [
   'ركز معايا يا فنان عشان الحتة دي حكاية: ',
   'شايف الحلاوة؟ النقطة دي هدية مضمونة في جيبك: ',
   'بسيطة خالص ومش محتاجة تعقيد يا بطل: ',
-  'واحفظ الزيتونة الرايقة دي بابتسامة: ',
+  'واحفظ الخلاصة الرايقة دي بابتسامة: ',
 ];
 
 const STRICT_LEADS = [
@@ -37,7 +37,7 @@ export function adaptSpokenBeatToPersona(baseText = '', mode = 'calm', stepIndex
   const idx = Math.abs(Number(stepIndex) || 0);
 
   if (mode === 'fun') {
-    if (/(يا فنان|حكاية|هدية مضمونة|زيتونة)/.test(clean.slice(0, 40))) return clean;
+    if (/(يا فنان|حكاية|هدية مضمونة|خلاصة)/.test(clean.slice(0, 40))) return clean;
     return `${FUN_LEADS[idx % FUN_LEADS.length]}${clean}`;
   }
 

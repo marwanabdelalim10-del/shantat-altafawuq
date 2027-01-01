@@ -309,32 +309,33 @@ export function gradeEssayAgainstRubric({
       if (hitAny) pillarScore = 1;
     }
 
-    // Also evaluate `keywords`
+    // Also evaluate `keywords` (require meaningful coverage — never award partial credit for echoing a single generic word)
     if (pillarScore < 1 && Array.isArray(pillar.keywords) && pillar.keywords.length > 0) {
       const hits = pillar.keywords.filter((kw) => matchesKeywordOrStem(studentNorm, studentStems, kw)).length;
       const ratio = hits / pillar.keywords.length;
       const threshold = pillar.requiredRatio || 0.5;
       if (ratio >= threshold) {
         pillarScore = 1;
-      } else if (hits >= 1 && pillar.keywords.length >= 2) {
+      } else if (hits >= 2 && ratio >= 0.34) {
         pillarScore = 0.5;
       }
     }
 
-    // Fallback semantic stem overlap against pillar.label (catches valid student paraphrases across all subjects)
-    if (pillarScore === 0 && pillar.label) {
+    // Fallback semantic stem overlap against pillar.label (never trigger when a pillar specifies an exact numeric answer)
+    const pillarHasNumericTarget = /\b\d+(?:\.\d+)?\b/.test(pillarNorm);
+    if (pillarScore === 0 && pillar.label && !pillarHasNumericTarget) {
       const labelTokens = normalizeScientificArabic(pillar.label)
         .split(' ')
-        .filter((t) => (t.length >= 3 || /\d/.test(t)) && !STOP_WORDS.has(t));
-      if (labelTokens.length >= 2) {
+        .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
+      if (labelTokens.length >= 3) {
         const labelHits = labelTokens.filter((tok) => {
           if (studentNorm.includes(tok)) return true;
           const st = stripArabicAffixes(tok);
           return st.length >= 3 && studentStems.has(st);
         }).length;
         const labelRatio = labelHits / labelTokens.length;
-        if (labelRatio >= 0.55) pillarScore = 1;
-        else if (labelRatio >= 0.35 && labelHits >= 2) pillarScore = 0.5;
+        if (labelRatio >= 0.65) pillarScore = 1;
+        else if (labelRatio >= 0.45 && labelHits >= 3) pillarScore = 0.5;
       }
     }
 

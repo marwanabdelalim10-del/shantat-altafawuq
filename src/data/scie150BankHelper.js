@@ -9,7 +9,7 @@
 const TASHKEEL_RE = /[\u064B-\u065F\u0670\u0640]/g;
 
 const ORPHAN_PASSAGE_RE =
-  /(?:according to (?:the )?(?:passage|text|article|story|poem|paragraph)|in the (?:passage|text|previous question|paragraph|article|story|poem|first paragraph|second paragraph|third paragraph|last paragraph)|from the (?:passage|text|article|paragraph)|the (?:above|previous) (?:passage|text|question|paragraph)|paragraph\s*[1-9]|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|يُستنتج من النص|يستنتج من النص|من خلال النص|في النص السابق|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال|من الفقرة الأولى|من الفقرة الثانية|من الفقرة الثالثة|المذكورة في الموضوع|من موضوع «|قول الكاتب عن)/i;
+  /(?:according to (?:the )?(?:passage|text|article|story|poem|paragraph)|in the (?:passage|text|previous question|paragraph|article|story|poem|first paragraph|second paragraph|third paragraph|last paragraph)|from the (?:passage|text|article|paragraph)|the (?:above|previous) (?:passage|text|question|paragraph)|paragraph\s*[1-9]|the (?:author|writer|speaker) (?:states|says|suggests|implies|mentions|means)|main idea of the (?:passage|text|article|paragraph)|the underlined (?:word|phrase|pronoun)|القطعة السابقة|النص السابق|الفقرة السابقة|السؤال السابق|من خلال القطعة|في القطعة السابقة|الكلمة التي تحتها خط|البيتين السابقين|الأبيات السابقة|يُستنتج من النص|يستنتج من النص|من خلال النص|في النص السابق|علاقة جملة|المغزى الضمني|الفكرة الرئيسة للفقرة|الفكرة الرئيسة للمقال|عنوان مناسب للمقال|البيت السابق|في البيت الثاني|في البيت الثالث|ما قبلها في الفقرة|من خلال قراءتك للمقال|من الفقرة الأولى|من الفقرة الثانية|من الفقرة الثالثة|المذكورة في الموضوع|من موضوع «|قول الكاتب عن|كما فهمتها من الموضوع|كما فهمت من الموضوع|كما يمكن استنتاجه من الموضوع|استنتاجه من الموضوع|من الموضوع|الموضوع السابق)/i;
 
 const ORPHAN_FIGURE_RE =
   /(?:في الشكل المقابل|من الشكل المقابل|الشكل البياني المقابل|في الرسم المقابل|الشكل المجاور|بالشكل المقابل|في الشكل التالي|من الشكل التالي|in the opposite figure|in the given figure|from the figure below|in the diagram below)/i;
@@ -260,7 +260,7 @@ export const CURATED_2027_BOOKLET_QUESTIONS = [
     question: 'خُلطت 2 kg من ماء ساخن حرارته 80°C مع 2 kg من ماء بارد حرارته 20°C في إناء معزول تمامًا؛ تكون درجة الحرارة النهائية للخليط:',
     options: ['50°C', '60°C', '40°C', '100°C'],
     correctIndex: 0,
-    explanation: 'لتساوي الكتلتين والحرارة النوعية: t_f = (80 + 20) ÷ 2 = 50°C (كمية الحرارة المفقودة = المكتسبة).',
+    explanation: 'لتساوي الكتلتين والحرارة النوعية: t(نهائية) = (80 + 20) ÷ 2 = 50°C (كمية الحرارة المفقودة = المكتسبة).',
   },
   {
     id: 'bk27-15',
