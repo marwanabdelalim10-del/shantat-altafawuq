@@ -186,7 +186,7 @@ function buildPilotSegments({ gradeId, subjectId, subjectName, unitTitle, lesson
   };
 
   const seg5 = {
-    title: '5. فخاخ الامتحان والزيتونة الذهبية',
+    title: '5. تريكات الامتحان والخلاصة الذهبية',
     blockType: 'trap',
     difficultyTier: 'advanced',
     boardTitle: 'الزيتونة — ملخص الدرس في 60 ثانية',
@@ -247,7 +247,7 @@ function buildPilotUnitReview({ subjectName, unitTitle, lessonTitle, lessonFacts
       speechText: `يلا نشوف إزاي أسئلة امتحان الشهر بتتدرّج من السهل للمستويات العليا، وإزاي تحل كل مستوى بهدوء ومن غير توتر.`,
     },
     {
-      title: '4. أفخاخ امتحان الشهر والزيتونة في دقيقة',
+      title: '4. تريكات امتحان الشهر والخلاصة في دقيقة',
       blockType: 'trap',
       difficultyTier: 'advanced',
       boardTitle: 'زيتونة الوحدة ليلة الامتحان',

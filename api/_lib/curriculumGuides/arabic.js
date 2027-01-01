@@ -366,7 +366,7 @@ function formatGuideForPrompt(guide) {
     guide.examples.forEach((ex) => lines.push(`- ${ex}`));
   }
   if (Array.isArray(guide.traps) && guide.traps.length) {
-    lines.push('أشهر أفخاخ الامتحان:');
+    lines.push('أشهر تريكات الامتحان:');
     guide.traps.forEach((t) => lines.push(`- الغلط: ${t.wrong} | الصح: ${t.right}`));
   }
   return lines.join('\n');

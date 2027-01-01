@@ -163,7 +163,7 @@ async function generateUnitReviewWithGemini({
     '1. الفقرة 1 (blockType:"hook", difficultyTier:"basic"): خريطة الوحدة الكاملة — كيف ترتبط دروس الوحدة ببعضها في ورقة الامتحان.',
     '2. الفقرة 2 (blockType:"formula", difficultyTier:"medium"): موسوعة قوانين وقواعد ومقارنات الوحدة + 3 مفاتيح ذهبية في examKeywords للتمييز السريع.',
     '3. الفقرة 3 (blockType:"example", difficultyTier:"advanced"): أقوى 3 أفكار امتحانات شهرية متدرجة (أساسي -> متوسط -> مستويات عليا) مع طريقة الحل الذكي.',
-    '4. الفقرة 4 (blockType:"trap", difficultyTier:"advanced"): أخطر فخاخ امتحان الشهر (trapWrong و trapRight) + الزيتونة النهائية للوحدة في دقيقة.',
+    '4. الفقرة 4 (blockType:"trap", difficultyTier:"advanced"): أخطر تريكات امتحان الشهر (trapWrong و trapRight) + الخلاصة النهائية للوحدة في دقيقة.',
     '',
     'الشروط: دقة علمية ولغوية 100%، speechText بالعامية المصرية المشجعة بدون رموز ماركداون (* أو #)، وصفر ذكر لأي مدرسين أو منصات خارجية.',
   ]

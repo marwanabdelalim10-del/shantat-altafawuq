@@ -1107,6 +1107,24 @@ export default function HubScreen({
                               🎮 الألعاب التعليمية
                             </Text>
                           </TouchableOpacity>
+
+                          <TouchableOpacity
+                            activeOpacity={0.88}
+                            onPress={() => setShowOfficialExams(true)}
+                            style={{
+                              flex: 1,
+                              minWidth: 180,
+                              backgroundColor: '#4F46E5',
+                              borderRadius: 12,
+                              paddingVertical: 12,
+                              paddingHorizontal: 14,
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                              📄 41 امتحانًا رسميًا (2026–2027)
+                            </Text>
+                          </TouchableOpacity>
                         </View>
                       </View>
                     </View>
