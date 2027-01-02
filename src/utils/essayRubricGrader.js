@@ -114,7 +114,8 @@ function expandTokenEquivalents(phraseNorm = '') {
   const variants = new Set([phraseNorm]);
   for (const group of SYNONYM_GROUPS) {
     const normGroup = group.map((g) => normalizeScientificArabic(g));
-    if (normGroup.some((g) => g && (phraseNorm === g || phraseNorm.includes(g)))) {
+    // Only expand exact synonym-group phrases — NEVER collapse a full multi-word sentence into a single verb like "تقل"!
+    if (normGroup.some((g) => g && phraseNorm === g)) {
       normGroup.forEach((g) => {
         if (g) variants.add(g);
       });

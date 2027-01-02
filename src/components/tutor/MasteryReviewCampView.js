@@ -20,6 +20,7 @@ import { buildCampReadinessPdfHtml, exportBrandedPdf } from '../../services/pdfE
 import {
   build3x50Term1Bank,
   buildPartExamQuestionSet,
+  extractPassageText,
   sanitizeConceptTag,
   shuffleQuestionOptions,
 } from '../../data/scie150BankHelper';
@@ -31,6 +32,47 @@ const LETTERS = ['أ', 'ب', 'ج', 'د'];
 const PASS_THRESHOLD_PCT = 60;
 const getPartNum = (pt, fallbackIdx = 0) => pt?.partNumber ?? pt?.number ?? fallbackIdx + 1;
 const getTimestampMs = () => Date.now();
+
+function ReadingPassageBox({ passage, palette }) {
+  const body = extractPassageText(passage);
+  if (!body) return null;
+  const title = typeof passage === 'object' && passage?.title ? String(passage.title).trim() : '';
+  const isEnglish = /[A-Za-z]{6,}/.test(body) && !/[\u0600-\u06FF]{6,}/.test(body);
+  return (
+    <View
+      style={{
+        backgroundColor: palette.surfaceAlt || palette.bg,
+        borderColor: palette.cyanBorder || palette.borderStrong,
+        borderWidth: 1,
+        borderRadius: 12,
+        padding: 12,
+        gap: 6,
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 12.5,
+          fontWeight: '900',
+          color: palette.cyan || palette.lavender,
+          textAlign: isEnglish ? 'left' : 'right',
+        }}
+      >
+        {title ? `📖 ${title}` : isEnglish ? '📖 Reading Passage' : '📖 اقرأ النص التالي ثم أجب:'}
+      </Text>
+      <Text
+        style={{
+          fontSize: 13.5,
+          lineHeight: 22,
+          fontWeight: '600',
+          color: palette.ink,
+          textAlign: isEnglish ? 'left' : 'right',
+        }}
+      >
+        {body}
+      </Text>
+    </View>
+  );
+}
 
 function getCampPalette(boardTheme = 'dark') {
   if (boardTheme === 'white') {
@@ -1917,6 +1959,7 @@ export default function MasteryReviewCampView({
                     ) : null}
                   </View>
 
+                  <ReadingPassageBox passage={q.passage} palette={p} />
                   <Text style={[styles.questionTxt, { color: p.ink }]}>{formatFormulaText(q.question)}</Text>
 
                   <View style={{ gap: 7 }}>
@@ -2206,6 +2249,7 @@ export default function MasteryReviewCampView({
                     ) : null}
                   </View>
 
+                  <ReadingPassageBox passage={q.passage} palette={p} />
                   <Text style={[styles.questionTxt, { color: p.ink }]}>{formatFormulaText(q.question)}</Text>
 
                   {!examSubmitted && (
@@ -2306,6 +2350,7 @@ export default function MasteryReviewCampView({
                   )}
                 </View>
 
+                <ReadingPassageBox passage={q.passage} palette={p} />
                 <Text style={[styles.questionTxt, { color: p.ink }]}>{formatFormulaText(q.question)}</Text>
 
                 <View style={{ gap: 8 }}>

@@ -14,16 +14,27 @@ const ORPHAN_PASSAGE_RE =
 const ORPHAN_FIGURE_RE =
   /(?:في الشكل المقابل|من الشكل المقابل|الشكل البياني المقابل|في الرسم المقابل|الشكل المجاور|بالشكل المقابل|في الشكل التالي|من الشكل التالي|in the opposite figure|in the given figure|from the figure below|in the diagram below)/i;
 
+export function extractPassageText(passage) {
+  if (!passage) return '';
+  if (typeof passage === 'string') return passage.trim();
+  if (typeof passage === 'object') {
+    return String(passage.passage_text || passage.text || passage.body || '').trim();
+  }
+  return '';
+}
+
 export function isOrphanPassageQuestion(qText = '', options = [], hasVisual = false, meta = {}) {
   const text = String(qText || '').trim();
   if (text.length < 12) return true;
+  const hydratedPassage = extractPassageText(meta?.passage);
+  const hasPassageText = hydratedPassage.length >= 40;
   // Reject ANY question referencing an external passageId whose passage text is NOT embedded/loaded
-  if ((meta?.passageId || meta?.passage_id) && !meta?.passage) return true;
+  if ((meta?.passageId || meta?.passage_id) && !hasPassageText) return true;
   const slug = String(meta?.lessonSlug || meta?.lesson_slug || '').toLowerCase();
   // Reject reading-comprehension passage slugs that don't embed the passage text
-  if ((slug.includes('-pass-') || slug.includes('passage')) && text.length < 420 && !meta?.passage) return true;
+  if ((slug.includes('-pass-') || slug.includes('passage')) && text.length < 420 && !hasPassageText) return true;
   // Reject passage-dependent questions that don't actually embed the passage itself
-  if (ORPHAN_PASSAGE_RE.test(text) && text.length < 380 && !meta?.passage) return true;
+  if (ORPHAN_PASSAGE_RE.test(text) && text.length < 380 && !hasPassageText) return true;
   // Reject figure-dependent questions that lack an attached diagram/image
   if (!hasVisual && !meta?.svgCode && !meta?.diagramId && !meta?.imageUrl && ORPHAN_FIGURE_RE.test(text)) return true;
   // Reject broken/duplicate/empty MCQ options
@@ -540,6 +551,7 @@ export function build3x50Term1Bank({
       lessonSlug: slug,
       conceptTag: sanitizeConceptTag(q.conceptTag || q.skillTag || '', ''),
       question: qText,
+      passage: q.passage || null,
       options: q.options.slice(0, 4),
       correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < 4 ? q.correctIndex : 0,
       explanation: q.explanation || q.hint || 'راجع المفهوم العلمي الأساسي في هذا المحور.',
@@ -683,6 +695,7 @@ export function buildPartExamQuestionSet({
       difficulty: String(q.difficulty || 'medium').toLowerCase(),
       conceptTag: sanitizeConceptTag(q.conceptTag || q.skillTag || '', part.shortTitle || part.title || ''),
       question: text,
+      passage: q.passage || null,
       options: q.options.slice(0, 4),
       correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex < 4 ? q.correctIndex : 0,
       explanation: q.explanation || q.hint || 'راجع التريكة الأساسية لهذا السؤال.',
