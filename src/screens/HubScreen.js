@@ -767,73 +767,112 @@ export default function HubScreen({
                   <Text style={[styles.heroSub, { color: isLight ? '#243B42' : '#CBD5E1', fontSize: 14, lineHeight: 24 }]}>
                     {(user?.grade === '3sec' || user?.grade === '3bac')
                       ? `مادتك الحالية: ${currentSubjName} — تدرّب الآن على بنك الأسئلة والألعاب والامتحانات الرسمية بينما نجهّز لك المعسكرات الكاملة.`
-                      : `مادتك الحالية: ${currentSubjName} — كل دروس الترم الأول مفتوحة بشرح الذكاء الاصطناعي (AI) وصوت مصري واضح.`}
+                      : `مادتك الحالية: ${currentSubjName} — معسكرات المراجعة النهائية الشاملة للترم الأول مفتوحة الآن بصوت ريان المصري.`}
                   </Text>
 
                   <View style={[styles.heroBtnsRow, { flexDirection: isWide ? 'row-reverse' : 'column' }]}>
-                    <TouchableOpacity
-                      style={[
-                        styles.heroMainCta,
-                        { backgroundColor: theme.brand },
-                        Platform.OS === 'web' ? { boxShadow: '0 6px 18px rgba(109, 40, 217, 0.28)' } : null,
-                      ]}
-                      onPress={() => {
-                        const nextLesson = (worldMap?.regions || [])
-                          .flatMap((r) => r.lessons || [])
-                          .find((l) => l.status === 'current' || l.status === 'unlocked');
-                        if (nextLesson) {
-                          onStartMatch({
-                            nodeId: nextLesson.id,
-                            unitFilter: nextLesson.unitTitle,
-                            lessonFilter: nextLesson.lessonTitle,
-                            isUnitExam: false,
-                            stageTitle: nextLesson.title,
-                          });
-                        } else {
-                          onStartMatch();
-                        }
-                      }}
-                    >
-                      <AppIcon name="arrowLeft" size={16} color="#FFFFFF" />
-                      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
-                        كمّل من حيث وقفت ({currentSubjName})
-                      </Text>
-                    </TouchableOpacity>
+                    {(() => {
+                      const reviewOnlyCamp =
+                        ['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) &&
+                        getMasteryCampForSubject(user?.grade, selectedSubject);
+                      return (
+                        <>
+                          <TouchableOpacity
+                            style={[
+                              styles.heroMainCta,
+                              { backgroundColor: theme.brand },
+                              Platform.OS === 'web' ? { boxShadow: '0 6px 18px rgba(109, 40, 217, 0.28)' } : null,
+                            ]}
+                            onPress={() => {
+                              if (reviewOnlyCamp && onOpenTutor) {
+                                onOpenTutor({
+                                  openReviewCamp: true,
+                                  lessonTitle: `معسكر مراجعة ${currentSubjName}`,
+                                  title: `معسكر مراجعة ${currentSubjName}`,
+                                });
+                                return;
+                              }
+                              const nextLesson = (worldMap?.regions || [])
+                                .flatMap((r) => r.lessons || [])
+                                .find((l) => l.status === 'current' || l.status === 'unlocked');
+                              if (nextLesson) {
+                                onStartMatch({
+                                  nodeId: nextLesson.id,
+                                  unitFilter: nextLesson.unitTitle,
+                                  lessonFilter: nextLesson.lessonTitle,
+                                  isUnitExam: false,
+                                  stageTitle: nextLesson.title,
+                                });
+                              } else {
+                                onStartMatch();
+                              }
+                            }}
+                          >
+                            <AppIcon name="arrowLeft" size={16} color="#FFFFFF" />
+                            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+                              {reviewOnlyCamp
+                                ? `ابدأ معسكر المراجعة (${currentSubjName})`
+                                : `كمّل من حيث وقفت (${currentSubjName})`}
+                            </Text>
+                          </TouchableOpacity>
 
-                    {onOpenTutor && getMasteryCampForSubject(user?.grade, selectedSubject) ? (
-                      <TouchableOpacity
-                        style={[
-                          styles.heroAltCta,
-                          {
-                            backgroundColor: '#1E1145',
-                            borderColor: '#A78BFA',
-                          },
-                        ]}
-                        onPress={() => onOpenTutor({ openReviewCamp: true, lessonTitle: `معسكر مراجعة ${currentSubjName}`, title: `معسكر مراجعة ${currentSubjName}` })}
-                      >
-                        <AppIcon name="trophy" size={16} color="#34D399" />
-                        <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '800' }}>
-                          معسكر المراجعة الشامل
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
-                    {onOpenTutor ? (
-                      <TouchableOpacity
-                        style={[
-                          styles.heroAltCta,
-                          {
-                            backgroundColor: theme.chalkboardBg || '#141736',
-                            borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)',
-                          },
-                        ]}
-                        onPress={() => onOpenTutor()}
-                      >
-                        <AppIcon name="teacher" size={16} color="#C4B5FD" />
-                        <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '700' }}>
-                          ريان AI • شرح تفاعلي
-                        </Text>
-                      </TouchableOpacity>
-                    ) : null}
+                          {reviewOnlyCamp ? (
+                            <TouchableOpacity
+                              style={[
+                                styles.heroAltCta,
+                                {
+                                  backgroundColor: '#1E1145',
+                                  borderColor: '#A78BFA',
+                                },
+                              ]}
+                              onPress={() => setBottomTab('learn')}
+                            >
+                              <AppIcon name="calendar" size={16} color="#34D399" />
+                              <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '800' }}>
+                                خطة المراجعة النهائية
+                              </Text>
+                            </TouchableOpacity>
+                          ) : (
+                            <>
+                              {onOpenTutor && getMasteryCampForSubject(user?.grade, selectedSubject) ? (
+                                <TouchableOpacity
+                                  style={[
+                                    styles.heroAltCta,
+                                    {
+                                      backgroundColor: '#1E1145',
+                                      borderColor: '#A78BFA',
+                                    },
+                                  ]}
+                                  onPress={() => onOpenTutor({ openReviewCamp: true, lessonTitle: `معسكر مراجعة ${currentSubjName}`, title: `معسكر مراجعة ${currentSubjName}` })}
+                                >
+                                  <AppIcon name="trophy" size={16} color="#34D399" />
+                                  <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '800' }}>
+                                    معسكر المراجعة الشامل
+                                  </Text>
+                                </TouchableOpacity>
+                              ) : null}
+                              {onOpenTutor ? (
+                                <TouchableOpacity
+                                  style={[
+                                    styles.heroAltCta,
+                                    {
+                                      backgroundColor: theme.chalkboardBg || '#141736',
+                                      borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)',
+                                    },
+                                  ]}
+                                  onPress={() => onOpenTutor()}
+                                >
+                                  <AppIcon name="teacher" size={16} color="#C4B5FD" />
+                                  <Text style={{ color: '#F5F3FF', fontSize: 13.5, fontWeight: '700' }}>
+                                    ريان AI • شرح تفاعلي
+                                  </Text>
+                                </TouchableOpacity>
+                              ) : null}
+                            </>
+                          )}
+                        </>
+                      );
+                    })()}
                   </View>
                 </View>
               </View>
@@ -851,7 +890,9 @@ export default function HubScreen({
                       style={[styles.linkPill, { backgroundColor: theme.tealSoft || theme.cardSoft }]}
                       onPress={() => setBottomTab('learn')}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>كل الوحدات ‹</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                        {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) ? 'خطة المراجعة ‹' : 'كل الوحدات ‹'}
+                      </Text>
                     </TouchableOpacity>
 
                     <ScrollView
@@ -1423,7 +1464,7 @@ export default function HubScreen({
                       <View style={[styles.toolIconBox, { backgroundColor: theme.tealSoft }]}>
                         <AppIcon name="calendar" size={17} color={theme.teal || theme.primary} />
                       </View>
-                      <Text style={[styles.toolTitle, { color: theme.text }]}>جدول مذاكرتي</Text>
+                      <Text style={[styles.toolTitle, { color: theme.text }]}>خطة المراجعة</Text>
                       <Text style={[styles.toolSub, { color: theme.muted }]}>{studyPlan?.reminderTime || '6:00 مساءً'}</Text>
                     </TouchableOpacity>
 
@@ -1542,7 +1583,9 @@ export default function HubScreen({
                 <Text style={{ fontSize: 12, fontWeight: '800', color: theme.text }}>رجوع لمذاكرتي ←</Text>
               </TouchableOpacity>
               <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text }}>
-                كل الوحدات والدروس ({currentSubjName})
+                {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase())
+                  ? `خطة المراجعة النهائية (${currentSubjName})`
+                  : `كل الوحدات والدروس (${currentSubjName})`}
               </Text>
             </View>
 
@@ -1606,7 +1649,7 @@ export default function HubScreen({
                 </View>
               </TouchableOpacity>
             ) : null}
-            {onOpenTutor ? (
+            {onOpenTutor && !(['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) && getMasteryCampForSubject(user?.grade, selectedSubject)) ? (
               <TouchableOpacity
                 style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
                 onPress={() => onOpenTutor()}
@@ -1677,7 +1720,70 @@ export default function HubScreen({
               onOpenRecommendedLesson={(rec) => onOpenTutor && onOpenTutor(rec)}
             />
 
-            {/* Subject Units & Lessons Path */}
+            {/* Subject Review Plan (1st & 2nd Sec) OR Units & Lessons Path (3rd Sec) */}
+            {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) &&
+            getMasteryCampForSubject(user?.grade, selectedSubject) ? (() => {
+              const planCamp = getMasteryCampForSubject(user?.grade, selectedSubject);
+              return (
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, gap: 12 }]}>
+                  <View style={styles.sectionHead}>
+                    <View style={{ backgroundColor: '#1E1145', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#C4B5FD' }}>
+                        {(planCamp.parts || []).length} أجزاء + امتحان شامل
+                      </Text>
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+                      <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                        📅 خطة المراجعة النهائية • {currentSubjName}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.muted, textAlign: 'right' }}>
+                        ابدأ بالترتيب من الجزء 1 حتى الامتحان النهائي المطابق للمواصفات (24 درجة)
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={{ gap: 10 }}>
+                    {(planCamp.parts || []).map((pt, idx) => (
+                      <TouchableOpacity
+                        key={pt.id || idx}
+                        activeOpacity={0.86}
+                        onPress={() =>
+                          onOpenTutor &&
+                          onOpenTutor({
+                            openReviewCamp: true,
+                            lessonTitle: pt.title || `الجزء ${idx + 1}`,
+                            title: `معسكر مراجعة ${currentSubjName}`,
+                          })
+                        }
+                        style={{
+                          flexDirection: Platform.OS === 'web' ? 'row' : 'row-reverse',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          padding: 13,
+                          borderRadius: 14,
+                          borderWidth: 1.5,
+                          borderColor: theme.border,
+                          backgroundColor: theme.cardSoft,
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: 3 }}>
+                          <Text style={{ fontSize: 14, fontWeight: '900', color: theme.text, textAlign: 'right' }}>
+                            اليوم {idx + 1} — {pt.title || pt.shortTitle}
+                          </Text>
+                          <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', lineHeight: 18 }}>
+                            {pt.summary || `${(pt.lessons || []).length} محاور مركزة + ~20 سؤال امتحاني + 2 مقالي`}
+                          </Text>
+                        </View>
+                        <View style={{ backgroundColor: '#7C3AED', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 }}>
+                          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>ابدأ ←</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              );
+            })() : (
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <View style={styles.sectionHead}>
                 <Text style={{ fontSize: 15, fontWeight: '900', color: theme.primary }}>
@@ -1971,6 +2077,7 @@ export default function HubScreen({
                 </View>
               </View>
             </View>
+            )}
           </>
         )}
 

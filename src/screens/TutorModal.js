@@ -1504,6 +1504,7 @@ export default function TutorModal({
               <TouchableOpacity
                 style={[styles.speedPill, contentMode === 'review' && { backgroundColor: '#7C3AED', borderColor: '#A78BFA' }]}
                 onPress={() => {
+                  if (masteryCamp) return;
                   stopSyncedLesson();
                   setSegIdx(0);
                   setRevealedCount(0);
@@ -1516,9 +1517,7 @@ export default function TutorModal({
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#F5F3FF' }}>
                   {masteryCamp
-                    ? contentMode === 'review'
-                      ? 'معسكر المراجعة 🏆'
-                      : 'معسكر المراجعة'
+                    ? 'معسكر المراجعة 🏆'
                     : contentMode === 'review'
                       ? 'مراجعة'
                       : 'شرح'}
