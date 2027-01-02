@@ -766,15 +766,47 @@ export default function HubScreen({
                   </Text>
                   <Text style={[styles.heroSub, { color: isLight ? '#243B42' : '#CBD5E1', fontSize: 14, lineHeight: 24 }]}>
                     {(user?.grade === '3sec' || user?.grade === '3bac')
-                      ? `مادتك الحالية: ${currentSubjName} — تدرّب الآن على بنك الأسئلة والألعاب والامتحانات الرسمية بينما نجهّز لك المعسكرات الكاملة.`
+                      ? `مادتك الحالية: ${currentSubjName} — نجهّز لك الآن أقوى محتوى ومعسكرات مراجعة، وحتى الإطلاق تدرّب عبر الألعاب التعليمية وتحدّي الـ 5 دقايق.`
                       : `مادتك الحالية: ${currentSubjName} — معسكرات المراجعة النهائية الشاملة للترم الأول مفتوحة الآن بصوت ريان المصري.`}
                   </Text>
 
                   <View style={[styles.heroBtnsRow, { flexDirection: isWide ? 'row-reverse' : 'column' }]}>
                     {(() => {
+                      const isGrade12 = ['3sec', '3bac'].includes(String(user?.grade || '').toLowerCase());
                       const reviewOnlyCamp =
                         ['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) &&
                         getMasteryCampForSubject(user?.grade, selectedSubject);
+                      if (isGrade12 && !FEATURE_FLAGS.ENABLE_GRADE12_QUESTION_BANK) {
+                        return (
+                          <>
+                            <TouchableOpacity
+                              style={[
+                                styles.heroMainCta,
+                                { backgroundColor: '#EA580C' },
+                                Platform.OS === 'web' ? { boxShadow: '0 6px 18px rgba(234, 88, 12, 0.28)' } : null,
+                              ]}
+                              onPress={() => setBottomTab('ranks')}
+                            >
+                              <AppIcon name="zap" size={16} color="#FFFFFF" />
+                              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+                                🎮 الألعاب التعليمية
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={[
+                                styles.heroAltCta,
+                                { backgroundColor: '#059669', borderColor: '#34D399' },
+                              ]}
+                              onPress={() => onStartMatch({ isDailyChallenge: true })}
+                            >
+                              <AppIcon name="trophy" size={16} color="#FFFFFF" />
+                              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' }}>
+                                ⚡ تحدّي الـ 5 دقايق
+                              </Text>
+                            </TouchableOpacity>
+                          </>
+                        );
+                      }
                       return (
                         <>
                           <TouchableOpacity
@@ -851,7 +883,7 @@ export default function HubScreen({
                                   </Text>
                                 </TouchableOpacity>
                               ) : null}
-                              {onOpenTutor ? (
+                              {onOpenTutor && FEATURE_FLAGS.ENABLE_REGULAR_LESSONS_TUTOR ? (
                                 <TouchableOpacity
                                   style={[
                                     styles.heroAltCta,
@@ -886,14 +918,17 @@ export default function HubScreen({
                 <View style={[styles.card, cardWebShadow, { backgroundColor: theme.card, borderColor: theme.border, padding: isWide ? 24 : 18, gap: 16 }]}>
                   {/* Subject Pill Bar */}
                   <View style={styles.pathTopRow}>
-                    <TouchableOpacity
-                      style={[styles.linkPill, { backgroundColor: theme.tealSoft || theme.cardSoft }]}
-                      onPress={() => setBottomTab('learn')}
-                    >
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
-                        {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) ? 'خطة المراجعة ‹' : 'كل الوحدات ‹'}
-                      </Text>
-                    </TouchableOpacity>
+                    {(['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) ||
+                      FEATURE_FLAGS.ENABLE_GRADE12_QUESTION_BANK) ? (
+                      <TouchableOpacity
+                        style={[styles.linkPill, { backgroundColor: theme.tealSoft || theme.cardSoft }]}
+                        onPress={() => setBottomTab('learn')}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.teal || theme.primary }}>
+                          {['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) ? 'خطة المراجعة ‹' : 'كل الوحدات ‹'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
 
                     <ScrollView
                       horizontal
@@ -1075,7 +1110,7 @@ export default function HubScreen({
                             lineHeight: 20,
                           }}
                         >
-                          نطاق المعاينة الحالي: المعسكرات الكاملة متاحة حاليًا للصف الأول والثاني الثانوي. الصف الثالث الثانوي/البكالوريا قيد التجهيز (يمكنك التدرب الآن على بنك الأسئلة والألعاب).
+                          نطاق الإطلاق الحالي: المعسكرات الكاملة متاحة حاليًا للصف الأول والثاني الثانوي. الصف الثالث الثانوي/البكالوريا قيد التجهيز (يمكنك التدرب الآن عبر الألعاب التعليمية وتحدّي الـ 5 دقايق).
                         </Text>
                         <Text
                           style={{
@@ -1086,34 +1121,36 @@ export default function HubScreen({
                             lineHeight: 23,
                           }}
                         >
-                          لحد ما ينزل، ما توقّفش تسخين! 💪 ادخل دلوقتي على الألعاب التعليمية، جرّب مستواك في بنك الأسئلة، وتحدّى نفسك في تحدّي الـ 5 دقايق عشان تكون جاهز من أول لحظة!
+                          لحد ما ينزل، ما توقّفش تسخين! 💪 ادخل دلوقتي على الألعاب التعليمية وتحدّى نفسك في تحدّي الـ 5 دقايق عشان تكون جاهز من أول لحظة!
                         </Text>
 
                         <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginTop: 6 }}>
-                          <TouchableOpacity
-                            activeOpacity={0.88}
-                            onPress={() =>
-                              onStartMatch({
-                                unitFilter: null,
-                                lessonFilter: null,
-                                isUnitExam: false,
-                                stageTitle: `بنك أسئلة ${currentSubjName}`,
-                              })
-                            }
-                            style={{
-                              flex: 1,
-                              minWidth: 160,
-                              backgroundColor: '#7C3AED',
-                              borderRadius: 12,
-                              paddingVertical: 12,
-                              paddingHorizontal: 14,
-                              alignItems: 'center',
-                            }}
-                          >
-                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
-                              🎯 جرّب بنك الأسئلة ({currentSubjName})
-                            </Text>
-                          </TouchableOpacity>
+                          {FEATURE_FLAGS.ENABLE_GRADE12_QUESTION_BANK ? (
+                            <TouchableOpacity
+                              activeOpacity={0.88}
+                              onPress={() =>
+                                onStartMatch({
+                                  unitFilter: null,
+                                  lessonFilter: null,
+                                  isUnitExam: false,
+                                  stageTitle: `بنك أسئلة ${currentSubjName}`,
+                                })
+                              }
+                              style={{
+                                flex: 1,
+                                minWidth: 160,
+                                backgroundColor: '#7C3AED',
+                                borderRadius: 12,
+                                paddingVertical: 12,
+                                paddingHorizontal: 14,
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                                🎯 جرّب بنك الأسئلة ({currentSubjName})
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
 
                           <TouchableOpacity
                             activeOpacity={0.88}
@@ -1151,23 +1188,25 @@ export default function HubScreen({
                             </Text>
                           </TouchableOpacity>
 
-                          <TouchableOpacity
-                            activeOpacity={0.88}
-                            onPress={() => setShowOfficialExams(true)}
-                            style={{
-                              flex: 1,
-                              minWidth: 180,
-                              backgroundColor: '#4F46E5',
-                              borderRadius: 12,
-                              paddingVertical: 12,
-                              paddingHorizontal: 14,
-                              alignItems: 'center',
-                            }}
-                          >
-                            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
-                              📄 41 امتحانًا رسميًا (2026–2027)
-                            </Text>
-                          </TouchableOpacity>
+                          {FEATURE_FLAGS.ENABLE_OFFICIAL_EXAMS ? (
+                            <TouchableOpacity
+                              activeOpacity={0.88}
+                              onPress={() => setShowOfficialExams(true)}
+                              style={{
+                                flex: 1,
+                                minWidth: 180,
+                                backgroundColor: '#4F46E5',
+                                borderRadius: 12,
+                                paddingVertical: 12,
+                                paddingHorizontal: 14,
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+                                📄 41 امتحانًا رسميًا (2026–2027)
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
                         </View>
                       </View>
                     </View>
@@ -1589,7 +1628,7 @@ export default function HubScreen({
               </Text>
             </View>
 
-            {(user?.grade === '3sec' || user?.grade === '3bac') ? (
+            {FEATURE_FLAGS.ENABLE_OFFICIAL_EXAMS && (user?.grade === '3sec' || user?.grade === '3bac') ? (
               <TouchableOpacity
                 style={[
                   styles.card,
@@ -1649,7 +1688,7 @@ export default function HubScreen({
                 </View>
               </TouchableOpacity>
             ) : null}
-            {onOpenTutor && !(['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) && getMasteryCampForSubject(user?.grade, selectedSubject)) ? (
+            {onOpenTutor && FEATURE_FLAGS.ENABLE_REGULAR_LESSONS_TUTOR && !(['1sec', '1bac', '2sec', '2bac'].includes(String(user?.grade || '').toLowerCase()) && getMasteryCampForSubject(user?.grade, selectedSubject)) ? (
               <TouchableOpacity
                 style={[styles.card, cardWebShadow, { backgroundColor: theme.chalkboardBg || '#141736', borderColor: theme.chalkboardBorder || 'rgba(167,139,250,0.45)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
                 onPress={() => onOpenTutor()}
@@ -2224,12 +2263,14 @@ export default function HubScreen({
         onClose={() => setShowPlansModal(false)}
       />
 
-      <OfficialExamsModal
-        visible={showOfficialExams}
-        theme={theme}
-        gradeId={gradeObj.id}
-        onClose={() => setShowOfficialExams(false)}
-      />
+      {FEATURE_FLAGS.ENABLE_OFFICIAL_EXAMS ? (
+        <OfficialExamsModal
+          visible={showOfficialExams}
+          theme={theme}
+          gradeId={gradeObj.id}
+          onClose={() => setShowOfficialExams(false)}
+        />
+      ) : null}
 
       <PlacementTestModal
         theme={theme}

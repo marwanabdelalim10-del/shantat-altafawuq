@@ -67,6 +67,7 @@ import {
   deriveSegmentBoardInteraction,
 } from '../utils/tutorBoardInteractions';
 import { styles } from '../styles/tutorModalStyles';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 
 const getClockMs = () => Date.now();
@@ -1468,6 +1469,10 @@ export default function TutorModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, isHoldingTalk]);
+
+  if (!masteryCamp && !FEATURE_FLAGS.ENABLE_REGULAR_LESSONS_TUTOR) {
+    return null;
+  }
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>

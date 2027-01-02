@@ -114,6 +114,17 @@ async function handleContentGetQuestions({ req, res, body }) {
   const lessonSlug = cleanFilterValue(body.lessonSlug || body.lesson_slug, 140);
   const unitCode = cleanFilterValue(body.unitCode || body.unit_code, 80);
   const grade = cleanFilterValue(body.grade, 16);
+  const isGrade12Req =
+    grade.toLowerCase() === 'g12' ||
+    grade.toLowerCase() === '3sec' ||
+    grade.toLowerCase() === '3bac' ||
+    /^(?:th|bc)-g12-/i.test(lessonSlug);
+  if (isGrade12Req && String(process.env.ENABLE_GRADE12_QUESTION_BANK || '').toLowerCase() !== 'true') {
+    return res.status(403).json({
+      ok: false,
+      error: 'بنك أسئلة الصف الثالث الثانوي قيد التجهيز وغير متاح حاليًا.',
+    });
+  }
   const subjectCode = cleanFilterValue(body.subjectCode || body.subject_code, 16).toUpperCase();
   const questionType = cleanFilterValue(body.questionType || body.question_type, 16).toLowerCase();
   const difficulty = cleanFilterValue(body.difficulty, 24).toLowerCase();
@@ -241,6 +252,12 @@ async function handleContentGetArrowMap({ req, res, body }) {
  * List official timed exams (metadata only) OR fetch one full exam by examId.
  */
 async function handleContentGetOfficialExams({ req, res, body }) {
+  if (String(process.env.ENABLE_OFFICIAL_EXAMS || '').toLowerCase() !== 'true') {
+    return res.status(403).json({
+      ok: false,
+      error: 'الامتحانات الرسمية متوقفة مؤقتًا حاليًا.',
+    });
+  }
   if (!(await enforceContentRateLimit(req, res, 'exams'))) return;
 
   const cfg = getSupabaseConfig();
