@@ -681,6 +681,12 @@ export function buildPartExamQuestionSet({
     if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
     const text = String(q.question || q.question_text || '').trim();
     if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
+    if (part.strictGrammarOnly) {
+      const sub = `${text} ${q.subtopic || ''} ${q.conceptTag || ''} ${q.skillTag || ''}`;
+      if (/(بلاغة|تشبيه|استعارة|كناية|مجاز|محسن|طباق|جناس|سجع|أدب|جاهلي|خطابة|معلقات|شاعر|البيت|الأبيات|عنترة|حاتم|القراءة|فكرة رئيسة)/i.test(sub)) {
+        return;
+      }
+    }
     const stem = normalizeQuestionStem(text);
     const id = String(q.id || '').trim();
     if (!stem || seenStems.has(stem)) return;
@@ -714,6 +720,12 @@ export function buildPartExamQuestionSet({
     if (type !== 'mcq' && type !== 'choice') return;
     const text = String(q.question || q.question_text || '').trim();
     if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
+    if (part.strictGrammarOnly) {
+      const sub = `${text} ${q.subtopic || ''} ${q.conceptTag || ''} ${q.skillTag || ''}`;
+      if (/(بلاغة|تشبيه|استعارة|كناية|مجاز|محسن|طباق|جناس|سجع|أدب|جاهلي|خطابة|معلقات|شاعر|البيت|الأبيات|عنترة|حاتم|القراءة|فكرة رئيسة)/i.test(sub)) {
+        return;
+      }
+    }
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
     const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
     const slugMatch = partSlugSet.size > 0 && slug && partSlugSet.has(slug);

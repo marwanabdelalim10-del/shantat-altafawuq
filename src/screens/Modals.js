@@ -782,7 +782,7 @@ export function ProfileModal({ theme, visible, user, onSave, onLogoutAll, onDele
             {isNoSplit ? (
               <View style={{ backgroundColor: theme.primarySoft, borderRadius: 10, padding: 8 }}>
                 <Text style={{ fontSize: 12, fontWeight: '800', color: theme.primary, textAlign: 'right' }}>
-                  {availableTracks[0].name} (بدون تشعيب)
+                  {availableTracks[0].name}
                 </Text>
               </View>
             ) : (

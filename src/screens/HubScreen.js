@@ -765,7 +765,9 @@ export default function HubScreen({
                     رحلتك للتفوق تبدأ بهدوء وثقة
                   </Text>
                   <Text style={[styles.heroSub, { color: isLight ? '#243B42' : '#CBD5E1', fontSize: 14, lineHeight: 24 }]}>
-                    مادتك الحالية: {currentSubjName} — كل دروس الترم الأول مفتوحة بشرح الذكاء الاصطناعي (AI) وصوت مصري واضح.
+                    {(user?.grade === '3sec' || user?.grade === '3bac')
+                      ? `مادتك الحالية: ${currentSubjName} — تدرّب الآن على بنك الأسئلة والألعاب والامتحانات الرسمية بينما نجهّز لك المعسكرات الكاملة.`
+                      : `مادتك الحالية: ${currentSubjName} — كل دروس الترم الأول مفتوحة بشرح الذكاء الاصطناعي (AI) وصوت مصري واضح.`}
                   </Text>
 
                   <View style={[styles.heroBtnsRow, { flexDirection: isWide ? 'row-reverse' : 'column' }]}>

@@ -40,6 +40,7 @@ export const ARABIC_1SEC_TERM1_CAMP = {
       id: 'part-1',
       number: 1,
       unitCode: 'U01',
+      strictGrammarOnly: true,
       title: 'الجزء الأول: النحو الشامل (الأفعال الناسخة + إعمال المشتقات + التأسيس)',
       shortTitle: 'النحو الشامل وتريكاته',
       badge: 'النحو • القواعد والأساسيات',

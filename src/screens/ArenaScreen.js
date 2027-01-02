@@ -377,7 +377,7 @@ export default function ArenaScreen({
             {stageFilter?.isUnitExam
               ? `امتحان شامل على الوحدة (${stageFilter.stageTitle || subjName}) — ${questions.length} أسئلة!`
               : stageFilter?.lessonFilter
-              ? `تحدّي الدرس: ${stageFilter.stageTitle || stageFilter.lessonFilter} (${questions.length} أسئلة) — أكمله لفتح المحطة التالية على خريطة العالم!`
+              ? `تحدّي الدرس: ${stageFilter.stageTitle || stageFilter.lessonFilter} (${questions.length} ${questions.length >= 11 ? 'سؤالًا' : 'أسئلة'}) — أكمله لفتح المحطة التالية على خريطة العالم!`
               : `تحدّي ${subjName} (${formatArabicQuestionCount(questions.length)} متدرّجة) — كل إجابة صح تكسبك +75 XP و +25 رصيد!`}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>

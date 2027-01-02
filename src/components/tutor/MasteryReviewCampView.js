@@ -917,7 +917,7 @@ export default function MasteryReviewCampView({
               </View>
               <View style={[styles.pillBadge, { backgroundColor: p.emeraldSoft, borderColor: p.emeraldBorder }]}>
                 <Text style={[styles.pillBadgeTxt, { color: p.emerald }]}>
-                  شامل الـ {totalCoveredLessonsCount} دروس (اختياري + مقالي مصحّح)
+                  شامل {totalCoveredLessonsCount} {totalCoveredLessonsCount >= 11 ? 'درسًا' : 'دروس'} (اختياري + مقالي مصحّح)
                 </Text>
               </View>
               <TouchableOpacity
@@ -962,7 +962,7 @@ export default function MasteryReviewCampView({
         </View>
 
         {/* 6 Gated Stations Stepper: Part 1 -> Part 2 -> Part 3 -> Part 4 -> Final Official Simulator -> Open 200+ Exam Bank */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.stepperRow, { flexDirection: rowDir }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxWidth: '100%' }} contentContainerStyle={[styles.stepperRow, { flexDirection: rowDir }]}>
           {camp.parts.map((pt, ptIdx) => {
             const isSelected = activeStation === pt.id;
             const pScore = partExamScores[pt.id];
@@ -994,13 +994,15 @@ export default function MasteryReviewCampView({
                 ]}
               >
                 <Text style={[styles.stationBtnTitle, { color: isSelected ? '#FFFFFF' : p.ink }]}>
-                  {isUnlocked ? (pScore?.passed ? '✅ ' : '🔓 ') : '🔒 '}{pt.shortTitle}
+                  {isUnlocked ? (pScore?.passed && pScore.pct >= PASS_THRESHOLD_PCT ? '✅ ' : '🔓 ') : '🔒 '}{pt.shortTitle}
                 </Text>
-                <Text style={[styles.stationBtnMeta, { color: isSelected ? '#EDE9FE' : pScore?.passed ? p.emerald : p.muted }]}>
+                <Text style={[styles.stationBtnMeta, { color: isSelected ? '#EDE9FE' : pScore?.passed && pScore.pct >= PASS_THRESHOLD_PCT ? p.emerald : p.muted }]}>
                   {!isUnlocked
                     ? `يفتح بعد أسئلة الجزء ${pNum - 1}`
                     : pScore
-                      ? `امتحان الجزء: ${pScore.earned}/${pScore.max} (${pScore.pct}%)`
+                      ? (pScore.passed && pScore.pct < PASS_THRESHOLD_PCT
+                          ? `مفتوح بعد جولة التصحيح (${pScore.earned}/${pScore.max})`
+                          : `امتحان الجزء: ${pScore.earned}/${pScore.max} (${pScore.pct}%)`)
                       : `${pt.lessons.length} دروس + ~20 سؤال امتحاني`}
                 </Text>
               </TouchableOpacity>
@@ -2649,12 +2651,19 @@ export default function MasteryReviewCampView({
 const styles = StyleSheet.create({
   root: {
     width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
     gap: 14,
   },
   campHeroCard: {
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
     borderRadius: 20,
     borderWidth: 1.5,
-    padding: 16,
+    padding: 14,
     gap: 12,
   },
   heroTopRow: {
@@ -2740,9 +2749,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sectionCard: {
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
     borderRadius: 18,
     borderWidth: 1.5,
-    padding: 16,
+    padding: 14,
     gap: 12,
   },
   sectionHeaderRow: {
@@ -2907,6 +2920,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   anatomyWrap: {
+    width: '100%',
+    maxWidth: '100%',
+    minWidth: 0,
+    overflow: 'hidden',
     borderRadius: 15,
     borderWidth: 1.5,
     padding: 12,
