@@ -125,7 +125,7 @@ export const MOATAZ_REACTIONS = {
       id: 'part_complete_cheer_1',
       badge: 'أتممت الجزء بنجاح 🎉',
       text: 'برافو بجد! قفّلت الجزء ده بامتياز — يلا نكمّل الجزء اللي بعده بنفس الحماس!',
-      audioPath: '/audio/moataz/reactions/understood_yes_1.mp3',
+      audioPath: '/audio/moataz/reactions/part_complete_cheer_1.mp3',
     },
   ],
 };
