@@ -35,6 +35,17 @@ function getAllowedOrigins() {
   const publicUrl = normalizeOrigin(process.env.PUBLIC_APP_URL);
   if (publicUrl) allow.add(publicUrl);
 
+  const prodVercelUrl = String(process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
+  if (prodVercelUrl) {
+    const normalizedProd = normalizeOrigin(
+      prodVercelUrl.startsWith('http://') || prodVercelUrl.startsWith('https://')
+        ? prodVercelUrl
+        : `https://${prodVercelUrl}`
+    );
+    if (normalizedProd) allow.add(normalizedProd);
+  }
+  allow.add('https://shantat-altafawuq.vercel.app');
+
   const extra = String(process.env.ALLOWED_ORIGINS || '').split(',');
   for (const item of extra) {
     const normalized = normalizeOrigin(item);
