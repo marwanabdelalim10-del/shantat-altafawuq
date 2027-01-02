@@ -251,12 +251,34 @@ export function gradeEssayAgainstRubric({
     };
   }
 
-  // Arabic Grammar Safeguard: If question asks for كان/أخواتها «التامة» ONLY, reject a «ناقصة» sentence with accusative predicate (e.g. "أصبح الطالب نشيطًا")
+  // Arabic Grammar Safeguard 1: Reject negated/false grammatical claims for كان/أخواتها (e.g. "أصبح فعل أمر مبني على السكون ولا يحتاج إلى فاعل أو اسم وخبر")
   const qNorm = normalizeScientificArabic(questionText);
+  const isKanaFamilyQ = /(كان|اصبح|امسي|اضحي|ظل|بات|صار)/.test(qNorm) && /(تامه|ناقصه|تاما|ناقصا)/.test(qNorm);
+  if (isKanaFamilyQ) {
+    const falseGrammarClaim =
+      /(لا يحتاج الي فاعل|لا يحتاج لفاعل|لا يحتاج الي اسم|لا يحتاج لاسم|فعل امر مبني علي السكون|لا يعمل في الجمله|حرف جر)/.test(
+        studentNorm
+      );
+    if (falseGrammarClaim) {
+      return {
+        earnedMarks: 0,
+        maxMarks: safeMax,
+        scoreRatio: 0,
+        status: 'wrong',
+        engine: 'deterministic-rubric',
+        matchedPoints: [],
+        missingPoints: pillars.map((p) => p.label).filter(Boolean),
+        modelAnswer: String(modelAnswer || ''),
+        coachFeedback: 'انتبه يا بطل! الأفعال الناسخة (مثل أصبح/كان) أفعال ماضية ناسخة تحتاج إلى اسم وخبر في الناقصة أو فاعل في التامة، راجع النموذج الرسمي بالأسفل.',
+      };
+    }
+  }
+
+  // Arabic Grammar Safeguard 2: If question asks for كان/أخواتها «التامة» ONLY, reject a «ناقصة» sentence with accusative predicate (e.g. "أصبح الطالب نشيطًا")
   const asksForTammaOnly =
     /(كان|اصبح|امسي|اضحي|ظل|بات|صار)/.test(qNorm) &&
     /(تامه|تاما|فعلا تاما|فعل تام)/.test(qNorm) &&
-    !/(فرق|قارن|ناقصه)/.test(qNorm);
+    !/(فرق|قارن|ناقصه|ناقصا|جملتين|مرتين)/.test(qNorm);
   if (asksForTammaOnly) {
     const rawNoSpaces = trimmedStudent.trim();
     const looksNaqisaWithAccusative = /(?:كان|أصبح|اصبح|أمسى|امسى|أضحى|اضحى|ظل|بات|صار)\s+\S+\s+\S+(?:ًا|اً)(?=\s|$|[.،؛!؟])/.test(rawNoSpaces);

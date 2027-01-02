@@ -140,8 +140,8 @@ function GradeAnatomyCard({ grading, palette }) {
 
   return (
     <View style={[styles.anatomyWrap, { backgroundColor: palette.surface, borderColor: accentBorder }]}>
-      <View style={[styles.anatomyHeader, { flexDirection: rowDir, backgroundColor: accentBg, borderColor: accentBorder }]}>
-        <View style={{ flex: 1 }}>
+      <View style={[styles.anatomyHeader, { flexDirection: rowDir, flexWrap: 'wrap', backgroundColor: accentBg, borderColor: accentBorder }]}>
+        <View style={{ flex: 1, minWidth: 160 }}>
           <Text style={[styles.anatomyHeadline, { color: accentColor }]}>
             تشريح الدرجة بمعايير اللجنة الرسمية
           </Text>
@@ -149,7 +149,7 @@ function GradeAnatomyCard({ grading, palette }) {
             {formatFormulaText(grading.coachFeedback || '')}
           </Text>
         </View>
-        <View style={[styles.scoreBadgeBox, { borderColor: accentColor, backgroundColor: palette.bg }]}>
+        <View style={[styles.scoreBadgeBox, { flexShrink: 0, borderColor: accentColor, backgroundColor: palette.bg }]}>
           <Text style={[styles.scoreBadgeNum, { color: accentColor }]}>
             {grading.earnedMarks} / {grading.maxMarks}
           </Text>
@@ -654,10 +654,10 @@ export default function MasteryReviewCampView({
     }
     if (optIdx === twin.correctIndex) {
       if (twinEssayGradings[lid]?.earnedMarks > 0) markLessonMastered(lid);
-      if (onSpeakFeedback) onSpeakFeedback('إجابة ممتازة! أصبت الفكرة الامتحانية من أول مرة.');
+      triggerMilestoneReaction('understood_yes');
     } else {
       recordMissedTrick(twin.conceptTag || lesson.title);
-      if (onSpeakFeedback) onSpeakFeedback('ولا يهمك، اقرأ تحليل التريكة وحل سؤال الإنقاذ السريع بالأسفل لتثبيت الفكرة.');
+      triggerMilestoneReaction('understood_no');
     }
   };
 
@@ -688,9 +688,7 @@ export default function MasteryReviewCampView({
         triggerMilestoneReaction('essay_full_mark');
       } else {
         recordMissedTrick(twin.conceptTag || lesson.title);
-      }
-      if (onSpeakFeedback && grading.coachFeedback && grading.status !== 'full') {
-        onSpeakFeedback(grading.coachFeedback);
+        triggerMilestoneReaction('understood_no');
       }
     } finally {
       setGradingLessonEssay(false);
@@ -866,15 +864,11 @@ export default function MasteryReviewCampView({
         persistProgress({ partExamScores: nextPartScores, missedTricks: trimmedMissed });
         if (passedNow) {
           triggerMilestoneReaction('part_complete_cheer');
-        }
-      }
-
-      if (onSpeakFeedback) {
-        if (isFinalStation || pct >= PASS_THRESHOLD_PCT) {
-          onSpeakFeedback(`تم تصحيح الاختياري والمقالي بالكامل! درجتك ${totalEarned} من ${totalMax} بنسبة ${pct} بالمئة.`);
         } else {
-          onSpeakFeedback(`درجتك ${totalEarned} من ${totalMax}. ولا يهمك، ادخل جولة تصحيح أخطائك بالأسفل عشان تثبّت التريكات ويتفتحلك الجزء التالي.`);
+          triggerMilestoneReaction('understood_no');
         }
+      } else if (isFinalStation) {
+        triggerMilestoneReaction(pct >= PASS_THRESHOLD_PCT ? 'part_complete_cheer' : 'understood_no');
       }
     } finally {
       setExamSubmitting(false);
@@ -2050,9 +2044,9 @@ export default function MasteryReviewCampView({
                         wrongQuestions: wrongBankQs,
                       });
                     }
-                    if (onSpeakFeedback) {
-                      onSpeakFeedback(`تم تصحيح المجموعة ${activeGroup.number}! نتيجتك ${gCorrectCount} من ${gQuestions.length}.`);
-                    }
+                    triggerMilestoneReaction(
+                      gCorrectCount >= Math.ceil(gQuestions.length * 0.6) ? 'part_complete_cheer' : 'understood_no'
+                    );
                   }}
                   style={[styles.gradePrimaryBtn, { backgroundColor: '#EA580C', height: 48 }]}
                 >
