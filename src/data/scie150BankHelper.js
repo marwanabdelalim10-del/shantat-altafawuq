@@ -675,24 +675,48 @@ export function buildPartExamQuestionSet({
 
   const seenStems = new Set();
   const seenIds = new Set();
+  const seenConceptKeys = new Set();
   const selectedMcqs = [];
+
+  const getNearDupKey = (qText = '') => {
+    const n = normalizeQuestionStem(qText);
+    if (/(5\.5|5 5)/.test(n) && /(نصف|النصف|ضغط)/.test(n)) return 'scie-pressure-half-55km';
+    if (/(البروم|بروم)/.test(n) && /(الهالون|هالون|الاوزون|اوزون)/.test(n)) return 'scie-bromine-halon-ozone';
+    return '';
+  };
+
+  const passesPartTopicFilter = (q, text) => {
+    const sub = `${text} ${q.subtopic || ''} ${q.conceptTag || ''} ${q.skillTag || ''}`;
+    if (part.strictGrammarOnly) {
+      if (/(بلاغة|تشبيه|استعارة|كناية|مجاز|محسن|طباق|جناس|سجع|قرينة|أدب|جاهلي|خطابة|معلقات|شاعر|البيت|الأبيات|عنترة|حاتم|عمرو بن كلثوم|السموأل|أمامة|وصية|فخر|القراءة|فكرة رئيسة)/i.test(sub)) {
+        return false;
+      }
+    }
+    if (part.strictRhetoricLitOnly || part.strictTextsReadingOnly) {
+      if (/(إعراب كلمة|اسم كان|خبر كان|اسم أصبح|خبر أصبح|كاد وأخواتها|أفعال الشروع|أفعال المقاربة|اسم الفاعل|اسم المفعول|صيغة المبالغة|الميزان الصرفي|همزة الوصل|همزة القطع)/i.test(sub)) {
+        return false;
+      }
+    }
+    if (part.id === 'part-4' && /(السمك القطبي|الأسماك القطبية|مضادات التجمد)/i.test(text)) {
+      return false;
+    }
+    return true;
+  };
 
   const pushUniqueMcq = (q, origin) => {
     if (!q || !Array.isArray(q.options) || q.options.length < 4) return;
     const text = String(q.question || q.question_text || '').trim();
     if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
-    if (part.strictGrammarOnly) {
-      const sub = `${text} ${q.subtopic || ''} ${q.conceptTag || ''} ${q.skillTag || ''}`;
-      if (/(بلاغة|تشبيه|استعارة|كناية|مجاز|محسن|طباق|جناس|سجع|أدب|جاهلي|خطابة|معلقات|شاعر|البيت|الأبيات|عنترة|حاتم|القراءة|فكرة رئيسة)/i.test(sub)) {
-        return;
-      }
-    }
+    if (!passesPartTopicFilter(q, text)) return;
     const stem = normalizeQuestionStem(text);
     const id = String(q.id || '').trim();
+    const dupKey = getNearDupKey(text);
     if (!stem || seenStems.has(stem)) return;
     if (id && seenIds.has(id)) return;
+    if (dupKey && seenConceptKeys.has(dupKey)) return;
     seenStems.add(stem);
     if (id) seenIds.add(id);
+    if (dupKey) seenConceptKeys.add(dupKey);
     selectedMcqs.push({
       id: id || `${part.id}-q-${selectedMcqs.length + 1}`,
       type: 'mcq',
@@ -720,12 +744,7 @@ export function buildPartExamQuestionSet({
     if (type !== 'mcq' && type !== 'choice') return;
     const text = String(q.question || q.question_text || '').trim();
     if (isOrphanPassageQuestion(text, q.options, Boolean(q.hasVisual || q.svgCode || q.diagramId || q.imageUrl), q)) return;
-    if (part.strictGrammarOnly) {
-      const sub = `${text} ${q.subtopic || ''} ${q.conceptTag || ''} ${q.skillTag || ''}`;
-      if (/(بلاغة|تشبيه|استعارة|كناية|مجاز|محسن|طباق|جناس|سجع|أدب|جاهلي|خطابة|معلقات|شاعر|البيت|الأبيات|عنترة|حاتم|القراءة|فكرة رئيسة)/i.test(sub)) {
-        return;
-      }
-    }
+    if (!passesPartTopicFilter(q, text)) return;
     const slug = String(q.lessonSlug || q.lesson_slug || '').toLowerCase();
     const uCode = String(q.unitCode || q.unit_code || '').toUpperCase();
     const slugMatch = partSlugSet.size > 0 && slug && partSlugSet.has(slug);

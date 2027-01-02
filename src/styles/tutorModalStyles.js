@@ -1,7 +1,7 @@
 import { StyleSheet, Platform } from 'react-native';
 
 export const styles = StyleSheet.create({
-  wrap: { flex: 1 },
+  wrap: { flex: 1, width: '100%', maxWidth: '100%', overflow: 'hidden' },
   header: {
     backgroundColor: '#120F24',
     paddingTop: 14,
@@ -79,8 +79,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tabText: { fontSize: 12.5, fontWeight: '700', color: '#CBD5E1' },
-  scroll: { width: '100%', maxWidth: 1680, alignSelf: 'center', padding: 12, gap: 12, paddingBottom: 28 },
-  studioSplit: { width: '100%', gap: 12, alignItems: 'flex-start' },
+  scroll: { width: '100%', maxWidth: '100%', alignSelf: 'stretch', padding: 12, gap: 12, paddingBottom: 28 },
+  studioSplit: { width: '100%', maxWidth: '100%', minWidth: 0, gap: 12, alignItems: 'stretch' },
   tutorPanel: {
     borderRadius: 20,
     borderWidth: 1,

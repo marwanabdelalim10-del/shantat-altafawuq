@@ -1813,7 +1813,7 @@ export default function TutorModal({
             </View>
 
             {/* RIGHT 65%: Live Synced SmartWhiteboard + Discussion / Practice */}
-            <View style={{ flex: 1, minWidth: 0, gap: 12 }}>
+            <View style={{ flex: 1, width: isWide ? undefined : '100%', maxWidth: '100%', minWidth: 0, gap: 12 }}>
 
           {/* INTERACTIVE VOICE-TO-BOARD Q&A CARD + COMPREHENSION CHECK ("هل فهمت الإجابة؟") */}
           {boardQaNote && (
