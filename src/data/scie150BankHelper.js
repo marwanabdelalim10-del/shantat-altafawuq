@@ -680,8 +680,8 @@ export function buildPartExamQuestionSet({
 
   const getNearDupKey = (qText = '') => {
     const n = normalizeQuestionStem(qText);
-    if (/(5\.5|5 5)/.test(n) && /(نصف|النصف|ضغط)/.test(n)) return 'scie-pressure-half-55km';
-    if (/(البروم|بروم)/.test(n) && /(الهالون|هالون|الاوزون|اوزون)/.test(n)) return 'scie-bromine-halon-ozone';
+    if (/(نصف قيمته|نصف قيمت|نصف الضغط)/.test(n) && /(ضغط|الضغط الجوي|سطح البحر)/.test(n)) return 'scie-pressure-half-55km';
+    if (/(الهالون|هالون|طفايات الحريق)/.test(n) && /(الاوزون|اوزون|عنصر)/.test(n)) return 'scie-bromine-halon-ozone';
     return '';
   };
 
@@ -697,7 +697,7 @@ export function buildPartExamQuestionSet({
         return false;
       }
     }
-    if (part.id === 'part-4' && /(السمك القطبي|الأسماك القطبية|مضادات التجمد)/i.test(text)) {
+    if (part.id === 'part-4' && /(السمك القطبي|الأسماك القطبية|سمك الجليد القطبي|مضادات التجمد)/i.test(text)) {
       return false;
     }
     return true;

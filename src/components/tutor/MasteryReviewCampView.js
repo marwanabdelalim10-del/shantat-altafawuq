@@ -1082,7 +1082,7 @@ export default function MasteryReviewCampView({
 
         {/* Sub-navigation inside the active Part: Lesson Modules + Part Mastery Exam */}
         {!isFinalStation && !isBank150Station && activePart && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.subNavRow, { flexDirection: rowDir }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxWidth: '100%' }} contentContainerStyle={[styles.subNavRow, { flexDirection: rowDir }]}>
             {activePart.lessons.map((les, idx) => {
               const isCurr = !inPartExam && activeLessonIdx === idx;
               const isDone = Boolean(masteredLessons[les.id]);
@@ -1098,6 +1098,7 @@ export default function MasteryReviewCampView({
                   style={[
                     styles.subNavChip,
                     {
+                      maxWidth: isCompact ? Math.max(240, width - 64) : undefined,
                       backgroundColor: isCurr ? p.cyanSoft : p.bg,
                       borderColor: isCurr ? p.cyan : isDone ? p.emeraldBorder : p.border,
                     },
@@ -2150,7 +2151,7 @@ export default function MasteryReviewCampView({
             {examSubmitted && (
               <View style={[styles.resultHeroBox, { backgroundColor: p.emeraldSoft, borderColor: p.emeraldBorder }]}>
                 <View style={[{ flexDirection: rowDir, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }]}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 200 }}>
                     <Text style={{ fontSize: 17, fontWeight: '900', color: p.emerald }}>
                       النتيجة الكلية الشاملة: {examSummary.earnedMarks} / {examSummary.totalMarks} ({examSummary.pct}%)
                     </Text>
@@ -2159,7 +2160,7 @@ export default function MasteryReviewCampView({
                     </Text>
                   </View>
 
-                  <View style={[{ flexDirection: rowDir, gap: 8, flexWrap: 'wrap' }]}>
+                  <View style={[{ flexDirection: rowDir, gap: 8, flexWrap: 'wrap', maxWidth: '100%' }]}>
                     <TouchableOpacity
                       onPress={() => {
                         const html = buildCampReadinessPdfHtml({
@@ -3039,6 +3040,7 @@ const styles = StyleSheet.create({
     padding: 13,
   },
   pdfExportBtn: {
+    maxWidth: '100%',
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 11,
