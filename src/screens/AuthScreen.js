@@ -122,7 +122,7 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
     if (res.needsProfileCompletion) {
       setGoogleTicket(res.googleTicket || '');
       setGoogleEmail(res.googleUser?.email || '');
-      if (res.googleUser?.name && !name) setName(res.googleUser.name);
+      setName('');
       setGoogleStep('profile');
       return;
     }
@@ -486,14 +486,17 @@ export default function AuthScreen({ theme, onLogin, initialTab = 'login', initi
               </Text>
             </View>
 
-            <Text style={[styles.label, { color: theme.text }]}>الاسم الكامل</Text>
+            <Text style={[styles.label, { color: theme.text }]}>✨ اختار اسم البطل اللي هيناديك بيه ريان</Text>
             <TextInput
               style={[styles.input, { backgroundColor: theme.cardSoft, borderColor: theme.border, color: theme.text }]}
               value={name}
               onChangeText={setName}
-              placeholder="اكتب اسمك الكامل هنا"
+              placeholder="مثال: د. أحمد، مهندس سيف، بطلة الطب سارة..."
               placeholderTextColor={theme.muted}
             />
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.muted, textAlign: 'right', marginTop: -4, marginBottom: 4 }}>
+              الاسم ده هيظهر في لوحة الشرف ومعسكر المراجعة وتقارير التفوق 🏆
+            </Text>
 
             <Text style={[styles.label, { color: theme.text }]}>النظام التعليمي</Text>
             <View style={styles.chipsRow}>
